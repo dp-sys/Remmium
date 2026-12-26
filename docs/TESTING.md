@@ -97,3 +97,10 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - 1.1.4: user reports light content in dark browser theme and vice versa — fail
 - Switch Light, Dark and Follow system with system theme both light and dark; reload and open new tabs, including incognito. Confirm ordinary light pages are darkened only in dark mode, authored dark sites remain readable, and the global/per-site opt-outs work — untested
 - Settings > About shows Mariappan and 1.1.5, and the GitHub URL opens in a tab in the current mode — untested
+
+## 1.1.6 theme retry
+- 1.1.5: user reports the same inverse web theme issue — fail
+- Settings > Theme: the Dark web content checkbox appears immediately on selecting Dark, disappears on Light/Follow system, retains its value, and controls darkening after Save — untested
+- Verify a light page (including a page opting out of native darkening) becomes dark in Dark mode, then returns to light in Light mode. Verify image/video colors, already-dark sites, native authored themes, and per-site opt-out — untested
+- Check on Chrome WebView 124 and a recent WebView, including navigation, reload, normal/incognito tabs and Follow system — untested
+- If darkening still fails, inspect `adb logcat -s RemmiumTheme:D` for page handling and native fallback status — untested

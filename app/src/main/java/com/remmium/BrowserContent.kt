@@ -2,6 +2,7 @@ package com.remmium
 
 import android.os.LocaleList
 import android.content.res.Resources
+import android.graphics.Color
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -23,25 +24,46 @@ class BrowserContent(private val tab: BrowserTab) {
     }
 
     private val algorithmic = WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)
+    private var navigation = 0L
 
     private fun wantsDark(url: String) = activity.darkTheme && activity.store.flag("darkContent", true) && !tab.siteFlag(AdBlocker.host(url), "darkOff")
 
     fun beforeNavigation(url: String) {
+        navigation++
         val desired = wantsDark(url)
+        tab.web.setBackgroundColor(if (desired) Color.rgb(18, 18, 18) else Color.WHITE)
+        nativeDarkening(desired && !settings.javaScriptEnabled)
+    }
+
+    private fun nativeDarkening(desired: Boolean) {
         if (algorithmic)
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, desired)
         else if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK) && android.os.Build.VERSION.SDK_INT < 33)
-            // Legacy force dark is deprecated for our target SDK; use the CSS fallback.
-            WebSettingsCompat.setForceDark(settings, WebSettingsCompat.FORCE_DARK_OFF)
+            WebSettingsCompat.setForceDark(settings, if (desired) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF)
+    }
+
+    fun visible(url: String) {
+        if (url != tab.url || !settings.javaScriptEnabled) return
+        if (!wantsDark(url)) {
+            tab.web.evaluateJavascript("if(window.__remmiumDarkStop)window.__remmiumDarkStop();", null)
+            return
+        }
+        val current = navigation
+        nativeDarkening(false)
+        tab.web.evaluateJavascript(darkScript) { result ->
+            if (navigation != current || tab.url != url || !wantsDark(url)) return@evaluateJavascript
+            // A provider may advertise native darkening and still leave an authored page light.
+            // Prefer the page-level result, falling back to native darkening if injection failed.
+            val handled = result == "true"
+            nativeDarkening(!handled)
+            android.util.Log.d("RemmiumTheme", "Dark content page=$handled nativeFallback=${!handled && algorithmic}")
+        }
     }
 
     fun finished() {
         if (englishFallback) tab.web.evaluateJavascript(englishScript, null)
         beforeNavigation(tab.url)
-        if (!algorithmic) {
-            val script = if (wantsDark(tab.url)) darkScript else "if(window.__remmiumDarkStop)window.__remmiumDarkStop();"
-            tab.web.evaluateJavascript(script, null)
-        }
+        visible(tab.url)
     }
 
     companion object {

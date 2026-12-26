@@ -11,7 +11,8 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @SuppressLint("SetJavaScriptEnabled")
 class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
-    val web = BrowserWebView(activity, privateTab).also { activity.privacy.bind(it, privateTab) }
+    val web = BrowserWebView(android.view.ContextThemeWrapper(activity, if (activity.darkTheme) R.style.AppThemeDark else R.style.AppTheme), privateTab)
+        .also { activity.privacy.bind(it, privateTab) }
     @Volatile var url = "about:blank"
     var title = "New tab"
     var progress = 100
@@ -71,6 +72,9 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                 this@BrowserTab.url = url
                 content.beforeNavigation(url)
                 activity.refresh(this@BrowserTab)
+            }
+            override fun onPageCommitVisible(view: WebView, url: String) {
+                content.visible(url)
             }
             override fun onPageFinished(view: WebView, url: String) {
                 origins.finished(url)

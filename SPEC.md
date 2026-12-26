@@ -58,7 +58,7 @@ Create in the first commit and keep current:
 - Per-site switches: ad blocking off, dark content off, desktop mode.
 - Find in page, desktop mode, share, copy link, QR scanner (show the result before opening it). Long-press/right-click link and image context menus with new/background/incognito tabs, copy, share and download/save actions. Direct "Share url qr" menu item generates the current URL's black-on-white QR offline, disabled on the start page.
 - Setting "Request sites in English", on by default: use en-US for `Accept-Language` and `navigator.languages`. No page translation. Sites that pick language by location may ignore this.
-- Dark web content follows the selected browser theme by default, respecting authored themes, the global darkening toggle and the per-site opt-out. Use algorithmic darkening where supported, else CSS injection. Never apply the darkening fallback in light theme or darken sites that are already dark.
+- Dark web content follows the selected browser theme by default, respecting authored themes, the global darkening toggle and the per-site opt-out. Show the dark web content checkbox only when Dark is selected. Apply page-level CSS darkening when JavaScript is available; use native algorithmic darkening when the page cannot be handled by the script. Never apply darkening in light theme or darken sites that are already dark.
 - Selective versioned JSON backup: Settings, Bookmarks, Shortcuts, Filter list URLs, Blocked elements, History (unchecked by default). Disable export with no selections. Restore only included categories, including legacy backups. Never include incognito data or cookies.
 
 ## 5. Ad blocking

@@ -30,6 +30,18 @@ class SettingsUi(private val activity: MainActivity) {
         val themes = listOf("system", "light", "dark")
         label("Theme")
         val theme = spinner(listOf("Follow system", "Light", "Dark"), themes.indexOf(store.text("theme", "system")))
+        val darkContent = CheckBox(activity).apply {
+            text = "Dark web content"
+            isChecked = store.flag("darkContent", true)
+            visibility = if (themes[theme.selectedItemPosition] == "dark") android.view.View.VISIBLE else android.view.View.GONE
+            panel.addView(this)
+        }
+        theme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                darkContent.visibility = if (themes[position] == "dark") android.view.View.VISIBLE else android.view.View.GONE
+            }
+        }
         val iconButton = Button(activity).apply { isAllCaps = false; text = "App icon · Icon ${LauncherIcons.selected(activity)}" }
         panel.addView(iconButton)
         iconButton.setOnClickListener { LauncherIcons.show(activity) { iconButton.text = "App icon · Icon $it" } }
@@ -47,7 +59,7 @@ class SettingsUi(private val activity: MainActivity) {
         }
         val options = listOf(
             Triple("media", "Media grabber", true), Triple("english", "Request sites in English", true),
-            Triple("external", "Allow links to open other apps", false), Triple("darkContent", "Darken web content in dark theme", true),
+            Triple("external", "Allow links to open other apps", false),
             Triple("adblock", "Ad blocking", true), Triple("redirectBlock", "Block popups and automatic redirects", true)
         )
         val boxes = options.map { (key, text, default) -> CheckBox(activity).apply { this.text = text; isChecked = store.flag(key, default); panel.addView(this) } }
@@ -75,8 +87,9 @@ class SettingsUi(private val activity: MainActivity) {
             val search = SearchEngines.urls.getOrNull(engine.selectedItemPosition) ?: custom.text.toString().trim()
             val limit = speed.text.toString().toIntOrNull()
             if (!SearchEngines.valid(search) || limit == null || limit !in 0..1_000_000) { activity.notice("Enter a valid search URL and speed limit"); return@setOnClickListener }
-            val recreate = store.text("theme", "system") != themes[theme.selectedItemPosition] || options.indices.any { i -> options[i].first in listOf("media", "english", "darkContent") && store.flag(options[i].first, options[i].third) != boxes[i].isChecked }
+            val recreate = store.text("theme", "system") != themes[theme.selectedItemPosition] || store.flag("darkContent", true) != darkContent.isChecked || options.indices.any { i -> options[i].first in listOf("media", "english") && store.flag(options[i].first, options[i].third) != boxes[i].isChecked }
             val editor = store.prefs.edit().putString("theme", themes[theme.selectedItemPosition]).putString("search", search)
+                .putBoolean("darkContent", darkContent.isChecked)
                 .putInt("threads", threads.selectedItemPosition + 1).putInt("simultaneous", simultaneous.selectedItemPosition).putInt("speed", limit)
             options.forEachIndexed { index, option -> editor.putBoolean(option.first, boxes[index].isChecked) }
             if (!editor.commit()) { activity.notice("Settings could not be saved"); return@setOnClickListener }
