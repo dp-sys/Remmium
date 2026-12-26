@@ -37,6 +37,7 @@ Create in the first commit and keep current:
 ## 3. UI
 
 - Light, dark and follow-system themes.
+- App icon setting with the four supplied rounded-corner images only. Icon 1 is the default; chosen launcher icon survives restart. Use optimized icon-sized resources.
 - Top: very thin URL bar (about 28–32dp) with progress line, security icon, and reload/stop. It also searches.
 - Bottom: small bar with Back, Forward, Home, Tabs (with count), Menu. Menu is a grid sheet in the style of Via browser.
 - Start page: search box and editable shortcuts.

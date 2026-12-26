@@ -30,6 +30,9 @@ class SettingsUi(private val activity: MainActivity) {
         val themes = listOf("system", "light", "dark")
         label("Theme")
         val theme = spinner(listOf("Follow system", "Light", "Dark"), themes.indexOf(store.text("theme", "system")))
+        val iconButton = Button(activity).apply { isAllCaps = false; text = "App icon · Icon ${LauncherIcons.selected(activity)}" }
+        panel.addView(iconButton)
+        iconButton.setOnClickListener { LauncherIcons.show(activity) { iconButton.text = "App icon · Icon $it" } }
         label("Search engine")
         val current = store.text("search", SearchEngines.urls.first())
         val engine = spinner(SearchEngines.names, SearchEngines.urls.indexOf(current).takeIf { it >= 0 } ?: 4)

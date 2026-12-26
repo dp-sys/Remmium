@@ -73,3 +73,8 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Verify playback-dependent cookies/Referer/Origin/User-Agent; cross-origin redirects do not send source credentials — untested
 - Reject an HTML response on a video URL, and show actual final HTTP status (e.g. 403 Forbidden) with Retry and Refresh link from page; expiry only when explicitly indicated — untested
 - Disconnect internet or fill storage during transfer; verify paused state and manual resume, with no repeated attempts — untested
+
+## 1.1.2 launcher icons
+- Upgrade from signed 1.1.1 and confirm icon 1 is the default, the artwork stays rounded and normal browser links still open — untested
+- Settings → App icon: preview and select each of the four images, verify one launcher entry and the selected icon after restart — untested
+- Export Settings backup with a non-default icon and restore it; confirm older backups without icon choice preserve the current selection — untested

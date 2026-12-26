@@ -13,7 +13,7 @@ data class RemmiumBackup(val settings: Map<String, Any>?, val folders: List<Stri
 
 object BackupCodec {
     private val flags = setOf("media", "english", "external", "darkContent", "adblock", "redirectBlock")
-    private val numbers = mapOf("threads" to 1..16, "simultaneous" to 0..10, "speed" to 0..1_000_000)
+    private val numbers = mapOf("threads" to 1..16, "simultaneous" to 0..10, "speed" to 0..1_000_000, "appIcon" to 1..4)
     private fun validHost(host: String) = host.length in 1..253 && host.none { it.isWhitespace() || it in "/?#@" } && !Uri.parse("https://$host").host.isNullOrBlank()
     private fun validSiteKey(key: String) = key.startsWith("site:") && key.substringAfterLast(':') in setOf("adOff", "darkOff", "desktop") && validHost(key.removePrefix("site:").substringBeforeLast(':'))
     private fun setting(key: String) = key in flags || key in numbers || key in listOf("theme", "search") || validSiteKey(key)
@@ -40,6 +40,7 @@ object BackupCodec {
             val settings = JSONObject(mapOf("theme" to "system", "search" to SearchEngines.urls.first(), "media" to true, "english" to true, "external" to false,
                 "darkContent" to false, "adblock" to true, "redirectBlock" to true, "threads" to 4, "simultaneous" to 3, "speed" to 0))
             prefs.forEach { (key, value) -> if (setting(key) && value != null) settings.put(key, validateSetting(key, value)) }
+            settings.put("appIcon", LauncherIcons.selected(activity))
             root.put("settings", settings)
         }
         if (BackupPart.ELEMENTS in parts) {
@@ -106,7 +107,7 @@ object BackupCodec {
         library.restore(backup.bookmarks, backup.shortcuts, backup.folders, backup.history)
         val editor = activity.store.prefs.edit()
         if (backup.elements != null) activity.store.prefs.all.keys.filter { it.startsWith("elements:") }.forEach { editor.remove(it) }
-        backup.settings?.forEach { (key, value) ->
+        backup.settings?.filterKeys { it != "appIcon" }?.forEach { (key, value) ->
             when (value) {
                 is String -> editor.putString(key, value)
                 is Boolean -> editor.putBoolean(key, value)
@@ -119,5 +120,6 @@ object BackupCodec {
             error("Could not save settings")
         }
         backup.filters?.let { AdBlocker.change(it) }
+        (backup.settings?.get("appIcon") as? Int)?.let { LauncherIcons.set(activity, it) }
     }
 }

@@ -10,13 +10,13 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.1.1 (versionCode 10) compiled in debug and signed release variants. The reported progressive Range failure now falls back to a normal GET with the same captured headers and cleaned parts; actual HTTP errors, HTML rejection and offline/storage pause paths are implemented. The release certificate matches 1.1.0; applicationId and SQLite schemas are unchanged. No native libraries in either APK.
+Remmium 1.1.2 (versionCode 11) compiled in debug and signed release variants. Four 192×192 rounded-corner launcher icon resources, icon 1 enabled by default, settings preview picker and backup support are implemented. Original source images retained and excluded from the APK. Release certificate matches 1.1.1; no native libraries.
 
-- dist/Remmium-1.1.1-release.apk — 533,531 bytes
-- dist/Remmium-1.1.1-debug.apk — 3,506,116 bytes
+- dist/Remmium-1.1.2-release.apk — 672,715 bytes
+- dist/Remmium-1.1.2-debug.apk — 3,352,548 bytes
 
 ## Next
-Install the signed 1.1.1 release over 1.1.0 and verify the reported video and fallback/error/pause checklist in TESTING.md on-device.
+Install the signed 1.1.2 release over 1.1.1 and follow the launcher icon checklist in TESTING.md on-device.
 
 ## Known bugs
 All device behaviour untested. No emulator, test scripts or automated feature tests were used.
@@ -30,3 +30,4 @@ Extensionless media is detected from playback sources, response MIME or request 
 Private downloads are explicit persistent transfers and may retain request credentials until completion or deletion; completed records scrub credentials. Private source pages are not stored for refresh.
 Image context menus support network images and small base64 data images; opaque blob-image URLs can be copied/shared as addresses but opening/saving them can require the original frame and is unavailable in the context menu. Media video blob extraction remains supported.
 Custom SAF folders with inaccessible volume statistics preflight temporary storage only; provider storage-full errors pause transfers. Unknown media sizes use a minimum-space preflight. Partial history/backup imports do not alter categories absent from the file; system folder grants are device-local.
+Launcher icon changes affect the launcher entry. Android launchers can cache or mask icons and system app-info screens can retain the application-level default icon. Existing pinned launcher shortcuts may need re-pinning after switching aliases.

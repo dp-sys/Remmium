@@ -4,7 +4,7 @@ Lightweight Android browser using the system WebView. Android 8.0 (API 26) and n
 
 ## Features
 
-- Compact browser controls, restored tabs, start shortcuts, folders, history, light/dark/system themes, desktop mode and site settings.
+- Compact browser controls, restored tabs, start shortcuts, folders, history, light/dark/system themes, four selectable rounded-corner launcher icons, desktop mode and site settings.
 - Normal and incognito tab sets, link/image context menus, HTTPS-first navigation, permissions, uploads, fullscreen video, QR scan/share, search engines and selective versioned backups with optional history.
 - EasyList, AdGuard filters 2 and 11 and uBlock Origin filters, custom lists, cosmetic filters, manual element selection and popup/redirect blocking.
 - Last-played video download control retained during pause, HLS/DASH variants, audio/subtitle selection, progressive Range transfers, live recording, AES-128 HLS and platform remuxing.
