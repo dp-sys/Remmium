@@ -6,14 +6,14 @@
 - [x] 4. Downloads and stream merging
 - [x] 5. Ad and element blocking
 - [x] 6. Privacy, permissions and library
-- [ ] 7. Settings, QR, dark content and backup
+- [x] 7. Settings, QR, dark content and backup
 - [ ] 8. Release
 
 ## Now
-Milestone 6 compiled: private browsing, site prompts, file chooser, history, folders, bookmarks and shortcuts.
+Milestone 7 compiled: all settings, QR, English hints, web darkening and backup.
 
 ## Next
-Milestone 7: settings, QR scanning, English language hints, dark web content, backup/restore.
+Milestone 8: harden download/privacy edge cases, review spec, sign and build release, inspect APK and update README.
 
 ## Known bugs
 All device behaviour untested.
@@ -22,3 +22,4 @@ Blob transfers require the source frame to remain open until chunk extraction fi
 Platform muxer support depends on source codecs and containers; failed merges retain source files. Complex DASH periods/discontinuities and live timelines require phone verification.
 Advanced filter syntax outside the supported ABP subset is skipped; cross-frame cosmetic and element selection are limited to the main document.
 Private profile deletion can be deferred until process restart by WebView; cookies/storage are cleared on session end. Legacy WebViews without profile or separate directory support disable cookies, JavaScript and DOM storage in private tabs, then restore cookie acceptance without clearing normal data. WebView cookie/cache/storage clearing is all-time; history supports time ranges.
+English uses process locale, explicit navigation headers and document-start language hints; individual sites or the WebView network stack may select their own language. CSS darkening is a fallback and varies by site.

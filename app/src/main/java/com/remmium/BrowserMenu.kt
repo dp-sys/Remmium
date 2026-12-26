@@ -17,7 +17,7 @@ fun MainActivity.menu() {
         "New tab" to { newTab() }, "Find" to { findPage() }, "Desktop" to { current.toggleDesktop() },
         "Share" to { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, current.url), "Share link")) },
         "Copy link" to { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Link", current.url)); notice("Copied") },
-        "Theme" to { chooseTheme() }
+        "Settings" to { SettingsUi(this).show() }, "Scan QR" to { startActivityForResult(Intent(this, QrActivity::class.java), 940) }
     )
     grid("Menu", actions)
 }
@@ -35,12 +35,14 @@ private fun MainActivity.siteOptions() {
 
 fun MainActivity.grid(title: String, actions: List<Pair<String, () -> Unit>>) {
     val sheet = GridLayout(this).apply { columnCount = 3; setPadding(8, 8, 8, 8) }
-    val dialog = AlertDialog.Builder(this).setTitle(title).setView(sheet).create()
+    val dialog = AlertDialog.Builder(this).setTitle(title).setView(ScrollView(this).apply { addView(sheet) }).create()
     actions.forEach { (label, action) ->
         sheet.addView(Button(this).apply { text = label; isAllCaps = false; setOnClickListener { dialog.dismiss(); action() } },
             GridLayout.LayoutParams().apply { width = 0; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f) })
     }
     dialog.show()
+    dialog.window?.setGravity(android.view.Gravity.BOTTOM)
+    dialog.window?.setLayout(-1, -2)
 }
 
 private fun MainActivity.findPage() {
@@ -56,10 +58,4 @@ private fun MainActivity.findPage() {
     dialog.show()
     dialog.getButton(-1).setOnClickListener { current.web.findNext(true) }
     dialog.getButton(-3).setOnClickListener { current.web.findNext(false) }
-}
-private fun MainActivity.chooseTheme() {
-    val themes = arrayOf("system", "light", "dark")
-    AlertDialog.Builder(this).setTitle("Theme").setSingleChoiceItems(themes, themes.indexOf(store.text("theme", "system"))) { d, i ->
-        store.put("theme", themes[i]); persist(); d.dismiss(); recreate()
-    }.show()
 }

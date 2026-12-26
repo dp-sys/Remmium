@@ -7,3 +7,5 @@
 - Downloads use SQLite state, app-private partial files, platform MediaExtractor/MediaMuxer, and MediaStore output to avoid native libraries.
 - Ad lists compile into indexed domain and literal-token buckets, with binary caches atomically replaced after successful updates.
 - Incognito uses a fresh named profile where supported, a private-process WebView directory otherwise, and a restricted cookie/script-free mode on the oldest providers to protect normal data.
+- Default dark web content is off; use algorithmic darkening with a dark app theme and computed-background-aware CSS elsewhere.
+- Backup contains only explicit browser settings, bookmark folders, bookmarks, shortcuts, filter URLs and blocked elements. Site permission grants remain local.

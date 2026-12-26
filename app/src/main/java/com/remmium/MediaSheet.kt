@@ -31,6 +31,8 @@ class MediaSheet(private val activity: MainActivity, private val player: Playing
             .setPositiveButton("Download", null).create()
         dialog.setOnDismissListener { scope.cancel(); onDismiss() }
         dialog.show()
+        dialog.window?.setGravity(android.view.Gravity.BOTTOM)
+        dialog.window?.setLayout(-1, -2)
         val action = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         action.isEnabled = false
         scope.launch {

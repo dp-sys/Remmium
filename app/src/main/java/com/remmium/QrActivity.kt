@@ -1,0 +1,111 @@
+package com.remmium
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.Camera
+import android.os.Bundle
+import android.view.Gravity
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.widget.*
+import com.google.zxing.*
+import com.google.zxing.common.HybridBinarizer
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+@Suppress("DEPRECATION")
+class QrActivity : Activity(), SurfaceHolder.Callback {
+    private lateinit var surface: SurfaceView
+    private var camera: Camera? = null
+    private var ready = false
+    private var resolved = false
+    private val busy = AtomicBoolean(false)
+    private val worker = Executors.newSingleThreadExecutor()
+
+    override fun onCreate(state: Bundle?) {
+        setTheme(R.style.AppThemeDark)
+        super.onCreate(state)
+        surface = SurfaceView(this)
+        val root = FrameLayout(this).apply { addView(surface, FrameLayout.LayoutParams(-1, -1)) }
+        root.addView(TextView(this).apply {
+            text = "Point the camera at a QR code"; gravity = Gravity.CENTER; setPadding(16, 24, 16, 24)
+            setBackgroundColor(0xcc182c2d.toInt())
+        }, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        root.addView(Button(this).apply { text = "Cancel"; setOnClickListener { finish() } }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        setContentView(root)
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            insets
+        }
+        surface.holder.addCallback(this)
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.CAMERA), 941)
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) { ready = true; startCamera() }
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+    override fun surfaceDestroyed(holder: SurfaceHolder) { ready = false; stopCamera() }
+    override fun onResume() { super.onResume(); startCamera() }
+    override fun onPause() { stopCamera(); super.onPause() }
+    override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grants: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grants)
+        if (requestCode == 941 && grants.firstOrNull() == PackageManager.PERMISSION_GRANTED) startCamera() else finish()
+    }
+
+    private fun startCamera() {
+        if (!ready || camera != null || resolved || checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
+        try {
+            val id = (0 until Camera.getNumberOfCameras()).firstOrNull { index ->
+                val info = Camera.CameraInfo().also { Camera.getCameraInfo(index, it) }
+                info.facing == Camera.CameraInfo.CAMERA_FACING_BACK
+            } ?: 0
+            val info = Camera.CameraInfo().also { Camera.getCameraInfo(id, it) }
+            val instance = Camera.open(id)
+            camera = instance
+            val rotation = when (windowManager.defaultDisplay.rotation) { Surface.ROTATION_90 -> 90; Surface.ROTATION_180 -> 180; Surface.ROTATION_270 -> 270; else -> 0 }
+            instance.setDisplayOrientation((info.orientation - rotation + 360) % 360)
+            val params = instance.parameters
+            params.supportedPreviewSizes.minByOrNull { kotlin.math.abs(it.width * it.height - 1280 * 720) }?.let { params.setPreviewSize(it.width, it.height) }
+            params.previewFormat = android.graphics.ImageFormat.NV21
+            if (Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE in params.supportedFocusModes) params.focusMode = Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE
+            instance.parameters = params
+            val size = instance.parameters.previewSize
+            instance.setPreviewDisplay(surface.holder)
+            instance.setPreviewCallback { bytes, _ ->
+                if (bytes == null || !busy.compareAndSet(false, true) || resolved) return@setPreviewCallback
+                val copy = bytes.copyOf()
+                worker.execute {
+                    try {
+                        val source = PlanarYUVLuminanceSource(copy, size.width, size.height, 0, 0, size.width, size.height, false)
+                        val reader = MultiFormatReader().apply { setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE), DecodeHintType.TRY_HARDER to true)) }
+                        val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
+                        runOnUiThread { if (!resolved && !isFinishing) showResult(result.text) }
+                    } catch (_: ReaderException) {} finally { busy.set(false) }
+                }
+            }
+            instance.startPreview()
+        } catch (_: Exception) {
+            stopCamera()
+            Toast.makeText(this, "Camera unavailable", Toast.LENGTH_SHORT).show()
+            finish()
+        }
+    }
+
+    private fun stopCamera() {
+        camera?.let { runCatching { it.setPreviewCallback(null); it.stopPreview(); it.release() } }
+        camera = null
+    }
+
+    private fun showResult(text: String) {
+        resolved = true
+        stopCamera()
+        AlertDialog.Builder(this).setTitle("QR result").setMessage(text.take(8000))
+            .setNegativeButton("Cancel") { _, _ -> finish() }
+            .setPositiveButton("Open") { _, _ -> setResult(RESULT_OK, Intent().putExtra("qr", text.take(8192))); finish() }
+            .setOnCancelListener { finish() }.show()
+    }
+}

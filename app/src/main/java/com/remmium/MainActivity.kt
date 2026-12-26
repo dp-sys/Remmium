@@ -33,10 +33,14 @@ open class MainActivity : Activity() {
     lateinit var sitePermissions: SitePermissions
     lateinit var library: LibraryDb
     lateinit var libraryUi: LibraryUi
+    lateinit var backup: BackupUi
+    var darkTheme = false
+        private set
     val dp get() = resources.displayMetrics.density
 
     override fun onCreate(savedInstanceState: Bundle?) {
         store = BrowserStore(this)
+        BrowserContent.configureLocale(store.flag("english", true))
         Downloads.init(this, !privateWindow)
         AdBlocker.init(this, !privateWindow)
         val dark = when (store.text("theme", "system")) {
@@ -45,6 +49,7 @@ open class MainActivity : Activity() {
             else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         }
         setTheme(if (dark) R.style.AppThemeDark else R.style.AppTheme)
+        darkTheme = dark
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -53,6 +58,7 @@ open class MainActivity : Activity() {
         sitePermissions = SitePermissions(this)
         library = LibraryDb(this)
         libraryUi = LibraryUi(this)
+        backup = BackupUi(this)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE) && WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) {
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {
                 override fun shouldInterceptRequest(request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
@@ -150,6 +156,7 @@ open class MainActivity : Activity() {
         binding.webContainer.removeAllViews()
         tabs.forEach { it.destroy() }; tabs.clear()
         privacy.clearIfEnded()
+        backup.close()
         library.close()
         super.onDestroy()
     }
@@ -275,6 +282,8 @@ open class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         sitePermissions.activityResult(requestCode, resultCode, data)
+        backup.result(requestCode, resultCode, data)
+        if (requestCode == 940 && resultCode == RESULT_OK) data?.getStringExtra("qr")?.let { navigate(it) }
     }
 
 }

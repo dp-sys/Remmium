@@ -20,6 +20,9 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - LibraryDb.kt, LibraryUi.kt: SQLite history, bookmarks, folders and editable shortcuts.
 - PrivacyUi.kt: selective clearing of history and WebView data.
 - BrowserMenu.kt and DownloadActions.kt: native menu and transfer confirmation dialogs.
+- SettingsUi.kt, BrowserContent.kt, assets/english.js and dark.js: settings, locale hints, document-start language and guarded darkening.
+- QrActivity.kt: platform camera preview and ZXing QR decoding with result confirmation.
+- BackupCodec.kt, BackupUi.kt: versioned validated JSON, SAF open/create and import confirmation.
 - res/layout/activity_main.xml: browser shell.
 - app/src/main/assets: web page scripts.
 

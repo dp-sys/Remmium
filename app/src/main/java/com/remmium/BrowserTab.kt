@@ -19,6 +19,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
     val defaultAgent = web.settings.userAgentString
     var fallbackUrl: String? = null
     val media = MediaDetector(this)
+    private val content = BrowserContent(this)
     val blocked = AtomicInteger(0)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var lastGesture = 0L
@@ -47,6 +48,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         }
         activity.privacy.cookies(this).setAcceptThirdPartyCookies(web, false)
         media.install()
+        content.install()
         web.setDownloadListener { url, agent, disposition, mime, size ->
             activity.downloadFile(this, url, agent.orEmpty(), disposition.orEmpty(), mime.orEmpty(), size)
         }
@@ -55,6 +57,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                 media.pageStarted()
                 blocked.set(0)
                 this@BrowserTab.url = url
+                content.beforeNavigation(url)
                 activity.refresh(this@BrowserTab)
             }
             override fun onPageFinished(view: WebView, url: String) {
@@ -68,6 +71,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                     if (activity.current === this@BrowserTab) activity.updateSuggestions()
                 }
                 applyCosmetic()
+                content.finished()
             }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val target = request.url
@@ -81,6 +85,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                     }
                     if (target.scheme == "http") { go(target.toString()); return true }
                     applyDesktop(activity.store.flag("site:${AdBlocker.host(target.toString())}:desktop"))
+                    content.beforeNavigation(target.toString())
                     return false
                 }
                 activity.external(target.toString())
@@ -139,6 +144,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         fallbackUrl = if (httpsFirst && parsed.scheme == "http") target else null
         url = if (fallbackUrl != null) target.replaceFirst("http:", "https:") else target
         applyDesktop(activity.store.flag("site:${AdBlocker.host(url)}:desktop"))
+        content.beforeNavigation(url)
         web.loadUrl(url, if (activity.store.flag("english", true)) mapOf("Accept-Language" to "en-US,en;q=0.9") else emptyMap())
         activity.refresh(this)
     }
