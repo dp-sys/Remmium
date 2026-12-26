@@ -97,6 +97,7 @@ object StreamMuxer {
             throw error
         } catch (error: Exception) {
             output?.delete()
+            if (DownloadFolder.storageFull(error)) throw error
             if (error.message == "DRM is not supported") throw error
             val reason = if (error.message == "Track format changes across discontinuities") "Track format changes across discontinuities" else "Merge failed (${error.javaClass.simpleName})"
             return Result(inputs, "$reason; source files saved")

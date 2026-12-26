@@ -3,8 +3,8 @@
   window.__remmiumMedia = true;
   const bridge = window.RemmiumMedia, frame = Math.random().toString(36).slice(2);
   const videos = new WeakSet(), roots = new WeakSet(), blobs = new Map(), mse = new Map(), mimeBySource = new WeakMap();
-  const ids = new WeakMap(), encrypted = new WeakSet(), acknowledged = new Map();
-  let sequence = 0, active = null, button = null, pending = false;
+  const ids = new WeakMap(), encrypted = new WeakSet(), acknowledged = new Map(), playedVideos = new WeakSet();
+  let sequence = 0, active = null, button = null, pending = false, allowed = 0;
   const send = (type, data = {}) => {
     try { bridge.postMessage(JSON.stringify({type, frame, page: location.href, ...data})); } catch (_) {}
   };
@@ -61,8 +61,15 @@
       drm: encrypted.has(video) || !!video.mediaKeys, blob: blobs.has(src), mse: mse.has(src),
       blobSize: blobs.get(src)?.size || 0, blobMime: blobs.get(src)?.type || '', mseMime: (mimeBySource.get(mse.get(src)) || []).join(',')};
   };
-  const playable = video => video && video.isConnected && !video.paused && !video.ended && video.readyState >= 2 && (!Number.isFinite(video.duration) || video.duration >= 3);
+  const present = video => video && video.isConnected;
   const hide = () => { if (button) button.style.setProperty('display','none','important'); };
+  function gone() {
+    if (active) send('stopped', {player: ids.get(active)});
+    active = null; allowed = 0; hide();
+  }
+  function schedule() {
+    if (!pending) { pending = true; requestAnimationFrame(layout); }
+  }
   function makeButton() {
     if (button) return;
     button = document.createElement('button');
@@ -70,19 +77,17 @@
     button.textContent = '↓';
     button.style.cssText = 'all:initial!important;position:fixed!important;z-index:2147483647!important;width:32px!important;height:32px!important;display:none!important;box-sizing:border-box!important;text-align:center!important;font:18px sans-serif!important;line-height:32px!important;color:white!important;background:#182c2de6!important;border-radius:16px!important;cursor:pointer!important;';
     button.addEventListener('click', event => {
-      if (!event.isTrusted || !playable(active)) return;
+      if (!event.isTrusted || !present(active) || allowed !== ids.get(active)) return;
       event.stopPropagation(); event.preventDefault();
       send('select', describe(active, true));
     });
   }
   function layout() {
     pending = false;
-    if (!playable(active)) {
-      if (active && (!active.isConnected || active.paused || active.ended)) { send('stopped', {player: ids.get(active)}); active = null; }
-      hide(); return;
-    }
+    if (!present(active)) { gone(); return; }
+    if (allowed !== ids.get(active)) { hide(); return; }
     const box = active.getBoundingClientRect();
-    if (box.width < 64 || box.height < 40 || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) { hide(); return; }
+    if (box.width < 32 || box.height < 32 || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) { hide(); schedule(); return; }
     makeButton();
     const fs = document.fullscreenElement;
     const parent = fs && fs !== active ? fs : document.documentElement;
@@ -90,25 +95,25 @@
     button.style.setProperty('display', 'block', 'important');
     button.style.setProperty('top', Math.max(0, Math.min(innerHeight - 32, box.top + 4)) + 'px', 'important');
     button.style.setProperty('left', Math.max(0, Math.min(innerWidth - 32, box.right - 36)) + 'px', 'important');
-    pending = true; requestAnimationFrame(layout);
+    schedule();
   }
   function playing(video) {
-    if (Number.isFinite(video.duration) && video.duration < 3) return;
+    if (!present(video)) return;
+    playedVideos.add(video);
+    allowed = 0; hide();
     active = video;
     for (const source of video.querySelectorAll('source[src]')) report(source.src, source.type, 0, true, source.getAttribute('label') || source.dataset.resolution || '');
-    send('playing', describe(video));
-    if (!pending) { pending = true; requestAnimationFrame(layout); }
+    send('played', describe(video));
   }
   function watch(video) {
     if (videos.has(video)) return;
     videos.add(video); ids.set(video, ++sequence);
     video.addEventListener('play', () => playing(video));
-    video.addEventListener('playing', () => playing(video));
-    video.addEventListener('encrypted', () => { encrypted.add(video); if (active === video) send('playing', describe(video)); });
-    for (const event of ['pause', 'ended', 'emptied']) video.addEventListener(event, () => {
-      if (active === video) { send('stopped', {player: ids.get(video)}); active = null; hide(); }
-    });
-    if (playable(video)) playing(video);
+    video.addEventListener('playing', () => { if (!playedVideos.has(video)) playing(video); else if (active === video) send('updated', describe(video)); });
+    video.addEventListener('loadedmetadata', () => { if (active === video) send('updated', describe(video)); });
+    video.addEventListener('encrypted', () => { encrypted.add(video); if (active === video) send('updated', describe(video)); });
+    video.addEventListener('emptied', () => { if (active === video) gone(); });
+    if (!video.paused && !video.ended && video.readyState >= 2) playing(video);
   }
   function scan(root) {
     if (!root || roots.has(root)) return;
@@ -122,15 +127,29 @@
       });
     };
     visit(root);
-    new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(visit))).observe(root, {subtree: true, childList: true});
+    new MutationObserver(records => {
+      records.forEach(record => record.addedNodes.forEach(visit));
+      if (active && !active.isConnected) gone();
+    }).observe(root, {subtree: true, childList: true});
   }
   const attach = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function (...args) { const root = attach.apply(this, args); scan(root); return root; };
   scan(document);
-  document.addEventListener('fullscreenchange', () => { if (active && !pending) layout(); });
+  document.addEventListener('fullscreenchange', schedule);
+  window.addEventListener('pagehide', gone);
+  setInterval(() => {
+    if (!active) return;
+    if (!present(active)) gone();
+    else send('alive', {player: ids.get(active)});
+  }, 1500);
   bridge.onmessage = async event => {
     let command;
     try { command = JSON.parse(event.data); } catch (_) { return; }
+    if (command.type === 'overlay') {
+      allowed = command.show && active && command.player === ids.get(active) ? command.player : 0;
+      if (allowed) schedule(); else hide();
+      return;
+    }
     if (command.type === 'ack') {
       const key = command.id + ':' + command.offset;
       const resolve = acknowledged.get(key);

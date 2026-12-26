@@ -8,10 +8,23 @@ import android.webkit.WebView
 class BrowserWebView(context: Context, val privateTab: Boolean = false) : WebView(context) {
     var lastTouch = 0L
         private set
+    var touchX = 0f
+        private set
+    var touchY = 0f
+        private set
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (event.actionMasked == android.view.MotionEvent.ACTION_UP || event.actionMasked == android.view.MotionEvent.ACTION_DOWN)
+        if (event.actionMasked == android.view.MotionEvent.ACTION_UP || event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
             lastTouch = android.os.SystemClock.elapsedRealtime()
+            touchX = event.x; touchY = event.y
+        }
         return super.onTouchEvent(event)
+    }
+    override fun onGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_BUTTON_PRESS || event.actionMasked == android.view.MotionEvent.ACTION_BUTTON_RELEASE) {
+            lastTouch = android.os.SystemClock.elapsedRealtime()
+            touchX = event.x; touchY = event.y
+        }
+        return super.onGenericMotionEvent(event)
     }
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val connection = super.onCreateInputConnection(outAttrs)

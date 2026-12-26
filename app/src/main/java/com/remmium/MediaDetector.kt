@@ -15,7 +15,9 @@ class MediaDetector(private val tab: BrowserTab) {
     private data class Seen(val resource: MediaResource, val referer: String, val frame: String, val player: Int, val time: Long, val explicit: Boolean)
     private val seen = LinkedHashMap<String, Seen>()
     private val probes = mutableSetOf<String>()
-    private val players = mutableMapOf<String, PlayingMedia>()
+    private var latest: PlayingMedia? = null
+    private var lastAlive = 0L
+    private var fullscreen = false
     private val replies = mutableMapOf<String, JavaScriptReplyProxy>()
     private val script = activity.assets.open("media.js").bufferedReader().use { it.readText() }
     private var fallback = false
@@ -24,7 +26,9 @@ class MediaDetector(private val tab: BrowserTab) {
     private data class BlobTransfer(val frame: String, val receive: (JSONObject) -> Unit, val abort: () -> Unit)
     private val blobTransfers = mutableMapOf<String, BlobTransfer>()
     val enabled get() = activity.store.flag("media", true)
-    val isPlaying get() = players.isNotEmpty()
+    val hasPlayedVideo get() = latest != null && (fullscreen || SystemClock.elapsedRealtime() - lastAlive < 8000)
+
+    init { scope.launch { while (isActive) { delay(1500); if (latest != null) activity.refreshMediaOverlay(tab) } } }
 
     fun install() {
         if (!enabled || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
@@ -42,7 +46,7 @@ class MediaDetector(private val tab: BrowserTab) {
     fun pageStarted() {
         generation++
         abortBlobs()
-        players.clear()
+        latest = null
         activity.refreshMediaOverlay(tab)
         replies.clear()
         synchronized(seen) { seen.clear(); probes.clear() }
@@ -81,7 +85,7 @@ class MediaDetector(private val tab: BrowserTab) {
                 if (kind == MediaKind.FILE && size in 1..262144) return
                 remember(MediaResource(url, kind, size = size, mime = mime, label = data.optString("label").take(50)), page, frame, data.optInt("player"), data.optBoolean("explicit"))
             }
-            "playing", "select" -> {
+            "played", "updated", "select" -> {
                 val src = data.optString("src")
                 if (src.isNotEmpty() && !validHttp(src) && !src.startsWith("blob:")) return
                 val player = data.optInt("player")
@@ -91,13 +95,26 @@ class MediaDetector(private val tab: BrowserTab) {
                     data.optInt("width").coerceIn(0, 16384), data.optInt("height").coerceIn(0, 16384), data.optBoolean("drm"), data.optBoolean("blob"), data.optBoolean("mse"),
                     data.optLong("blobSize", -1).coerceAtLeast(-1), data.optString("blobMime").take(150))
                 if (data.optString("type") == "select") {
-                    val known = players[frame]
-                    if (known?.player == player && known.src == src && activity.current === tab && SystemClock.elapsedRealtime() - tab.web.lastTouch in 0..1500)
+                    val known = latest
+                    if (known?.frame == frame && known.player == player && known.src == src && activity.current === tab && SystemClock.elapsedRealtime() - tab.web.lastTouch in 0..1500)
                         select(media.copy(drm = media.drm || known.drm))
-                } else { players[frame] = media; activity.refreshMediaOverlay(tab) }
+                } else if (data.optString("type") == "played") {
+                    latest?.let { overlay(it, false) }
+                    latest = media; lastAlive = SystemClock.elapsedRealtime()
+                    overlay(media, !fullscreen)
+                    activity.refreshMediaOverlay(tab)
+                } else if (latest?.frame == frame && latest?.player == player) {
+                    latest = media.copy(drm = media.drm || latest?.drm == true)
+                    lastAlive = SystemClock.elapsedRealtime()
+                    activity.refreshMediaOverlay(tab)
+                }
             }
-            "stopped" -> if (players[frame]?.player == data.optInt("player")) {
-                players.remove(frame)
+            "alive" -> if (latest?.frame == frame && latest?.player == data.optInt("player")) {
+                lastAlive = SystemClock.elapsedRealtime()
+                activity.refreshMediaOverlay(tab)
+            }
+            "stopped" -> if (latest?.frame == frame && latest?.player == data.optInt("player")) {
+                latest = null
                 activity.refreshMediaOverlay(tab)
             }
             "chunk", "complete", "blobError" -> blobTransfers[data.optString("id")]?.takeIf { it.frame == frame }?.receive?.invoke(data)
@@ -176,8 +193,13 @@ class MediaDetector(private val tab: BrowserTab) {
     }
 
     fun selectLast() {
-        players.values.lastOrNull()?.let { select(it) } ?: activity.notice("Play a video first")
+        latest?.takeIf { hasPlayedVideo }?.let { select(it) } ?: activity.notice("Play a video first")
     }
+
+    private fun overlay(player: PlayingMedia, show: Boolean) {
+        runCatching { replies[player.frame]?.postMessage(JSONObject().put("type", "overlay").put("player", player.player).put("show", show).toString()) }
+    }
+    fun fullscreen(value: Boolean) { fullscreen = value; latest?.let { overlay(it, !value) } }
 
     fun select(player: PlayingMedia) {
         if (sheetOpen || !enabled) return

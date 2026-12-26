@@ -13,29 +13,45 @@ import androidx.webkit.WebViewFeature
 import java.io.File
 import java.util.UUID
 
-class PrivateSession(private val activity: MainActivity) {
+class PrivateSession(private val activity: MainActivity, retained: State? = null) {
+    data class State(val profileName: String?, val flags: Map<String, Boolean>, val elements: Map<String, List<String>>)
     val multiProfile = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
-    private var name: String? = null
+    private var name: String? = retained?.profileName
     private var profile: Profile? = null
     private var restricted = false
-    val restrictedMode get() = !activity.privateWindow && !multiProfile
+    val separateWindow = !activity.privateWindow && !multiProfile && (Build.VERSION.SDK_INT >= 28 || WebViewFeature.isStartupFeatureSupported(activity, WebViewFeature.STARTUP_FEATURE_SET_DATA_DIRECTORY_SUFFIX))
+    val restrictedMode get() = !activity.privateWindow && !multiProfile && !separateWindow
+    private val siteFlags = java.util.concurrent.ConcurrentHashMap<String, Boolean>(retained?.flags.orEmpty())
+    private val elementRules = java.util.concurrent.ConcurrentHashMap<String, List<String>>(retained?.elements.orEmpty())
     private val prefix = "remmium-private-"
 
     init {
         if (multiProfile && !activity.privateWindow) {
             val store = ProfileStore.getInstance()
-            store.allProfileNames.filter { it.startsWith(prefix) }.forEach { runCatching { store.deleteProfile(it) } }
+            store.allProfileNames.filter { it.startsWith(prefix) && it != name }.forEach { runCatching { store.deleteProfile(it) } }
         }
     }
 
-    fun open() {
-        if (activity.privateWindow || multiProfile) activity.newTab(privateTab = true)
-        else if (Build.VERSION.SDK_INT >= 28 || WebViewFeature.isStartupFeatureSupported(activity, WebViewFeature.STARTUP_FEATURE_SET_DATA_DIRECTORY_SUFFIX)) {
-            activity.startActivity(Intent(activity, PrivateActivity::class.java))
+    fun open(url: String = "about:blank") {
+        if (activity.privateWindow || multiProfile) activity.newTab(url, privateTab = true)
+        else if (separateWindow) {
+            activity.startActivity(privateIntent().putExtra("newIncognito", true).putExtra("incognitoUrl", url))
         } else {
             activity.notice("Limited private mode: cookies and scripts are disabled on this WebView")
-            activity.newTab(privateTab = true)
+            activity.newTab(url, privateTab = true)
         }
+    }
+
+    private fun privateIntent() = Intent(activity, PrivateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        .putExtra("otherModeCount", activity.modeCount(false))
+    fun switchWindow(privateMode: Boolean) {
+        if (privateMode && separateWindow) activity.startActivity(privateIntent().putExtra("showTabSets", true))
+        else if (!privateMode && activity.privateWindow) returnNormal(false, true)
+    }
+    fun returnNormal(close: Boolean, showTabs: Boolean = false) {
+        activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            .putExtra("otherModeCount", if (close) 0 else activity.tabs.size).putExtra("showTabSets", showTabs))
+        if (close) activity.finish()
     }
 
     fun bind(web: BrowserWebView, privateTab: Boolean) {
@@ -46,9 +62,9 @@ class PrivateSession(private val activity: MainActivity) {
             profile = WebViewCompat.getProfile(web)
             if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE) && WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) profile?.serviceWorkerController?.setServiceWorkerClient(object : ServiceWorkerClient() {
                 override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
-                    if (AdBlocker.blocked(request, "")) AdBlocker.empty() else null
+                    if (AdBlocker.blocked(request, "") { site -> siteFlag(site, "adOff", true) }) AdBlocker.empty() else null
             })
-        } else {
+        } else if (restrictedMode) {
             restricted = true
             CookieManager.getInstance().setAcceptCookie(false)
         }
@@ -58,6 +74,7 @@ class PrivateSession(private val activity: MainActivity) {
 
     fun clearIfEnded() {
         if (activity.tabs.any { it.privateTab }) return
+        siteFlags.clear(); elementRules.clear()
         profile?.let {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) WebStorageCompat.deleteBrowsingData(it.webStorage) {}
             else { it.cookieManager.removeAllCookies(null); it.webStorage.deleteAllData() }
@@ -75,6 +92,15 @@ class PrivateSession(private val activity: MainActivity) {
     fun selected(tab: BrowserTab) {
         if (restrictedMode) CookieManager.getInstance().setAcceptCookie(!tab.privateTab)
     }
+    fun siteFlag(host: String, key: String, privateTab: Boolean): Boolean = if (privateTab) siteFlags["$host:$key"] ?: activity.store.flag("site:$host:$key") else activity.store.flag("site:$host:$key")
+    fun setSiteFlag(host: String, key: String, value: Boolean, privateTab: Boolean) {
+        if (privateTab) siteFlags["$host:$key"] = value else activity.store.put("site:$host:$key", value)
+    }
+    fun elements(host: String, privateTab: Boolean) = if (privateTab) elementRules[host] ?: ElementPicker.selectors(activity.store, host) else ElementPicker.selectors(activity.store, host)
+    fun setElements(host: String, rules: List<String>, privateTab: Boolean) {
+        if (privateTab) elementRules[host] = rules.toList() else activity.store.put("elements:$host", org.json.JSONArray(rules).toString())
+    }
+    fun retainedState() = State(name, siteFlags.toMap(), elementRules.toMap())
 }
 
 class PrivateActivity : MainActivity() {
@@ -96,6 +122,7 @@ class PrivateActivity : MainActivity() {
             tabs.forEach { it.web.clearCache(true); it.web.clearFormData() }
             CookieManager.getInstance().removeAllCookies(null)
             WebStorage.getInstance().deleteAllData()
+            WebViewDatabase.getInstance(this).clearFormData()
             GeolocationPermissions.getInstance().clearAll()
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) WebStorageCompat.deleteBrowsingData(WebStorage.getInstance()) {}
         }

@@ -45,7 +45,7 @@ Create in the first commit and keep current:
 ## 4. Browser features
 
 - Tabs, restored after restart. History.
-- Incognito mode with private tabs: no history, restore, suggestions or saved form data. Set `IME_FLAG_NO_PERSONALIZED_LEARNING` on the URL bar **and** on web page inputs (override `onCreateInputConnection`). Isolate cookies and storage with WebView multi-profile where supported; otherwise clear them safely without wiping the normal session, and document the limit.
+- Incognito and normal tab sets coexist with a mode switch, separate counts, a clear indicator and Close all incognito tabs. New tabs/links keep the current mode. No incognito history, persistent restore, suggestions or saved form data. Set `IME_FLAG_NO_PERSONALIZED_LEARNING` on the URL bar **and** on web page inputs (override `onCreateInputConnection`). Isolate cookies and storage with WebView multi-profile where supported; otherwise clear them safely without wiping the normal session, and document the limit. Closing the last incognito tab clears the session.
 - Clear browsing data by type and time range where WebView allows it.
 - Search engine choice, including custom URL.
 - Default browser support; open links and searches from other apps.
@@ -54,15 +54,15 @@ Create in the first commit and keep current:
 - Popup and redirect blocker that still allows user-initiated navigation.
 - HTTPS-first with fallback prompt. Never silently proceed past SSL errors.
 - Per-site switches: ad blocking off, dark content off, desktop mode.
-- Find in page, desktop mode, share, copy link, QR scanner (show the result before opening it).
+- Find in page, desktop mode, share, copy link, QR scanner (show the result before opening it). Long-press/right-click link and image context menus with new/background/incognito tabs, copy, share and download/save actions. Direct "Share url qr" menu item generates the current URL's black-on-white QR offline, disabled on the start page.
 - Setting "Request sites in English", on by default: use en-US for `Accept-Language` and `navigator.languages`. No page translation. Sites that pick language by location may ignore this.
 - Dark web content: algorithmic darkening or force-dark where supported, else CSS injection. Don't darken sites that are already dark.
-- Backup and restore as one versioned file: bookmarks, shortcuts, settings, filter URLs, blocked elements. Validate on import. No cookies or history.
+- Selective versioned JSON backup: Settings, Bookmarks, Shortcuts, Filter list URLs, Blocked elements, History (unchecked by default). Disable export with no selections. Restore only included categories, including legacy backups. Never include incognito data or cookies.
 
 ## 5. Ad blocking
 
 - Parse Adblock Plus/EasyList syntax: domain and path rules, exceptions, common options (third-party, resource type, domain=), cosmetic rules. Skip unsupported rules safely.
-- Default lists: EasyList and EasyPrivacy. User can add, toggle, update and remove filter URLs, including GitHub `.txt` links (convert `blob` URLs to raw).
+- Default lists: `https://easylist.to/easylist/easylist.txt`, `https://filters.adtidy.org/extension/ublock/filters/2.txt`, `https://filters.adtidy.org/extension/ublock/filters/11.txt`, `https://ublockorigin.github.io/uAssets/filters/filters.min.txt`. Migrate existing installs from EasyPrivacy, preserve custom lists and remove duplicates. User can add, toggle, update and remove filter URLs, including GitHub `.txt` links (convert `blob` URLs to raw).
 - Fast indexed matching off the main thread, cached compiled form, periodic updates, keep the last good copy on failure.
 - Intercept both page and service worker requests. Show a blocked count.
 - Manual element blocker like Brave: "Block element" mode, tap to highlight, widen or narrow selection, preview, confirm. Saved per site, with a list to undo.
@@ -71,7 +71,7 @@ Create in the first commit and keep current:
 
 On/off setting. When on:
 
-- Show a **very small** download icon only on the video currently playing. It follows scroll, resize, rotation and fullscreen, and hides when playback stops. Keep a touch area of at least 32dp.
+- Show a **very small** download icon only on the most recently played video, including while paused. Move it on playback of a different video and remove it if the video or page disappears. It follows scroll, resize, rotation, iframes and fullscreen. Keep a touch area of at least 32dp.
 - Inject a document-start script into all frames, including cross-origin iframes, using `addDocumentStartJavaScript` and `addWebMessageListener`. Watch `play`/`playing`, new video elements, shadow DOM, `fetch`/XHR and MediaSource.
 - Combine with native request sniffing in `shouldInterceptRequest` to detect HLS (`.m3u8`), DASH (`.mpd`), progressive MP4/WebM and audio, including URLs without extensions (probe the content type).
 - MSE `blob:` URLs: map to the underlying manifest or media requests of that frame. Real Blob objects: stream out in chunks. If neither works, say so clearly.
@@ -87,11 +87,11 @@ On/off setting. When on:
 ## 7. Download manager
 
 - Multi-threaded Range downloads (1–16 threads, default 4), falling back to one thread. Parallel segments for HLS/DASH.
-- Setting for simultaneous downloads (1–10, default 3) with a queue.
+- Setting for simultaneous downloads (0 = Unlimited, or 1–10, default 3) with a queue. Raising the limit starts queued downloads.
 - Global speed limiter (off by default).
 - Pause, resume, retry with backoff, cancel. State survives app restart. Verify the file hasn't changed before resuming. Refresh expired links from the source page.
 - Background downloading with progress notifications. Use user-initiated data transfer jobs on Android 14+ and a foreground service below that. Request notification permission on 13+.
-- MediaStore on Android 10+, legacy storage permission on 8–9. Sanitize file names, check free space.
+- Default download folder is Downloads; user can change it via the system folder picker. MediaStore on Android 10+, legacy storage permission on 8–9, and SAF for a custom destination. Sanitize file names, preflight free space once and show required/available if insufficient; pause with a notice on storage-full errors.
 - Also handles normal file downloads with cookies and headers.
 - Downloads screen: open, share, rename, delete.
 
@@ -99,6 +99,7 @@ On/off setting. When on:
 
 - Build locally with the Gradle wrapper. After every milestone, copy the installable APK to `dist/Remmium-<version>-<debug|release>.apk` (ignored by git) and tell me its path.
 - Sign the release APK with a local keystore kept out of git; tell me to back it up.
+- Upgrades retain the existing applicationId and signing key, increase versionCode, and preserve databases, settings and data.
 - A successful build is not proof a feature works. Keep device behaviour `untested` in `docs/TESTING.md` until I report it. When I report a bug, log it, fix it and give me a new APK.
 
 ## 9. Milestones (in order)

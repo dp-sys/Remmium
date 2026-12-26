@@ -62,8 +62,8 @@ class LibraryUi(private val activity: MainActivity) {
 
     fun edit(kind: String, entry: LibraryEntry? = null, folder: String = "") {
         val panel = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 8, 16, 8) }
-        val title = EditText(activity).apply { hint = "Title"; setText(entry?.title ?: activity.current.title.takeUnless { it == "New tab" }.orEmpty()) }
-        val url = EditText(activity).apply { hint = "https://example.com"; setText(entry?.url ?: activity.current.url.takeUnless { it == "about:blank" }.orEmpty()); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI }
+        val title = EditText(activity).apply { hint = "Title"; setText(entry?.title ?: activity.current.title.takeUnless { it == "New tab" || activity.current.privateTab }.orEmpty()) }
+        val url = EditText(activity).apply { hint = "https://example.com"; setText(entry?.url ?: activity.current.url.takeUnless { it == "about:blank" || activity.current.privateTab }.orEmpty()); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI }
         panel.addView(title); panel.addView(url)
         val folders = db.folders()
         val selector = Spinner(activity).apply {

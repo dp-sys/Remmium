@@ -28,7 +28,7 @@ data class TransferSpec(val name: String, val resource: MediaResource, val repre
             val resource = MediaResource(j.getString("url"), MediaKind.valueOf(j.getString("kind")), headers, j.optLong("size", -1), j.optString("mime"))
             return TransferSpec(j.getString("name"), resource, j.optString("representation"), readTrack(j.optJSONObject("audio")), readTrack(j.optJSONObject("subtitle")), j.optBoolean("live"), j.optString("page"))
         }
-        fun from(selection: MediaSelection, privateTab: Boolean = false) = TransferSpec(selection.name, selection.quality.resource, selection.quality.representation,
+        fun from(selection: MediaSelection, privateTab: Boolean = false) = TransferSpec(selection.name, selection.quality.resource.copy(size = selection.quality.size.takeIf { it > 0 } ?: selection.quality.resource.size), selection.quality.representation,
             selection.audio, selection.subtitle, selection.live, if (privateTab) "" else selection.player.page)
     }
 }

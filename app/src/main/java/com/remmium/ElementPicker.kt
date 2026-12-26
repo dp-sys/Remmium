@@ -45,9 +45,9 @@ class ElementPicker(private val activity: MainActivity) {
                 activity.notice("Tap an element first")
                 return@evaluateJavascript
             }
-            val values = selectors(activity.store, host).toMutableList()
+            val values = activity.privacy.elements(host, target.privateTab).toMutableList()
             if (selector !in values) values += selector
-            activity.store.put("elements:$host", JSONArray(values).toString())
+            activity.privacy.setElements(host, values, target.privateTab)
             close()
             target.applyCosmetic()
         }
@@ -60,12 +60,13 @@ class ElementPicker(private val activity: MainActivity) {
 
     fun manage() {
         val host = AdBlocker.host(activity.current.url)
-        val rules = selectors(activity.store, host).toMutableList()
+        val target = activity.current
+        val rules = activity.privacy.elements(host, target.privateTab).toMutableList()
         if (rules.isEmpty()) { activity.notice("No blocked elements for this site"); return }
         AlertDialog.Builder(activity).setTitle("Tap an element rule to undo").setItems(rules.toTypedArray()) { _, index ->
             rules.removeAt(index)
-            activity.store.put("elements:$host", JSONArray(rules).toString())
-            activity.current.applyCosmetic()
+            activity.privacy.setElements(host, rules, target.privateTab)
+            target.applyCosmetic()
             manage()
         }.setNegativeButton("Close", null).show()
     }

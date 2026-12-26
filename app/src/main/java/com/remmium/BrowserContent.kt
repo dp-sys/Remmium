@@ -22,7 +22,7 @@ class BrowserContent(private val tab: BrowserTab) {
         }
     }
 
-    private fun wantsDark(url: String) = activity.store.flag("darkContent") && !activity.store.flag("site:${AdBlocker.host(url)}:darkOff")
+    private fun wantsDark(url: String) = activity.store.flag("darkContent") && !tab.siteFlag(AdBlocker.host(url), "darkOff")
 
     fun beforeNavigation(url: String) {
         val desired = wantsDark(url)

@@ -50,7 +50,8 @@ class DownloadsUi(private val activity: MainActivity) {
             "queued" -> items += "Cancel" to { Downloads.cancel(record.id) }
             "paused", "failed", "canceled" -> {
                 items += "Resume / retry" to {
-                    if (record.spec.resource.kind == MediaKind.BLOB) refresh(record, parent) else Downloads.resume(record.id)
+                    val completeBlob = java.io.File(DownloadStorage.folder(activity, record.id), "blob").let { it.isFile && record.total > 0 && it.length() == record.total }
+                    if (record.spec.resource.kind == MediaKind.BLOB && !completeBlob) refresh(record, parent) else Downloads.resume(record.id)
                 }
                 items += "Delete" to { confirmDelete(record) }
             }

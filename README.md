@@ -5,10 +5,10 @@ Lightweight Android browser using the system WebView. Android 8.0 (API 26) and n
 ## Features
 
 - Compact browser controls, restored tabs, start shortcuts, folders, history, light/dark/system themes, desktop mode and site settings.
-- Private browsing, HTTPS-first navigation, permission prompts, file uploads, fullscreen video, QR scanning, search engines and versioned backups.
-- EasyList and EasyPrivacy, custom filter URLs, cosmetic filters, manual element selection and popup/redirect blocking.
-- Playing-video download control, HLS/DASH variants, audio/subtitle selection, progressive Range transfers, live recording, AES-128 HLS and platform remuxing.
-- Persistent download queue, pause/resume, speed limit, Android background transfer notifications and MediaStore export.
+- Normal and incognito tab sets, link/image context menus, HTTPS-first navigation, permissions, uploads, fullscreen video, QR scan/share, search engines and selective versioned backups with optional history.
+- EasyList, AdGuard filters 2 and 11 and uBlock Origin filters, custom lists, cosmetic filters, manual element selection and popup/redirect blocking.
+- Last-played video download control retained during pause, HLS/DASH variants, audio/subtitle selection, progressive Range transfers, live recording, AES-128 HLS and platform remuxing.
+- Persistent download queue, unlimited or capped concurrency, pause/resume, speed limit, Android background transfer notifications, a selectable download folder and storage-full handling.
 
 DRM and YouTube downloading are unsupported. Provider-specific behaviour and media/container compatibility require real-device verification. See [testing](docs/TESTING.md) and [known limitations](docs/PROGRESS.md).
 

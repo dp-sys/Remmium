@@ -17,9 +17,9 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, "library.db", null
     fun entries(kind: String): List<LibraryEntry> = readableDatabase.rawQuery("SELECT id,kind,title,url,folder,time FROM entries WHERE kind=? ORDER BY time DESC", arrayOf(kind)).use { c ->
         buildList { while (c.moveToNext()) add(LibraryEntry(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5))) }
     }
-    fun add(kind: String, title: String, url: String, folder: String = "", id: Long? = null) {
+    fun add(kind: String, title: String, url: String, folder: String = "", id: Long? = null, time: Long = System.currentTimeMillis()) {
         require(kind in listOf("history", "bookmark", "shortcut"))
-        val values = ContentValues().apply { put("kind", kind); put("title", title); put("url", url); put("folder", folder); put("time", System.currentTimeMillis()) }
+        val values = ContentValues().apply { put("kind", kind); put("title", title); put("url", url); put("folder", folder); put("time", time) }
         if (id != null) writableDatabase.update("entries", values, "id=?", arrayOf(id.toString()))
         else if (kind != "history" || writableDatabase.update("entries", values, "kind='history' AND url=?", arrayOf(url)) == 0) writableDatabase.insert("entries", null, values)
     }
@@ -42,13 +42,17 @@ class LibraryDb(context: Context) : SQLiteOpenHelper(context, "library.db", null
     fun suggestions(): List<String> = readableDatabase.rawQuery("SELECT DISTINCT url FROM entries WHERE kind IN ('history','bookmark') ORDER BY time DESC LIMIT 500", null).use { c ->
         buildList { while(c.moveToNext()) add(c.getString(0)) }
     }
-    fun restore(bookmarks: List<LibraryEntry>, shortcuts: List<LibraryEntry>, folders: List<String>) {
+    fun restore(bookmarks: List<LibraryEntry>?, shortcuts: List<LibraryEntry>?, folders: List<String>?, history: List<LibraryEntry>? = null) {
         writableDatabase.beginTransaction()
         try {
-            writableDatabase.delete("entries", "kind IN ('bookmark','shortcut')", null)
-            writableDatabase.delete("folders", null, null)
-            folders.forEach { folder(it) }
-            (bookmarks + shortcuts).forEach { add(it.kind, it.title, it.url, it.folder) }
+            if (bookmarks != null) {
+                writableDatabase.delete("entries", "kind='bookmark'", null)
+                writableDatabase.delete("folders", null, null)
+                folders.orEmpty().forEach { folder(it) }
+            }
+            if (shortcuts != null) writableDatabase.delete("entries", "kind='shortcut'", null)
+            if (history != null) writableDatabase.delete("entries", "kind='history'", null)
+            (bookmarks.orEmpty() + shortcuts.orEmpty() + history.orEmpty()).forEach { add(it.kind, it.title, it.url, it.folder, time = it.time) }
             writableDatabase.setTransactionSuccessful()
         } finally { writableDatabase.endTransaction() }
     }

@@ -32,6 +32,9 @@ object SpeedLimit {
 class TransferControl(val context: Context, val db: DownloadDb, val record: DownloadRecord) {
     private val prefs = BrowserStore(context).prefs
     private val transferred = AtomicLong(0)
+    var destination: android.net.Uri? = null
+        private set
+    private var spaceChecked = false
     private val last = AtomicLong(0)
     val threads get() = prefs.getInt("threads", 4).coerceIn(1, 16)
     val segmentSlots = Semaphore(threads)
@@ -39,6 +42,7 @@ class TransferControl(val context: Context, val db: DownloadDb, val record: Down
     @Volatile private var checkedAt = 0L
     @Volatile private var cachedState: String? = "running"
     var total: Long = -1
+    var detectedMime = ""
     fun state() = db.stateOf(record.id)
     fun check() {
         val now = SystemClock.elapsedRealtime()
@@ -57,7 +61,6 @@ class TransferControl(val context: Context, val db: DownloadDb, val record: Down
         val now = SystemClock.elapsedRealtime()
         val previous = last.get()
         if (now - previous > 600 && last.compareAndSet(previous, now)) {
-            DownloadStorage.enoughSpace(context.filesDir, 1)
             db.progress(record.id, value, total)
         }
         var remaining = bytes
@@ -80,6 +83,12 @@ class TransferControl(val context: Context, val db: DownloadDb, val record: Down
     }
 
     fun finish() = db.progress(record.id, transferred.get(), total)
+    fun preflight(directory: java.io.File, bytes: Long, workingCopies: Int) {
+        if (spaceChecked) return
+        destination = DownloadFolder.destination(context)
+        DownloadFolder.preflight(context, directory, bytes, workingCopies, destination)
+        spaceChecked = true
+    }
     fun key(resource: MediaResource): ByteArray = keys.computeIfAbsent(resource.url) {
         MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers).build()).execute().use { response ->
             if (response.code in listOf(401, 403, 410)) throw ExpiredLink()

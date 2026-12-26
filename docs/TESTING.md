@@ -27,7 +27,7 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Backup exported as one versioned file, import validation and restore — untested
 
 ## Media
-- Small overlay on active video only, including scroll, orientation and fullscreen — untested
+- Small overlay on last-played video only, including pause, switching players, removal, scroll, orientation and fullscreen — untested
 - Cross-origin iframe, shadow DOM and dynamically inserted video detection — untested
 - Progressive files, HLS, DASH, extensionless MIME and MSE mapping — untested
 - Real Blob extraction and unavailable Blob/MSE notice — untested
@@ -39,7 +39,7 @@ All items remain untested until the user reports a result. Builds and APK inspec
 ## Transfers
 - Normal file downloads with cookies and request headers — untested
 - Range 1–16 threads, non-Range fallback, global speed limit — untested
-- Queue concurrency (1–10), pause/resume/cancel, retry and restart — untested
+- Queue concurrency (0 = Unlimited, 1–10), raising the limit with queued jobs, pause/resume/cancel, retry and restart — untested
 - Changed remote validators and expired-link refresh — untested
 - Background progress notification on Android 14+ and Android 8–13 — untested
 - MediaStore export and Android 8–9 storage permission — untested
@@ -49,9 +49,20 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Live recording and stop, MP4/WebM muxing, usable source files on failure — untested
 
 ## Blocking and release
-- EasyList/EasyPrivacy update, add GitHub raw URL, toggle/remove; failed update retains cache — untested
+- EasyList, AdGuard 2/11 and uBlock Origin updates; migrate an existing EasyPrivacy/custom-list install, dedupe, add GitHub raw URL, toggle/remove; failed update retains cache — untested
 - Domain/path rules, third-party/resource/domain options, exceptions and cosmetic rules — untested
 - Page and service-worker traffic; blocked count — untested
 - Manual block selection, widen/narrow, preview, confirm and undo — untested
 - Popup and automatic redirects blocked, user navigation allowed — untested
 - Signed release installation and upgrade with same key — untested
+
+## 1.1.0 upgrade checks
+- Upgrade over signed 1.0.0 without uninstalling; existing settings, library, history, normal tabs and downloads survive — untested
+- Play and pause video A, play video B in another iframe, confirm only B has icon; remove B and navigate away; test fullscreen and paused fullscreen — untested
+- Set simultaneous limit 1, queue multiple files, raise to 3 then 0 and confirm jobs start — untested
+- Selective backup: defaults all except History, deselect all disables Export, inspect JSON, restore a single category, include history and import old v1 file — untested
+- Default filter migration keeps custom lists, removes EasyPrivacy and enables the three new URLs — untested
+- Long press/right click text links and images; verify foreground/background/incognito opens, link text/address, sharing and downloads — untested
+- Normal/Incognito mode switch, counts, new tabs and links retain mode, close last/all, private cookies cleared without affecting normal login and no private history after restart — untested
+- Direct Share url qr button: disabled on home, black/white QR in both themes, URL displayed, long URL notice — untested
+- Choose a custom SAF folder and reset to Downloads; file open/share/rename/delete; insufficient-space required/available warning, storage-full pause/resume — untested

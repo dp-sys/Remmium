@@ -5,7 +5,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 object FileTransfer {
-    private data class Remote(val size: Long, val validator: String, val ranges: Boolean)
+    private data class Remote(val size: Long, val validator: String, val ranges: Boolean, val mime: String = "")
 
     private fun verify(response: okhttp3.Response) {
         if (response.code in listOf(401, 403, 410)) throw ExpiredLink()
@@ -19,13 +19,14 @@ object FileTransfer {
             val total = response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
                 ?: response.header("Content-Length")?.toLongOrNull() ?: -1
             val tag = response.header("ETag")?.takeUnless { it.startsWith("W/") } ?: response.header("Last-Modified").orEmpty()
-            return Remote(total, tag, response.code == 206 && total > 0)
+            return Remote(total, tag, response.code == 206 && total > 0, response.header("Content-Type").orEmpty())
         }
     }
 
     suspend fun download(resource: MediaResource, directory: File, control: TransferControl): File = coroutineScope {
         val remote = inspect(resource)
-        DownloadStorage.enoughSpace(directory, remote.size)
+        control.detectedMime = remote.mime
+        control.preflight(directory, remote.size.takeIf { it >= 0 } ?: resource.size, if (remote.ranges) 2 else 1)
         val output = File(directory, "output")
         val validator = "${remote.size}|${remote.validator}"
         val same = remote.validator.isNotBlank() && control.db.get(control.record.id)?.validator == validator

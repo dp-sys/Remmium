@@ -31,7 +31,7 @@ fun MainActivity.downloadFile(tab: BrowserTab, url: String, agent: String, dispo
     }.show()
 }
 private fun MainActivity.withDownloadPermission(action: () -> Unit) {
-    if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+    if (Build.VERSION.SDK_INT <= 28 && DownloadFolder.tree(this) == null && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
         pendingDownload = action
         requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 920)
     } else {
@@ -39,4 +39,16 @@ private fun MainActivity.withDownloadPermission(action: () -> Unit) {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 921)
     }
+}
+
+fun MainActivity.saveInlineImage(value: String) {
+    val header = value.substringBefore(',')
+    val mime = header.substringAfter("data:").substringBefore(';')
+    if (!mime.startsWith("image/") || ";base64" !in header || value.length > 160_000) { notice("Inline image format is unavailable"); return }
+    val bytes = runCatching { android.util.Base64.decode(value.substringAfter(','), android.util.Base64.DEFAULT) }.getOrNull() ?: return notice("Invalid inline image")
+    val extension = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "img"
+    val field = EditText(this).apply { setText("Image.$extension") }
+    AlertDialog.Builder(this).setTitle("Save image").setView(field).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+        withDownloadPermission { Downloads.inlineImage(field.text.toString(), bytes, mime); notice("Download queued") }
+    }.show()
 }

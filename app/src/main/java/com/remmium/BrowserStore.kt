@@ -5,7 +5,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class BrowserStore(context: Context) {
-    val prefs = context.getSharedPreferences("browser", Context.MODE_PRIVATE)
+    @Suppress("DEPRECATION")
+    val prefs = context.getSharedPreferences("browser", Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
     fun text(key: String, default: String = "") = prefs.getString(key, default) ?: default
     fun flag(key: String, default: Boolean = false) = prefs.getBoolean(key, default)
     fun put(key: String, value: String) = prefs.edit().putString(key, value).apply()

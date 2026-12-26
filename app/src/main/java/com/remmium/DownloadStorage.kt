@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.DocumentsContract
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import java.io.File
@@ -20,10 +21,7 @@ object DownloadStorage {
         ?.takeIf { it.matches(Regex("[a-zA-Z0-9]{1,8}")) } ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(resource.mime.substringBefore(';')) ?: "bin"
 
     fun folder(context: Context, id: Long) = File(context.filesDir, "transfers/$id").apply { mkdirs() }
-    fun enoughSpace(file: File, bytes: Long) {
-        if (bytes > 0) check(file.usableSpace >= bytes + 8_388_608) { "Insufficient free space" }
-    }
-    fun publish(context: Context, file: File, name: String, checkState: () -> Unit = {}): String {
+    fun publish(context: Context, file: File, name: String, destination: Uri? = null, checkState: () -> Unit = {}): String {
         val display = safeName(name)
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(display.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
         fun copy(output: java.io.OutputStream) {
@@ -38,12 +36,20 @@ object DownloadStorage {
             }
             checkState()
         }
+        if (destination != null) {
+            val resolver = context.contentResolver
+            val uri = DocumentsContract.createDocument(resolver, DownloadFolder.document(destination), mime, display) ?: error("Cannot create download file in selected folder")
+            try {
+                resolver.openOutputStream(uri, "w")?.use { copy(it) } ?: error("Cannot write download")
+                return uri.toString()
+            } catch (e: Exception) { runCatching { DocumentsContract.deleteDocument(resolver, uri) }; throw e }
+        }
         if (Build.VERSION.SDK_INT >= 29) {
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, display)
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Remmium")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }) ?: error("Cannot create download file")
             try {
@@ -51,11 +57,11 @@ object DownloadStorage {
                 resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
                 return uri.toString()
             } catch (e: Exception) {
-                resolver.delete(uri, null, null)
+                runCatching { resolver.delete(uri, null, null) }
                 throw e
             }
         }
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Remmium").apply { mkdirs() }
+        val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).apply { mkdirs() }
         var target = File(dir, display)
         var index = 1
         while (target.exists()) target = File(dir, "${display.substringBeforeLast('.')} (${index++}).${display.substringAfterLast('.', "bin")}")
@@ -68,7 +74,10 @@ object DownloadStorage {
     }
     fun shareUri(context: Context, value: String): Uri = if (value.startsWith("file:")) FileProvider.getUriForFile(context, "${context.packageName}.files", File(java.net.URI(value))) else Uri.parse(value)
     fun delete(context: Context, value: String) {
-        if (value.startsWith("file:")) File(java.net.URI(value)).delete() else context.contentResolver.delete(Uri.parse(value), null, null)
+        val uri = Uri.parse(value)
+        if (value.startsWith("file:")) File(java.net.URI(value)).delete()
+        else if (DocumentsContract.isDocumentUri(context, uri)) DocumentsContract.deleteDocument(context.contentResolver, uri)
+        else context.contentResolver.delete(uri, null, null)
     }
     fun rename(context: Context, value: String, name: String): String {
         val safe = safeName(name)
@@ -77,7 +86,9 @@ object DownloadStorage {
             check(!target.exists() && file.renameTo(target)) { "Cannot rename file" }
             return target.toURI().toString()
         }
-        check(context.contentResolver.update(Uri.parse(value), ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, safe) }, null, null) > 0)
+        val uri = Uri.parse(value)
+        if (DocumentsContract.isDocumentUri(context, uri)) return DocumentsContract.renameDocument(context.contentResolver, uri, safe)?.toString() ?: error("Cannot rename document")
+        check(context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, safe) }, null, null) > 0)
         return value
     }
 }

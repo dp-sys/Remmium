@@ -40,6 +40,20 @@ object Downloads {
         return id
     }
 
+    fun inlineImage(name: String, bytes: ByteArray, mime: String) {
+        val spec = TransferSpec(name, MediaResource("about:blank", MediaKind.BLOB, size = bytes.size.toLong(), mime = mime))
+        val id = db.insert(spec, "receiving")
+        val directory = DownloadStorage.folder(context, id)
+        try {
+            DownloadFolder.preflight(context, directory, bytes.size.toLong(), 1, DownloadFolder.destination(context))
+            File(directory, "blob").writeBytes(bytes)
+            db.progress(id, bytes.size.toLong(), bytes.size.toLong()); db.state(id, "queued"); schedule()
+        } catch (e: Exception) {
+            if (DownloadFolder.storageFull(e)) pauseForStorage(id, if (e is SpaceUnavailable) e.message.orEmpty() else "Storage filled up. Free space and retry.")
+            else db.state(id, "failed", "Image could not be saved")
+        }
+    }
+
     fun blob(detector: MediaDetector, selection: MediaSelection, refresh: Long? = null, privateTab: Boolean = false) {
         val spec = TransferSpec.from(selection, privateTab)
         val id = if (refresh != null) { db.replace(refresh, spec, "receiving"); refresh } else db.insert(spec, "receiving")
@@ -56,7 +70,7 @@ object Downloads {
                         val offset = message.optLong("offset", -1)
                         val bytes = Base64.decode(message.optString("data"), Base64.DEFAULT)
                         check(size >= 0 && offset == file.length() && bytes.size <= 49152 && offset <= size - bytes.size)
-                        if (total < 0) { total = size; DownloadStorage.enoughSpace(file.parentFile!!, size) }
+                        if (total < 0) { total = size; DownloadFolder.preflight(context, file.parentFile!!, size, 1, DownloadFolder.destination(context)) }
                         check(total == size)
                         FileOutputStream(file, true).use { it.write(bytes) }
                         db.progress(id, file.length(), total)
@@ -70,8 +84,9 @@ object Downloads {
                     }
                     "blobError" -> error("Blob unavailable")
                 }
-            } catch (_: Exception) {
-                db.state(id, "failed", "Blob could not be read from source page")
+            } catch (e: Exception) {
+                if (DownloadFolder.storageFull(e)) pauseForStorage(id, if (e is SpaceUnavailable) e.message.orEmpty() else "Storage filled up. Free space and retry.")
+                else db.state(id, "failed", "Blob could not be read from source page")
                 detector.endBlob(token)
             }
         }) { if (db.get(id)?.state == "receiving") db.state(id, "failed", "Blob source page closed") }
@@ -108,7 +123,8 @@ object Downloads {
                     if (job.isCompleted && db.stateOf(id) == "canceled") DownloadStorage.folder(context, id).deleteRecursively()
                     job.isCompleted
                 }
-                val slots = BrowserStore(context).prefs.getInt("simultaneous", 3).coerceIn(1, 10) - active.size
+                val limit = BrowserStore(context).prefs.getInt("simultaneous", 3).coerceIn(0, 10)
+                val slots = if (limit == 0) Int.MAX_VALUE else limit - active.size
                 if (slots > 0) db.queued().filterNot { active.containsKey(it.id) }.take(slots).forEach { record ->
                     if (db.claim(record.id)) active[record.id] = launch(Dispatchers.IO) { Transfers.run(context, db, record) }
                 }
@@ -131,6 +147,18 @@ object Downloads {
     }
 
     fun pause(id: Long) { db.state(id, "paused") }
+    fun pauseForStorage(id: Long, reason: String) {
+        db.state(id, "paused", reason)
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(context, reason, android.widget.Toast.LENGTH_LONG).show()
+            runCatching {
+                val pending = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).putExtra("downloads", true), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                val alert = Notification.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_warning).setContentTitle("Download paused")
+                    .setStyle(Notification.BigTextStyle().bigText(reason)).setContentText(reason).setAutoCancel(true).setContentIntent(pending).build()
+                context.getSystemService(NotificationManager::class.java).notify(10000 + (id % 100000).toInt(), alert)
+            }
+        }
+    }
     fun resume(id: Long) { db.state(id, "queued"); schedule() }
     fun stop(id: Long) { if (db.get(id)?.state == "running") db.state(id, "stopping") }
     fun cancel(id: Long) {

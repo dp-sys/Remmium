@@ -51,7 +51,7 @@ class SettingsUi(private val activity: MainActivity) {
         label("Download threads")
         val threads = spinner((1..16).map { it.toString() }, store.prefs.getInt("threads", 4) - 1)
         label("Simultaneous downloads")
-        val simultaneous = spinner((1..10).map { it.toString() }, store.prefs.getInt("simultaneous", 3) - 1)
+        val simultaneous = spinner(listOf("0 = Unlimited") + (1..10).map { it.toString() }, store.prefs.getInt("simultaneous", 3))
         label("Global speed limit (KB/s, 0 = off)")
         val speed = EditText(activity).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText(store.prefs.getInt("speed", 0).toString()); panel.addView(this) }
         val dialog = AlertDialog.Builder(activity).setTitle("Settings").setView(ScrollView(activity).apply { addView(panel) })
@@ -63,6 +63,7 @@ class SettingsUi(private val activity: MainActivity) {
         action("Filter lists") { FilterUi(activity).show() }
         action("Clear browsing data") { PrivacyUi(activity).show() }
         action("Reset site permissions") { activity.sitePermissions.clearForSite() }
+        action("Download folder · ${DownloadFolder.label(activity)}") { DownloadFolder.choose(activity) }
         action("Export backup") { activity.backup.export() }
         action("Restore backup") { activity.backup.import() }
         dialog.show()
@@ -70,13 +71,15 @@ class SettingsUi(private val activity: MainActivity) {
             val search = SearchEngines.urls.getOrNull(engine.selectedItemPosition) ?: custom.text.toString().trim()
             val limit = speed.text.toString().toIntOrNull()
             if (!SearchEngines.valid(search) || limit == null || limit !in 0..1_000_000) { activity.notice("Enter a valid search URL and speed limit"); return@setOnClickListener }
+            val recreate = store.text("theme", "system") != themes[theme.selectedItemPosition] || options.indices.any { i -> options[i].first in listOf("media", "english", "darkContent") && store.flag(options[i].first, options[i].third) != boxes[i].isChecked }
             val editor = store.prefs.edit().putString("theme", themes[theme.selectedItemPosition]).putString("search", search)
-                .putInt("threads", threads.selectedItemPosition + 1).putInt("simultaneous", simultaneous.selectedItemPosition + 1).putInt("speed", limit)
+                .putInt("threads", threads.selectedItemPosition + 1).putInt("simultaneous", simultaneous.selectedItemPosition).putInt("speed", limit)
             options.forEachIndexed { index, option -> editor.putBoolean(option.first, boxes[index].isChecked) }
-            editor.apply()
+            if (!editor.commit()) { activity.notice("Settings could not be saved"); return@setOnClickListener }
+            Downloads.schedule()
             activity.persist()
             dialog.dismiss()
-            activity.recreate()
+            if (recreate) activity.recreate()
         }
     }
 

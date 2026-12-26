@@ -24,6 +24,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
     var fallbackUrl: String? = null
     val media = MediaDetector(this)
     private val content = BrowserContent(this)
+    private val contextMenu = PageContextMenu(this)
     val blocked = AtomicInteger(0)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var lastGesture = 0L
@@ -53,6 +54,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         activity.privacy.cookies(this).setAcceptThirdPartyCookies(web, false)
         media.install()
         content.install()
+        contextMenu.install()
         web.setDownloadListener { url, agent, disposition, mime, size ->
             activity.downloadFile(this, url, agent.orEmpty(), disposition.orEmpty(), mime.orEmpty(), size)
         }
@@ -68,6 +70,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             }
             override fun onPageFinished(view: WebView, url: String) {
                 media.pageFinished()
+                contextMenu.pageFinished()
                 this@BrowserTab.url = url
                 secure = url.startsWith("https:") && !loadFailed && view.certificate != null
                 title = if (url == "about:blank") "New tab" else view.title?.ifBlank { url } ?: url
@@ -97,7 +100,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                         recordBlocked(); activity.notice("Automatic redirect blocked"); return true
                     }
                     if (target.scheme == "http") { go(target.toString()); return true }
-                    applyDesktop(activity.store.flag("site:${AdBlocker.host(target.toString())}:desktop"))
+                    applyDesktop(siteFlag(AdBlocker.host(target.toString()), "desktop"))
                     content.beforeNavigation(target.toString())
                     return false
                 }
@@ -105,7 +108,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                 return true
             }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                if (AdBlocker.blocked(request, url)) { recordBlocked(); return AdBlocker.empty() }
+                if (AdBlocker.blocked(request, url) { siteFlag(it, "adOff") }) { recordBlocked(); return AdBlocker.empty() }
                 synchronized(capturedHeaders) {
                     capturedHeaders[request.url.toString()] = request.requestHeaders.filter { (key, value) -> key.length <= 100 && value.length <= 8192 }
                     if (capturedHeaders.size > 160) capturedHeaders.remove(capturedHeaders.keys.first())
@@ -161,13 +164,13 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
     fun go(target: String, httpsFirst: Boolean = true) {
         lastGesture = SystemClock.elapsedRealtime()
         val parsed = Uri.parse(target)
-        if (parsed.scheme !in listOf("https", "http", "about")) {
+        if (parsed.scheme !in listOf("https", "http", "about") && !(target.startsWith("data:image/") && target.length <= 160_000)) {
             activity.external(target)
             return
         }
         fallbackUrl = if (httpsFirst && parsed.scheme == "http") target else null
         url = if (fallbackUrl != null) target.replaceFirst("http:", "https:") else target
-        applyDesktop(activity.store.flag("site:${AdBlocker.host(url)}:desktop"))
+        applyDesktop(siteFlag(AdBlocker.host(url), "desktop"))
         content.beforeNavigation(url)
         web.loadUrl(url, if (activity.store.flag("english", true)) mapOf("Accept-Language" to "en-US,en;q=0.9") else emptyMap())
         activity.refresh(this)
@@ -175,7 +178,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
 
     fun toggleDesktop() {
         applyDesktop(!desktop)
-        activity.store.put("site:${AdBlocker.host(url)}:desktop", desktop)
+        setSiteFlag(AdBlocker.host(url), "desktop", desktop)
         web.reload()
     }
     private fun applyDesktop(value: Boolean) {
@@ -186,6 +189,8 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
 
     fun cookies(url: String): String = if (privateTab && activity.privacy.restrictedMode) "" else activity.privacy.cookies(this).getCookie(url).orEmpty()
     fun requestHeaders(target: String): Map<String, String> = synchronized(capturedHeaders) { capturedHeaders[target].orEmpty() }
+    fun siteFlag(host: String, key: String) = activity.privacy.siteFlag(host, key, privateTab)
+    fun setSiteFlag(host: String, key: String, value: Boolean) = activity.privacy.setSiteFlag(host, key, value, privateTab)
 
     fun recordBlocked() {
         blocked.incrementAndGet()
@@ -198,7 +203,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
     fun applyCosmetic() {
         val page = url
         scope.launch {
-            val selectors = withContext(Dispatchers.Default) { AdBlocker.cosmetic(page) + ElementPicker.selectors(activity.store, AdBlocker.host(page)) }
+            val selectors = withContext(Dispatchers.Default) { AdBlocker.cosmetic(page) { siteFlag(it, "adOff") } + activity.privacy.elements(AdBlocker.host(page), privateTab) }
             if (page != url) return@launch
             web.evaluateJavascript("document.getElementById('__remmiumCosmetic')?.remove();var s=document.createElement('style');s.id='__remmiumCosmetic';(document.head||document.documentElement).appendChild(s);", null)
             selectors.chunked(500).forEach { batch ->
@@ -208,5 +213,5 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         }
     }
 
-    fun destroy() { scope.cancel(); media.destroy(); web.destroy() }
+    fun destroy() { scope.cancel(); media.destroy(); contextMenu.destroy(); web.destroy() }
 }

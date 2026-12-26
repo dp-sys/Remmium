@@ -13,6 +13,8 @@ object Transfers {
         while (true) {
             try {
                 control.check()
+                if (spec.resource.kind == MediaKind.BLOB) control.preflight(directory, File(directory, "blob").length(), 0)
+                else if (spec.resource.kind != MediaKind.FILE) control.preflight(directory, spec.resource.size, 3)
                 val output = when (spec.resource.kind) {
                     MediaKind.FILE -> StreamMuxer.Result(listOf(FileTransfer.download(spec.resource, directory, control)))
                     MediaKind.BLOB -> StreamMuxer.Result(listOf(File(directory, "blob").also { check(it.isFile) { "Blob source page closed" } }))
@@ -23,13 +25,14 @@ object Transfers {
                 try {
                     output.files.forEachIndexed { index, file ->
                         val extension = when (spec.resource.kind) {
-                            MediaKind.FILE -> DownloadStorage.extension(spec.resource).takeUnless { it == "bin" } ?: spec.name.substringAfterLast('.', "bin").takeIf { it.matches(Regex("[a-zA-Z0-9]{1,8}")) } ?: "bin"
+                            MediaKind.FILE -> android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(control.detectedMime.substringBefore(';')).takeIf { control.detectedMime.startsWith("image/") }
+                                ?: DownloadStorage.extension(spec.resource.copy(mime = control.detectedMime.ifBlank { spec.resource.mime })).takeUnless { it == "bin" } ?: spec.name.substringAfterLast('.', "bin").takeIf { it.matches(Regex("[a-zA-Z0-9]{1,8}")) } ?: "bin"
                             MediaKind.BLOB -> DownloadStorage.extension(spec.resource).takeUnless { it == "bin" } ?: "mp4"
                             else -> file.extension.ifBlank { "mp4" }
                         }
                         val suffix = if (index == 0) "" else "-${file.nameWithoutExtension}"
                         val name = DownloadStorage.name(spec.copy(name = spec.name + suffix), extension)
-                        published += DownloadStorage.publish(context, file, name, control::check)
+                        published += DownloadStorage.publish(context, file, name, control.destination, control::check)
                     }
                     check(control.state() in listOf("running", "stopping")) { "Transfer interrupted" }
                 } catch (e: Exception) {
@@ -51,6 +54,10 @@ object Transfers {
                 throw e
             } catch (e: Exception) {
                 if (control.state() !in listOf("running", "stopping")) return
+                if (DownloadFolder.storageFull(e)) {
+                    Downloads.pauseForStorage(record.id, if (e is SpaceUnavailable) e.message.orEmpty() else "Storage filled up. Free space and resume.")
+                    return
+                }
                 attempt++
                 if (attempt >= 3) {
                     val reason = when {

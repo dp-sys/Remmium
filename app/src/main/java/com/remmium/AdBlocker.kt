@@ -24,13 +24,16 @@ object AdBlocker {
     private val lock = Mutex()
     @Volatile private var index = RuleIndex(emptyList())
     private const val PERIOD = 24 * 60 * 60 * 1000L
+    private const val EASYLIST = "https://easylist.to/easylist/easylist.txt"
+    private const val EASYPRIVACY = "https://easylist.to/easylist/easyprivacy.txt"
+    private val additionalDefaults = listOf("https://filters.adtidy.org/extension/ublock/filters/2.txt", "https://filters.adtidy.org/extension/ublock/filters/11.txt", "https://ublockorigin.github.io/uAssets/filters/filters.min.txt")
 
     @Synchronized fun init(value: Context, updates: Boolean = true) {
         if (::context.isInitialized) return
         context = value.applicationContext
         store = BrowserStore(context)
         folder = File(context.filesDir, "filters").apply { mkdirs() }
-        scope.launch { lock.withLock { rebuild() }; if (updates) update(false) }
+        scope.launch { lock.withLock { if (updates && store.prefs.getInt("filterDefaultsVersion", 0) < 2) save(lists()); rebuild() }; if (updates) update(false) }
         if (!updates) return
         val job = JobInfo.Builder(813, ComponentName(context, FilterUpdateJob::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(PERIOD).build()
@@ -40,11 +43,22 @@ object AdBlocker {
 
     fun lists(): List<FilterList> = runCatching {
         val raw = store.text("filters")
-        if (raw.isBlank()) return listOf(FilterList("https://easylist.to/easylist/easylist.txt"), FilterList("https://easylist.to/easylist/easyprivacy.txt"))
+        if (raw.isBlank()) return migrateDefaults(emptyList())
         val array = JSONArray(raw)
-        List(array.length()) { i -> array.getJSONObject(i).let { FilterList(it.getString("url"), it.optBoolean("enabled", true), it.optLong("updated")) } }
+        val values = List(array.length()) { i -> array.getJSONObject(i).let { FilterList(it.getString("url"), it.optBoolean("enabled", true), it.optLong("updated")) } }
+        if (store.prefs.getInt("filterDefaultsVersion", 0) < 2) migrateDefaults(values) else unique(values)
     }.getOrDefault(emptyList())
-    fun save(values: List<FilterList>) = store.put("filters", JSONArray(values.map { JSONObject().put("url", it.url).put("enabled", it.enabled).put("updated", it.updated) }).toString())
+    @Synchronized fun save(values: List<FilterList>) {
+        store.prefs.edit().putString("filters", JSONArray(unique(values).map { JSONObject().put("url", it.url).put("enabled", it.enabled).put("updated", it.updated) }).toString())
+            .putInt("filterDefaultsVersion", 2).apply()
+    }
+    fun unique(values: List<FilterList>): List<FilterList> = values.mapNotNull { value -> runCatching { value.copy(url = normalize(value.url)) }.getOrNull() }
+        .groupBy { it.url }.values.map { group -> group.first().copy(enabled = group.any { it.enabled }, updated = group.maxOf { it.updated }) }
+    fun migrateDefaults(values: List<FilterList>): List<FilterList> {
+        val kept = unique(values).filterNot { it.url == EASYPRIVACY }.map { if (it.url in additionalDefaults) it.copy(enabled = true) else it }.toMutableList()
+        (listOf(EASYLIST) + additionalDefaults).filterNot { url -> kept.any { it.url == url } }.forEach { kept.add(FilterList(it)) }
+        return kept
+    }
     fun normalize(input: String): String {
         val url = input.trim()
         val uri = Uri.parse(url)
@@ -93,13 +107,13 @@ object AdBlocker {
     }
 
     fun host(url: String) = Uri.parse(url).host.orEmpty().lowercase()
-    fun blocked(request: WebResourceRequest, page: String): Boolean {
+    fun blocked(request: WebResourceRequest, page: String, disabled: (String) -> Boolean = { store.flag("site:$it:adOff") }): Boolean {
         if (!store.flag("adblock", true)) return false
         val url = request.url.toString()
         val host = host(url)
         val referer = request.requestHeaders.entries.firstOrNull { it.key.equals("referer", true) }?.value.orEmpty()
         val site = host(page).ifBlank { host(referer) }.ifBlank { host }
-        if (host.isBlank() || store.flag("site:$site:adOff")) return false
+        if (host.isBlank() || disabled(site)) return false
         val path = request.url.path.orEmpty().lowercase()
         val accept = request.requestHeaders.entries.firstOrNull { it.key.equals("accept", true) }?.value.orEmpty()
         val destination = request.requestHeaders.entries.firstOrNull { it.key.equals("sec-fetch-dest", true) }?.value.orEmpty()
@@ -118,9 +132,9 @@ object AdBlocker {
         return index.blocked(AdRequest(url, host, site, type, !sameSite(site, host), page.ifBlank { referer }))
     }
     fun empty() = WebResourceResponse("text/plain", "UTF-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-    fun cosmetic(page: String): List<String> {
+    fun cosmetic(page: String, disabled: (String) -> Boolean = { store.flag("site:$it:adOff") }): List<String> {
         val host = host(page)
-        if (host.isBlank() || !store.flag("adblock", true) || store.flag("site:$host:adOff")) return emptyList()
+        if (host.isBlank() || !store.flag("adblock", true) || disabled(host)) return emptyList()
         return index.selectors(host)
     }
 }
