@@ -32,7 +32,7 @@ object DashSegments {
 
     fun plan(resource: MediaResource, representation: String, type: String): SegmentPlan {
         val root = ManifestReader.document(MediaHttp.text(resource))
-        check(root.getElementsByTagName("ContentProtection").length == 0) { "DRM-protected DASH is not supported" }
+        check(!ManifestReader.protectedDash(root)) { "DRM-protected DASH is not supported" }
         val live = root.attr("type") == "dynamic"
         val rootBase = base(resource.url, root)
         val output = mutableListOf<Segment>()
@@ -52,9 +52,10 @@ object DashSegments {
             val mime = rep.attr("mimeType").ifBlank { set.attr("mimeType") }
             if ("webm" in mime) extension = "webm"
             if ("vtt" in mime) extension = "vtt"
-            val prefix = "$periodIndex:${rep.attr("id")}"
+            val group = period.attr("id").ifBlank { period.attr("start").ifBlank { periodIndex.toString() } }.let { StreamSegments.hash(it) }
+            val prefix = "$group:${rep.attr("id")}"
             fun add(id: String, path: String, byteRange: ByteRange? = null) {
-                output += Segment("$prefix:$id", resource.forUrl(ManifestReader.resolve(repBase, path)), byteRange)
+                output += Segment("$prefix:$id", resource.forUrl(ManifestReader.resolve(repBase, path)), byteRange, group = group)
             }
             val levels = listOf(rep, set, period)
             val list = levels.firstNotNullOfOrNull { it.children("SegmentList").firstOrNull() }
@@ -84,7 +85,7 @@ object DashSegments {
                         require(step > 0)
                         val repeat = s.attr("r").toLongOrNull() ?: 0L
                         val bound = entries.getOrNull(index + 1)?.attr("t")?.toLongOrNull() ?: (liveEnd * timescale).toLong() + offset
-                        val count = if (repeat < 0) ceil((bound - time).toDouble() / step).toLong().coerceAtLeast(0) else repeat + 1
+                        val count = if (repeat < 0) (if (live) kotlin.math.floor((bound - time).toDouble() / step) else ceil((bound - time).toDouble() / step)).toLong().coerceAtLeast(0) else repeat + 1
                         require(count <= 100_000) { "DASH timeline too large" }
                         repeat(count.toInt()) {
                             add("time:$time", substitute(media, rep, number, time))
@@ -94,15 +95,25 @@ object DashSegments {
                 } else {
                     val step = attr("duration").toLongOrNull() ?: error("DASH segment duration missing")
                     require(step > 0)
-                    val count = ceil(liveEnd * timescale / step).toLong().coerceAtLeast(0)
+                    val count = (if (live) kotlin.math.floor(liveEnd * timescale / step) else ceil(liveEnd * timescale / step)).toLong().coerceAtLeast(0)
                     val window = seconds(root.attr("timeShiftBufferDepth"))
                     val begin = if (live && window > 0) (count - ceil(window * timescale / step).toLong()).coerceAtLeast(0) else 0L
                     require(count - begin <= 100_000) { "DASH segment count too large" }
                     for (index in begin until count) add("number:${first + index}", substitute(media, rep, first + index, index * step + offset))
                 }
             } else {
-                // SegmentBase describes an indexed, self-contained representation resource.
-                add("base", "")
+                val segmentBase = levels.firstNotNullOfOrNull { it.children("SegmentBase").firstOrNull() }
+                val initialization = segmentBase?.children("Initialization")?.firstOrNull()
+                val initRange = initialization?.attr("range")?.let { range(it) }
+                val indexRange = segmentBase?.attr("indexRange")?.let { range(it) }
+                val indexed = if (initRange != null && indexRange != null) try { DashIndex.segments(resource.forUrl(repBase), indexRange) } catch (e: ExpiredLink) { throw e } catch (_: Exception) { emptyList() } else emptyList()
+                if (indexed.isNotEmpty()) {
+                    add("init", initialization?.attr("sourceURL").orEmpty(), initRange)
+                    indexed.forEachIndexed { i, bytes -> add("sidx:$i:${bytes.start}", "", bytes) }
+                } else {
+                    if (initialization != null && initialization.attr("sourceURL").isNotBlank()) add("init", initialization.attr("sourceURL"), initRange)
+                    add("base", "")
+                }
             }
         }
         return SegmentPlan(output, live, extension, (seconds(root.attr("minimumUpdatePeriod")) * 1000).toLong().takeIf { it > 0 } ?: 3000)

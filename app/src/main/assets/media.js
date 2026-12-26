@@ -2,17 +2,17 @@
   if (window.__remmiumMedia || !window.RemmiumMedia) return;
   window.__remmiumMedia = true;
   const bridge = window.RemmiumMedia, frame = Math.random().toString(36).slice(2);
-  const videos = new WeakSet(), roots = new WeakSet(), blobs = new Map(), mse = new Set();
-  const ids = new WeakMap();
-  let sequence = 0, active = null, encrypted = false, button = null, pending = false;
+  const videos = new WeakSet(), roots = new WeakSet(), blobs = new Map(), mse = new Map(), mimeBySource = new WeakMap();
+  const ids = new WeakMap(), encrypted = new WeakSet(), acknowledged = new Map();
+  let sequence = 0, active = null, button = null, pending = false;
   const send = (type, data = {}) => {
     try { bridge.postMessage(JSON.stringify({type, frame, page: location.href, ...data})); } catch (_) {}
   };
   const absolute = url => { try { return new URL(url, location.href).href; } catch (_) { return ''; } };
-  const report = (url, mime, size) => {
+  const report = (url, mime, size, explicit = false, label = '') => {
     url = absolute(url);
     if (/^https?:/.test(url) && (/(video|audio|mpegurl|dash\+xml)/i.test(mime || '') || /\.(m3u8|mpd|mp4|webm|m4a|mp3|aac|ogg)([?#]|$)/i.test(url)))
-      send('resource', {url, mime: mime || '', size: Number(size) || 0, player: active ? ids.get(active) : 0});
+      send('resource', {url, mime: mime || '', size: Number(size) || 0, player: active ? ids.get(active) : 0, explicit, label});
   };
   const originalFetch = window.fetch;
   if (originalFetch) window.fetch = function (...args) {
@@ -32,11 +32,19 @@
   URL.createObjectURL = function (value) {
     const url = makeUrl.call(this, value);
     if (value instanceof Blob) blobs.set(url, value);
-    else if (typeof MediaSource !== 'undefined' && value instanceof MediaSource) mse.add(url);
+    else if (typeof MediaSource !== 'undefined' && value instanceof MediaSource) mse.set(url, value);
     return url;
   };
   const revoke = URL.revokeObjectURL;
   URL.revokeObjectURL = function (url) { blobs.delete(url); mse.delete(url); return revoke.call(this, url); };
+  if (typeof MediaSource !== 'undefined') {
+    const addSourceBuffer = MediaSource.prototype.addSourceBuffer;
+    MediaSource.prototype.addSourceBuffer = function(mime) {
+      const buffer = addSourceBuffer.call(this, mime);
+      mimeBySource.set(this, [...(mimeBySource.get(this) || []), String(mime)]);
+      return buffer;
+    };
+  }
   const describe = (video, thumbnail = false) => {
     const src = video.currentSrc || video.src || video.querySelector('source')?.src || '';
     let poster = absolute(video.poster || '');
@@ -50,16 +58,17 @@
     }
     return {player: ids.get(video), src, poster, duration: Number.isFinite(video.duration) ? video.duration : -1,
       width: video.videoWidth, height: video.videoHeight, title: document.title.slice(0, 200),
-      drm: encrypted || !!video.mediaKeys, blob: blobs.has(src), mse: mse.has(src)};
+      drm: encrypted.has(video) || !!video.mediaKeys, blob: blobs.has(src), mse: mse.has(src),
+      blobSize: blobs.get(src)?.size || 0, blobMime: blobs.get(src)?.type || '', mseMime: (mimeBySource.get(mse.get(src)) || []).join(',')};
   };
-  const playable = video => video && !video.paused && !video.ended && video.readyState >= 2 && (!Number.isFinite(video.duration) || video.duration >= 3);
-  const hide = () => { if (button) button.style.display = 'none'; };
+  const playable = video => video && video.isConnected && !video.paused && !video.ended && video.readyState >= 2 && (!Number.isFinite(video.duration) || video.duration >= 3);
+  const hide = () => { if (button) button.style.setProperty('display','none','important'); };
   function makeButton() {
     if (button) return;
     button = document.createElement('button');
     button.setAttribute('aria-label', 'Download playing media');
     button.textContent = '↓';
-    button.style.cssText = 'all:initial!important;position:fixed!important;z-index:2147483647!important;width:32px!important;height:32px!important;display:none;box-sizing:border-box!important;text-align:center!important;line-height:32px!important;font:18px sans-serif!important;color:white!important;background:#182c2de6!important;border-radius:16px!important;cursor:pointer!important;';
+    button.style.cssText = 'all:initial!important;position:fixed!important;z-index:2147483647!important;width:32px!important;height:32px!important;display:none!important;box-sizing:border-box!important;text-align:center!important;font:18px sans-serif!important;line-height:32px!important;color:white!important;background:#182c2de6!important;border-radius:16px!important;cursor:pointer!important;';
     button.addEventListener('click', event => {
       if (!event.isTrusted || !playable(active)) return;
       event.stopPropagation(); event.preventDefault();
@@ -68,7 +77,10 @@
   }
   function layout() {
     pending = false;
-    if (!playable(active)) { hide(); return; }
+    if (!playable(active)) {
+      if (active && (!active.isConnected || active.paused || active.ended)) { send('stopped', {player: ids.get(active)}); active = null; }
+      hide(); return;
+    }
     const box = active.getBoundingClientRect();
     if (box.width < 64 || box.height < 40 || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) { hide(); return; }
     makeButton();
@@ -81,7 +93,9 @@
     pending = true; requestAnimationFrame(layout);
   }
   function playing(video) {
+    if (Number.isFinite(video.duration) && video.duration < 3) return;
     active = video;
+    for (const source of video.querySelectorAll('source[src]')) report(source.src, source.type, 0, true, source.getAttribute('label') || source.dataset.resolution || '');
     send('playing', describe(video));
     if (!pending) { pending = true; requestAnimationFrame(layout); }
   }
@@ -90,7 +104,7 @@
     videos.add(video); ids.set(video, ++sequence);
     video.addEventListener('play', () => playing(video));
     video.addEventListener('playing', () => playing(video));
-    video.addEventListener('encrypted', () => { encrypted = true; if (active === video) send('playing', describe(video)); });
+    video.addEventListener('encrypted', () => { encrypted.add(video); if (active === video) send('playing', describe(video)); });
     for (const event of ['pause', 'ended', 'emptied']) video.addEventListener(event, () => {
       if (active === video) { send('stopped', {player: ids.get(video)}); active = null; hide(); }
     });
@@ -117,14 +131,24 @@
   bridge.onmessage = async event => {
     let command;
     try { command = JSON.parse(event.data); } catch (_) { return; }
+    if (command.type === 'ack') {
+      const key = command.id + ':' + command.offset;
+      const resolve = acknowledged.get(key);
+      if (resolve) { acknowledged.delete(key); resolve(); }
+      return;
+    }
     if (command.type !== 'blob' || typeof command.id !== 'string' || !blobs.has(command.url)) return;
     try {
       const blob = blobs.get(command.url);
       for (let offset = 0; offset < blob.size; offset += 49152) {
         const bytes = new Uint8Array(await blob.slice(offset, offset + 49152).arrayBuffer());
         let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte);
-        send('chunk', {id: command.id, offset, data: btoa(binary), total: blob.size});
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise((resolve, reject) => {
+          const key = command.id + ':' + offset;
+          const timer = setTimeout(() => { acknowledged.delete(key); reject(new Error('No acknowledgement')); }, 15000);
+          acknowledged.set(key, () => { clearTimeout(timer); resolve(); });
+          send('chunk', {id: command.id, offset, data: btoa(binary), total: blob.size});
+        });
       }
       send('complete', {id: command.id, total: blob.size});
     } catch (_) { send('blobError', {id: command.id}); }

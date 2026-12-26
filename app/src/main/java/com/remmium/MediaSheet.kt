@@ -7,7 +7,7 @@ import android.view.View
 import android.widget.*
 import kotlinx.coroutines.*
 
-class MediaSheet(private val activity: MainActivity, private val player: PlayingMedia, private val sources: List<MediaResource>,
+class MediaSheet(private val activity: MainActivity, private val detector: MediaDetector, private val player: PlayingMedia, private val sources: List<MediaResource>,
     private val onDismiss: () -> Unit) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private fun size(bytes: Long) = if (bytes < 0) "unknown" else android.text.format.Formatter.formatFileSize(activity, bytes)
@@ -37,7 +37,7 @@ class MediaSheet(private val activity: MainActivity, private val player: Playing
         action.isEnabled = false
         scope.launch {
             val catalog = withContext(Dispatchers.IO) {
-                val parsed = sources.mapNotNull { resource ->
+                val parsed = sources.map { resource -> async {
                     runCatching {
                         val resolved = if (resource.kind == MediaKind.FILE && resource.size <= 0) {
                             MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers).head().build()).execute().use {
@@ -47,12 +47,12 @@ class MediaSheet(private val activity: MainActivity, private val player: Playing
                         } else resource
                         ManifestReader.catalog(resolved, player.duration)
                     }.getOrNull()
-                }
-                val variants = parsed.flatMap { it.qualities }.distinctBy { it.resource.url to it.representation }
+                } }.awaitAll().filterNotNull()
+                val variants = parsed.flatMap { it.qualities }.sortedByDescending { it.bitrate }.distinctBy { it.resource.url to it.representation }
                 MediaCatalog(variants, parsed.flatMap { it.audio }.distinct(), parsed.flatMap { it.subtitles }.distinct(),
                     parsed.any { it.live }, parsed.firstNotNullOfOrNull { it.unsupported })
             }
-            if (catalog.unsupported != null) {
+            if (catalog.unsupported != null && catalog.qualities.isEmpty()) {
                 status.text = catalog.unsupported
                 return@launch
             }
@@ -64,7 +64,7 @@ class MediaSheet(private val activity: MainActivity, private val player: Playing
             action.text = if (catalog.live) "Record" else "Download"
             val qualityList = catalog.qualities
             qualities.adapter = adapter(qualityList.map {
-                val label = if (it.label == "Original" && player.height > 0) "${player.height}p" else it.label
+                val label = if (it.label == "Original" && player.height > 0 && it.resource.url == player.src) "${player.height}p" else it.label
                 val estimate = if (it.bitrate > 0 && it.size > 0) "≈ " else ""
                 "$label · ${it.codec.ifBlank { "codec unknown" }} · $estimate${size(it.size)}"
             })
@@ -83,8 +83,10 @@ class MediaSheet(private val activity: MainActivity, private val player: Playing
             action.isEnabled = true
             action.setOnClickListener {
                 val quality = qualityList.getOrNull(qualities.selectedItemPosition) ?: return@setOnClickListener
-                val selection = MediaSelection(name.text.toString().ifBlank { "Video" }, quality,
-                    audioOptions.getOrNull(audio.selectedItemPosition - 1) ?: audioOptions.firstOrNull(), subtitleOptions.getOrNull(subtitles.selectedItemPosition - 1), catalog.live, player)
+                val prepared = if (quality.resource.kind == MediaKind.BLOB) quality else quality.copy(resource = quality.resource.copy(headers = detector.headers(quality.resource, player)))
+                fun prepare(track: MediaTrack?) = track?.let { if (it.url.isBlank()) it else it.copy(headers = detector.headers(quality.resource.forUrl(it.url), player)) }
+                val selection = MediaSelection(name.text.toString().ifBlank { "Video" }, prepared,
+                    prepare(audioOptions.getOrNull(audio.selectedItemPosition - 1) ?: audioOptions.firstOrNull()), prepare(subtitleOptions.getOrNull(subtitles.selectedItemPosition - 1)), catalog.live, player)
                 dialog.dismiss()
                 download(selection)
             }
@@ -94,13 +96,15 @@ class MediaSheet(private val activity: MainActivity, private val player: Playing
                 runCatching {
                     if (player.poster.startsWith("data:image/jpeg;base64,")) {
                         val bytes = Base64.decode(player.poster.substringAfter(','), Base64.DEFAULT)
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        preview(bytes)
                     } else if (player.poster.startsWith("https://") || player.poster.startsWith("http://")) {
-                        MediaHttp.client.newCall(MediaHttp.request(player.poster, emptyMap()).build()).execute().use { response ->
+                        val resource = sources.firstOrNull()?.takeUnless { it.kind == MediaKind.BLOB }?.forUrl(player.poster) ?: MediaResource(player.poster, MediaKind.FILE)
+                        val headers = withContext(Dispatchers.Main) { detector.headers(resource, player) }
+                        MediaHttp.client.newCall(MediaHttp.request(player.poster, headers).build()).execute().use { response ->
                             val source = response.body?.source() ?: return@use null
                             if (source.request(2_000_001)) null else {
                                 val bytes = source.readByteArray()
-                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                preview(bytes)
                             }
                         }
                     } else null
@@ -108,6 +112,14 @@ class MediaSheet(private val activity: MainActivity, private val player: Playing
             }
             if (bitmap != null) thumbnail.setImageBitmap(bitmap)
         }
+    }
+    private fun preview(bytes: ByteArray): android.graphics.Bitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        if (options.outWidth <= 0 || options.outHeight <= 0) return null
+        var scale = 1
+        while (maxOf(options.outWidth, options.outHeight) / scale > 512) scale *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = scale })
     }
     private fun adapter(items: List<String>) = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, items)
 }

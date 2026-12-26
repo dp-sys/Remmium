@@ -18,12 +18,12 @@ fun domainMatches(host: String, suffix: String) = host == suffix || host.endsWit
 fun sameSite(first: String, second: String): Boolean {
     if (first.isBlank() || second.isBlank()) return false
     if (domainMatches(first, second) || domainMatches(second, first)) return true
-    val a = "https://$first".toHttpUrlOrNull()?.topPrivateDomain()
-    val b = "https://$second".toHttpUrlOrNull()?.topPrivateDomain()
+    val a = runCatching { "https://$first".toHttpUrlOrNull()?.topPrivateDomain() }.getOrNull()
+    val b = runCatching { "https://$second".toHttpUrlOrNull()?.topPrivateDomain() }.getOrNull()
     return a != null && a == b
 }
 
-data class AdRequest(val url: String, val host: String, val site: String, val type: String, val thirdParty: Boolean)
+data class AdRequest(val url: String, val host: String, val site: String, val type: String, val thirdParty: Boolean, val page: String = "")
 
 data class NetworkRule(val exception: Boolean, val expression: String, val caseSensitive: Boolean,
     val domainKey: String, val token: String, val domains: DomainConstraint, val includeTypes: Set<String>, val excludeTypes: Set<String>, val thirdParty: Int) {
@@ -79,6 +79,8 @@ object AdRuleParser {
                 option == "~third-party" || option == "first-party" || option == "1p" -> thirdParty = 0
                 option == "match-case" -> case = true
                 option.startsWith("domain=") -> domains = DomainConstraint.parse(option.substringAfter('='), "|")
+                option == "xhr" -> include += "xmlhttprequest"
+                option == "~xhr" -> exclude += "xmlhttprequest"
                 option in types -> include += option
                 option.startsWith('~') && option.drop(1) in types -> exclude += option.drop(1)
                 else -> return null
@@ -112,6 +114,7 @@ class RuleIndex(compiled: List<CompiledRules>) {
     private val tokens = HashMap<String, MutableList<NetworkRule>>()
     private val generic = ArrayList<NetworkRule>()
     private val cosmetic = compiled.flatMap { it.cosmetic }
+    private val documentExceptions = compiled.flatMap { it.network }.filter { it.exception && "document" in it.includeTypes }
 
     init {
         compiled.flatMap { it.network }.forEach { rule ->
@@ -123,6 +126,7 @@ class RuleIndex(compiled: List<CompiledRules>) {
         }
     }
     fun blocked(request: AdRequest): Boolean {
+        if (request.page.isNotBlank() && request.type != "document" && documentExceptions.any { it.matches(AdRequest(request.page, request.site, request.site, "document", false)) }) return false
         var blocked = false
         val candidates = LinkedHashSet<NetworkRule>()
         var host = request.host

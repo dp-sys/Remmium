@@ -5,22 +5,26 @@ import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withPermit
 import java.io.FileOutputStream
 import java.security.MessageDigest
 
 data class ByteRange(val start: Long, val end: Long)
 data class SegmentKey(val resource: MediaResource, val iv: ByteArray)
-data class Segment(val id: String, val resource: MediaResource, val range: ByteRange? = null, val key: SegmentKey? = null)
+data class Segment(val id: String, val resource: MediaResource, val range: ByteRange? = null, val key: SegmentKey? = null, val group: String = "0")
 data class SegmentPlan(val segments: List<Segment>, val live: Boolean, val extension: String, val interval: Long = 3000)
 
 object StreamSegments {
     fun hash(value: String) = MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).take(12).joinToString("") { "%02x".format(it.toInt() and 255) }
 
-    suspend fun collect(plan: () -> SegmentPlan, directory: File, control: TransferControl, name: String): File {
+    suspend fun collect(plan: () -> SegmentPlan, directory: File, control: TransferControl, name: String): List<File> {
         val parts = File(directory, name).apply { mkdirs() }
         val order = File(parts, "order")
-        val seen = linkedSetOf<String>()
-        if (order.exists()) seen.addAll(order.readLines().filter { File(parts, it).exists() })
+        val seen = linkedMapOf<String, String>()
+        if (order.exists()) order.readLines().forEach { line ->
+            val id = line.substringBefore('\t')
+            if (File(parts, id).exists()) seen[id] = line.substringAfter('\t', "0")
+        }
         var extension = "mp4"
         while (true) {
             control.check()
@@ -40,19 +44,31 @@ object StreamSegments {
                 control.check()
                 coroutineScope {
                     batch.map { (id, segment) ->
-                        async(Dispatchers.IO) { download(segment, File(parts, id), control) }
+                        async(Dispatchers.IO) { control.segmentSlots.withPermit { download(segment, File(parts, id), control) } }
                     }.awaitAll()
                 }
-                for ((id, _) in batch) if (seen.add(id)) order.appendText("$id\n")
+                for ((id, segment) in batch) if (id !in seen) {
+                    seen[id] = segment.group
+                    order.appendText("$id\t${segment.group}\n")
+                }
                 if (current.live && control.stopped()) break
             }
             if (!current.live || control.stopped()) break
             delay(current.interval.coerceIn(1000L, 15000L))
         }
         check(seen.isNotEmpty()) { "No media segments" }
-        val output = File(directory, "$name.$extension")
-        output.outputStream().use { out -> seen.forEach { id -> File(parts, id).inputStream().use { it.copyTo(out) } } }
-        return output
+        return seen.entries.groupBy { it.value }.values.mapIndexed { index, group ->
+            val output = File(directory, "$name-$index.$extension")
+            output.outputStream().use { out -> group.forEach { (id, _) ->
+                control.check()
+                if (extension == "vtt") {
+                    val text = File(parts, id).readText()
+                    val contents = if (output.length() > 0) text.substringAfter("\n\n", text) else text
+                    out.write((contents.trimEnd() + "\n\n").toByteArray())
+                } else File(parts, id).inputStream().use { it.copyTo(out) }
+            } }
+            output
+        }
     }
 
     private fun download(segment: Segment, file: File, control: TransferControl) {
@@ -69,11 +85,7 @@ object StreamSegments {
             temp.outputStream().use { output ->
                 val key = segment.key
                 if (key != null) {
-                    val secret = MediaHttp.client.newCall(MediaHttp.request(key.resource.url, key.resource.headers).build()).execute().use {
-                        check(it.isSuccessful); val source = it.body!!.source()
-                        check(!source.request(17)) { "Invalid AES-128 key" }; source.readByteArray()
-                    }
-                    check(secret.size == 16) { "Invalid AES-128 key" }
+                    val secret = control.key(key.resource)
                     val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
                     cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(secret, "AES"), IvParameterSpec(key.iv))
                     val buffer = ByteArray(32768)

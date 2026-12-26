@@ -16,7 +16,11 @@ object ManifestReader {
     fun catalog(resource: MediaResource, duration: Double): MediaCatalog = when (resource.kind) {
         MediaKind.HLS -> hls(resource, MediaHttp.text(resource), duration)
         MediaKind.DASH -> dash(resource, MediaHttp.text(resource), duration)
-        MediaKind.FILE, MediaKind.BLOB -> MediaCatalog(listOf(MediaQuality("Original", resource, resource.mime, size = resource.size)))
+        MediaKind.FILE, MediaKind.BLOB -> {
+            val label = resource.label.ifBlank { Regex("([1-9][0-9]{2,3})p", RegexOption.IGNORE_CASE).find(resource.url)?.value ?: "Original" }
+            val codec = resource.mime.substringAfter("codecs=", "").trim('"')
+            MediaCatalog(listOf(MediaQuality(label, resource, codec, size = resource.size)))
+        }
     }
 
     fun hls(resource: MediaResource, text: String, duration: Double): MediaCatalog {
@@ -41,13 +45,14 @@ object ManifestReader {
                 val url = lines.drop(index + 1).firstOrNull { !it.startsWith('#') } ?: return@forEachIndexed
                 val bitrate = a["AVERAGE-BANDWIDTH"]?.toLongOrNull() ?: a["BANDWIDTH"]?.toLongOrNull() ?: 0
                 val label = a["RESOLUTION"]?.substringAfter('x')?.plus("p") ?: if (bitrate > 0) "${bitrate / 1000} kbps" else "Variant ${qualities.size + 1}"
-                qualities += MediaQuality(label, resource.forUrl(resolve(resource.url, url)), a["CODECS"].orEmpty(), bitrate,
+                qualities += MediaQuality(label, resource.forUrl(resolve(resource.url, url)).copy(size = -1), a["CODECS"].orEmpty(), bitrate,
                     estimated(bitrate, duration), audioGroup = a["AUDIO"].orEmpty(), subtitleGroup = a["SUBTITLES"].orEmpty())
             }
         }
         if (qualities.isEmpty()) {
             val live = lines.none { it == "#EXT-X-ENDLIST" }
-            val size = lines.filter { it.startsWith("#EXT-X-BYTERANGE:") }.sumOf { it.substringAfter(':').substringBefore('@').toLongOrNull() ?: 0 }
+            val ranges = lines.filter { it.startsWith("#EXT-X-BYTERANGE:") }
+            val size = if (ranges.size == lines.count { !it.startsWith('#') }) ranges.sumOf { it.substringAfter(':').substringBefore('@').toLongOrNull() ?: 0 } else -1
             return MediaCatalog(listOf(MediaQuality("Original", resource, size = size.takeIf { it > 0 } ?: -1)), audio, subs, live)
         }
         val live = duration < 0
@@ -58,10 +63,12 @@ object ManifestReader {
         a["KEYFORMAT"]?.let { it != "identity" } == true
 
     fun document(text: String): Element {
+        require(!text.contains("<!DOCTYPE", true) && !text.contains("<!ENTITY", true)) { "Unsafe XML declaration" }
         val factory = DocumentBuilderFactory.newInstance()
-        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
-        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+        factory.isNamespaceAware = true
+        runCatching { factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+        runCatching { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) }
+        runCatching { factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
         factory.isExpandEntityReferences = false
         return factory.newDocumentBuilder().parse(ByteArrayInputStream(text.toByteArray())).documentElement
     }
@@ -74,7 +81,7 @@ object ManifestReader {
     fun dash(resource: MediaResource, text: String, duration: Double): MediaCatalog {
         val root = document(text)
         require(root.tagName.substringAfter(':') == "MPD") { "Invalid DASH manifest" }
-        if (root.getElementsByTagName("ContentProtection").length > 0) return MediaCatalog(emptyList(), unsupported = "DRM-protected DASH is not supported")
+        if (protectedDash(root)) return MediaCatalog(emptyList(), unsupported = "DRM-protected DASH is not supported")
         val video = mutableListOf<MediaQuality>()
         val audio = mutableListOf<MediaTrack>()
         val subs = mutableListOf<MediaTrack>()
@@ -101,4 +108,5 @@ object ManifestReader {
     }
 
     private fun estimated(bitrate: Long, duration: Double) = if (bitrate > 0 && duration > 0) (bitrate * duration / 8).toLong() else -1
+    fun protectedDash(root: Element) = root.getElementsByTagNameNS("*", "ContentProtection").length > 0 || root.getElementsByTagName("ContentProtection").length > 0
 }

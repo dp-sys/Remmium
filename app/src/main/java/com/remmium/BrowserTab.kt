@@ -16,6 +16,10 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
     var title = "New tab"
     var progress = 100
     var desktop = false
+    var secure = false
+        private set
+    private var loadFailed = false
+    private val capturedHeaders = LinkedHashMap<String, Map<String, String>>()
     val defaultAgent = web.settings.userAgentString
     var fallbackUrl: String? = null
     val media = MediaDetector(this)
@@ -55,6 +59,8 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 media.pageStarted()
+                secure = false; loadFailed = false
+                synchronized(capturedHeaders) { capturedHeaders.clear() }
                 blocked.set(0)
                 this@BrowserTab.url = url
                 content.beforeNavigation(url)
@@ -63,6 +69,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             override fun onPageFinished(view: WebView, url: String) {
                 media.pageFinished()
                 this@BrowserTab.url = url
+                secure = url.startsWith("https:") && !loadFailed && view.certificate != null
                 title = if (url == "about:blank") "New tab" else view.title?.ifBlank { url } ?: url
                 activity.refresh(this@BrowserTab)
                 activity.persist()
@@ -75,12 +82,18 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val target = request.url
+                if (target.scheme !in listOf("https", "http", "about", "blob", "data")) {
+                    if (request.isForMainFrame || request.hasGesture()) activity.external(target.toString())
+                    else activity.notice("Automatic app link blocked")
+                    return true
+                }
                 if (!request.isForMainFrame) return false
                 if (request.hasGesture()) lastGesture = SystemClock.elapsedRealtime()
                 if (target.scheme in listOf("https", "http", "about")) {
                     val crossSite = !sameSite(AdBlocker.host(url), AdBlocker.host(target.toString()))
+                    val allowedElapsed = if (request.isRedirect) 30000 else 3000
                     if (activity.store.flag("redirectBlock", true) && crossSite && !request.hasGesture() &&
-                        SystemClock.elapsedRealtime() - lastGesture > 3000 && url != "about:blank") {
+                        SystemClock.elapsedRealtime() - lastGesture > allowedElapsed && url != "about:blank") {
                         recordBlocked(); activity.notice("Automatic redirect blocked"); return true
                     }
                     if (target.scheme == "http") { go(target.toString()); return true }
@@ -93,10 +106,15 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 if (AdBlocker.blocked(request, url)) { recordBlocked(); return AdBlocker.empty() }
+                synchronized(capturedHeaders) {
+                    capturedHeaders[request.url.toString()] = request.requestHeaders.filter { (key, value) -> key.length <= 100 && value.length <= 8192 }
+                    if (capturedHeaders.size > 160) capturedHeaders.remove(capturedHeaders.keys.first())
+                }
                 media.sniff(request)
                 return null
             }
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) { secure = false; loadFailed = true; activity.refresh(this@BrowserTab) }
                 if (request.isForMainFrame && fallbackUrl != null && request.url.scheme == "https") {
                     val fallback = fallbackUrl!!
                     fallbackUrl = null
@@ -105,8 +123,14 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             }
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
                 handler.cancel()
+                secure = false; loadFailed = true; activity.refresh(this@BrowserTab)
                 fallbackUrl = null
                 activity.notice("Secure connection failed. SSL error blocked.")
+            }
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                activity.notice("WebView renderer closed; reopening tab is available")
+                if (this@BrowserTab in activity.tabs) activity.close(this@BrowserTab)
+                return true
             }
         }
         web.webChromeClient = object : WebChromeClient() {
@@ -120,7 +144,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             }
             override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
                 if (!isUserGesture && activity.store.flag("redirectBlock", true)) { recordBlocked(); return false }
-                val tab = activity.newTab(privateTab = privateTab)
+                val tab = activity.newTab(privateTab = privateTab, load = false)
                 (resultMsg.obj as WebView.WebViewTransport).webView = tab.web
                 resultMsg.sendToTarget()
                 return true
@@ -161,6 +185,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
     }
 
     fun cookies(url: String): String = if (privateTab && activity.privacy.restrictedMode) "" else activity.privacy.cookies(this).getCookie(url).orEmpty()
+    fun requestHeaders(target: String): Map<String, String> = synchronized(capturedHeaders) { capturedHeaders[target].orEmpty() }
 
     fun recordBlocked() {
         blocked.incrementAndGet()

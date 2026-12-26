@@ -6,18 +6,26 @@ import kotlinx.coroutines.CancellationException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Semaphore
 
 class ExpiredLink : Exception("Link expired; reopen source page")
 class RangeUnavailable : Exception("Server does not accept byte ranges")
 
 object SpeedLimit {
-    private var next = 0L
-    @Synchronized fun delayFor(bytes: Int, limit: Int): Long {
-        if (limit <= 0) { next = 0; return 0 }
+    private var updated = 0L
+    private var available = 0.0
+    private var previousLimit = 0
+    @Synchronized fun take(bytes: Int, limit: Int): Int {
+        if (limit <= 0) { previousLimit = 0; return bytes }
+        val capacity = limit * 1024.0
         val now = SystemClock.elapsedRealtime()
-        if (next < now) next = now
-        next += bytes * 1000L / (limit * 1024)
-        return (next - now).coerceAtLeast(0)
+        if (previousLimit != limit) { available = capacity / 10; updated = now; previousLimit = limit }
+        available = (available + (now - updated) * capacity / 1000).coerceAtMost(capacity)
+        updated = now
+        val granted = minOf(bytes, available.toInt())
+        available -= granted
+        return granted
     }
 }
 
@@ -26,10 +34,16 @@ class TransferControl(val context: Context, val db: DownloadDb, val record: Down
     private val transferred = AtomicLong(0)
     private val last = AtomicLong(0)
     val threads get() = prefs.getInt("threads", 4).coerceIn(1, 16)
+    val segmentSlots = Semaphore(threads)
+    private val keys = ConcurrentHashMap<String, ByteArray>()
+    @Volatile private var checkedAt = 0L
+    @Volatile private var cachedState: String? = "running"
     var total: Long = -1
-    fun state() = db.get(record.id)?.state
+    fun state() = db.stateOf(record.id)
     fun check() {
-        if (state() !in listOf("running", "stopping")) throw CancellationException("Transfer paused or canceled")
+        val now = SystemClock.elapsedRealtime()
+        if (now - checkedAt >= 100) { cachedState = state(); checkedAt = now }
+        if (cachedState !in listOf("running", "stopping")) throw CancellationException("Transfer paused or canceled")
     }
     fun stopped() = state() == "stopping"
 
@@ -42,9 +56,16 @@ class TransferControl(val context: Context, val db: DownloadDb, val record: Down
         val value = transferred.addAndGet(bytes.toLong())
         val now = SystemClock.elapsedRealtime()
         val previous = last.get()
-        if (now - previous > 600 && last.compareAndSet(previous, now)) db.progress(record.id, value, total)
-        val delay = SpeedLimit.delayFor(bytes, prefs.getInt("speed", 0))
-        if (delay > 0) Thread.sleep(delay)
+        if (now - previous > 600 && last.compareAndSet(previous, now)) {
+            DownloadStorage.enoughSpace(context.filesDir, 1)
+            db.progress(record.id, value, total)
+        }
+        var remaining = bytes
+        while (remaining > 0) {
+            check()
+            remaining -= SpeedLimit.take(remaining, prefs.getInt("speed", 0))
+            if (remaining > 0) Thread.sleep(50)
+        }
     }
 
     fun copy(input: InputStream, output: OutputStream) {
@@ -59,4 +80,13 @@ class TransferControl(val context: Context, val db: DownloadDb, val record: Down
     }
 
     fun finish() = db.progress(record.id, transferred.get(), total)
+    fun key(resource: MediaResource): ByteArray = keys.computeIfAbsent(resource.url) {
+        MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers).build()).execute().use { response ->
+            if (response.code in listOf(401, 403, 410)) throw ExpiredLink()
+            check(response.isSuccessful)
+            val source = response.body!!.source()
+            check(!source.request(17)) { "Invalid AES-128 key" }
+            source.readByteArray().also { check(it.size == 16) }
+        }
+    }
 }

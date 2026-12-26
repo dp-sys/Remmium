@@ -12,7 +12,7 @@ import org.json.JSONObject
 class MediaDetector(private val tab: BrowserTab) {
     private val activity = tab.activity
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private data class Seen(val resource: MediaResource, val referer: String, val frame: String, val player: Int, val time: Long)
+    private data class Seen(val resource: MediaResource, val referer: String, val frame: String, val player: Int, val time: Long, val explicit: Boolean)
     private val seen = LinkedHashMap<String, Seen>()
     private val probes = mutableSetOf<String>()
     private val players = mutableMapOf<String, PlayingMedia>()
@@ -20,8 +20,9 @@ class MediaDetector(private val tab: BrowserTab) {
     private val script = activity.assets.open("media.js").bufferedReader().use { it.readText() }
     private var fallback = false
     private var sheetOpen = false
-    private var generation = 0
-    var blobReceiver: ((String, JSONObject) -> Unit)? = null
+    @Volatile private var generation = 0
+    private data class BlobTransfer(val frame: String, val receive: (JSONObject) -> Unit, val abort: () -> Unit)
+    private val blobTransfers = mutableMapOf<String, BlobTransfer>()
     val enabled get() = activity.store.flag("media", true)
     val isPlaying get() = players.isNotEmpty()
 
@@ -40,6 +41,7 @@ class MediaDetector(private val tab: BrowserTab) {
 
     fun pageStarted() {
         generation++
+        abortBlobs()
         players.clear()
         activity.refreshMediaOverlay(tab)
         replies.clear()
@@ -73,29 +75,32 @@ class MediaDetector(private val tab: BrowserTab) {
             "resource" -> {
                 val url = data.optString("url")
                 val mime = data.optString("mime").take(150)
-                val kind = MediaHttp.classify(url, mime) ?: return
+                val kind = MediaHttp.classify(url, mime) ?: MediaKind.FILE.takeIf { data.optBoolean("explicit") } ?: return
                 if (!validHttp(url) || ad(url) || youtube(url)) return
                 val size = data.optLong("size", -1)
                 if (kind == MediaKind.FILE && size in 1..262144) return
-                remember(MediaResource(url, kind, size = size, mime = mime), page, frame, data.optInt("player"))
+                remember(MediaResource(url, kind, size = size, mime = mime, label = data.optString("label").take(50)), page, frame, data.optInt("player"), data.optBoolean("explicit"))
             }
             "playing", "select" -> {
                 val src = data.optString("src")
-                if (!validHttp(src) && !src.startsWith("blob:")) return
+                if (src.isNotEmpty() && !validHttp(src) && !src.startsWith("blob:")) return
                 val player = data.optInt("player")
                 if (player <= 0 || src.length > 8192) return
                 val media = PlayingMedia(frame, player, page, src, data.optString("poster").take(110_000),
-                    data.optString("title").take(200), data.optDouble("duration", -1.0),
-                    data.optInt("width"), data.optInt("height"), data.optBoolean("drm"), data.optBoolean("blob"), data.optBoolean("mse"))
-                players[frame] = media
-                activity.refreshMediaOverlay(tab)
-                if (data.optString("type") == "select" && activity.current === tab) select(media)
+                    data.optString("title").take(200), data.optDouble("duration", -1.0).takeIf { it.isFinite() && it in -1.0..31_536_000.0 } ?: -1.0,
+                    data.optInt("width").coerceIn(0, 16384), data.optInt("height").coerceIn(0, 16384), data.optBoolean("drm"), data.optBoolean("blob"), data.optBoolean("mse"),
+                    data.optLong("blobSize", -1).coerceAtLeast(-1), data.optString("blobMime").take(150))
+                if (data.optString("type") == "select") {
+                    val known = players[frame]
+                    if (known?.player == player && known.src == src && activity.current === tab && SystemClock.elapsedRealtime() - tab.web.lastTouch in 0..1500)
+                        select(media.copy(drm = media.drm || known.drm))
+                } else { players[frame] = media; activity.refreshMediaOverlay(tab) }
             }
             "stopped" -> if (players[frame]?.player == data.optInt("player")) {
                 players.remove(frame)
                 activity.refreshMediaOverlay(tab)
             }
-            "chunk", "complete", "blobError" -> blobReceiver?.invoke(frame, data)
+            "chunk", "complete", "blobError" -> blobTransfers[data.optString("id")]?.takeIf { it.frame == frame }?.receive?.invoke(data)
         }
     }
 
@@ -111,8 +116,9 @@ class MediaDetector(private val tab: BrowserTab) {
             return
         }
         val accept = headers.entries.firstOrNull { it.key.equals("accept", true) }?.value.orEmpty()
+        val destination = headers.entries.firstOrNull { it.key.equals("sec-fetch-dest", true) }?.value.orEmpty()
         val range = headers.keys.any { it.equals("range", true) }
-        if (!range && !accept.contains("video") && !accept.contains("audio") && !accept.contains("mpegurl")) return
+        if (!range && destination !in listOf("video", "audio") && !accept.contains("video") && !accept.contains("audio") && !accept.contains("mpegurl")) return
         val shouldProbe = synchronized(seen) { probes.size < 80 && probes.add(url) }
         if (!shouldProbe) return
         val epoch = generation
@@ -129,13 +135,13 @@ class MediaDetector(private val tab: BrowserTab) {
         }
     }
 
-    private fun remember(resource: MediaResource, referer: String, frame: String, player: Int) = synchronized(seen) {
+    private fun remember(resource: MediaResource, referer: String, frame: String, player: Int, explicit: Boolean = false) = synchronized(seen) {
         val previous = seen[resource.url]
         val combined = resource.copy(headers = previous?.resource?.headers.orEmpty() + resource.headers,
             size = resource.size.takeIf { it > 0 } ?: previous?.resource?.size ?: -1,
-            mime = resource.mime.ifBlank { previous?.resource?.mime.orEmpty() })
+            mime = resource.mime.ifBlank { previous?.resource?.mime.orEmpty() }, label = resource.label.ifBlank { previous?.resource?.label.orEmpty() })
         seen[resource.url] = Seen(combined, referer.ifBlank { previous?.referer.orEmpty() },
-            frame.ifBlank { previous?.frame.orEmpty() }, player.takeIf { it > 0 } ?: previous?.player ?: 0, SystemClock.elapsedRealtime())
+            frame.ifBlank { previous?.frame.orEmpty() }, player.takeIf { it > 0 } ?: previous?.player ?: 0, SystemClock.elapsedRealtime(), explicit || previous?.explicit == true)
         if (seen.size > 240) seen.remove(seen.keys.first())
     }
 
@@ -148,16 +154,17 @@ class MediaDetector(private val tab: BrowserTab) {
             item.resource.url == player.src || item.frame == player.frame && (item.player == player.player || item.player == 0) ||
                 item.frame.isEmpty() && item.referer.isNotEmpty() && origin(item.referer) == origin(player.page)
         }.sortedByDescending { it.time }.map { it.resource }
-        val candidates = if (player.blob) listOf(MediaResource(player.src, MediaKind.BLOB))
-        else if (direct != null) listOf(direct) + scoped.filter { it.kind != MediaKind.FILE || it.url == player.src }
-        else scoped.filter { it.kind != MediaKind.FILE || it.size > 262144 || !it.url.contains(Regex("segment|chunk|frag", RegexOption.IGNORE_CASE)) }
+        val candidates = if (player.blob) listOf(MediaResource(player.src, MediaKind.BLOB, size = player.blobSize, mime = player.blobMime))
+        else if (direct != null) listOf(direct) + scoped.filter { it.kind != MediaKind.FILE || it.url == player.src } + known.filter { it.explicit && it.frame == player.frame && it.player == player.player }.map { it.resource }
+        else scoped.filter { it.kind != MediaKind.FILE || it.size > 524288 && !it.url.contains(Regex("segment|chunk|frag|init[._/-]|[?&](?:range|part)=", RegexOption.IGNORE_CASE)) }
         return candidates.distinctBy { it.url }.take(20).map { resource ->
             if (resource.kind == MediaKind.BLOB) resource else resource.copy(headers = headers(resource, player))
         }
     }
 
-    private fun headers(resource: MediaResource, player: PlayingMedia): Map<String, String> {
-        val headers = resource.headers.toMutableMap()
+    fun headers(resource: MediaResource, player: PlayingMedia): Map<String, String> {
+        val captured = synchronized(seen) { seen[resource.url]?.resource?.headers.orEmpty() }
+        val headers = (resource.headers + tab.requestHeaders(resource.url) + captured).toMutableMap()
         fun add(name: String, value: String) {
             if (value.isNotBlank() && headers.keys.none { it.equals(name, true) }) headers[name] = value
         }
@@ -184,7 +191,7 @@ class MediaDetector(private val tab: BrowserTab) {
             return
         }
         sheetOpen = true
-        MediaSheet(activity, player, sources) { sheetOpen = false }.show { selection ->
+        MediaSheet(activity, this, player, sources) { sheetOpen = false }.show { selection ->
             activity.downloadMedia(this, selection)
         }
     }
@@ -194,5 +201,11 @@ class MediaDetector(private val tab: BrowserTab) {
         reply.postMessage(JSONObject().put("type", "blob").put("url", player.src).put("id", id).toString())
         return true
     }
-    fun destroy() { scope.cancel() }
+    fun registerBlob(frame: String, id: String, receive: (JSONObject) -> Unit, abort: () -> Unit) { blobTransfers[id] = BlobTransfer(frame, receive, abort) }
+    fun endBlob(id: String) { blobTransfers.remove(id) }
+    fun acknowledge(frame: String, id: String, offset: Long) {
+        replies[frame]?.postMessage(JSONObject().put("type", "ack").put("id", id).put("offset", offset).toString())
+    }
+    private fun abortBlobs() { val values = blobTransfers.values.toList(); blobTransfers.clear(); values.forEach { it.abort() } }
+    fun destroy() { abortBlobs(); scope.cancel() }
 }

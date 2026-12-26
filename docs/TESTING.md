@@ -1,11 +1,57 @@
-# Real-phone testing
+# Real-phone checklist
 
-- Install and launch — untested
-- Compact browser UI, navigation, themes and tabs — untested
-- Media detection, playback overlay and variant selection — untested
-- Download queue, pause, resume, retries and background transfers — untested
-- HLS/DASH and live recording — untested
-- Ad blocking, cosmetic and manual rules, popup blocker — untested
-- Incognito isolation, permissions, history, bookmarks and shortcuts — untested
-- QR, settings, dark content and backup — untested
-- Signed release installation — untested
+All items remain untested until the user reports a result. Builds and APK inspection are not device-behaviour tests.
+
+## Browser shell
+- Install and launch on Android 8+ — untested
+- Thin address bar, progress, secure status, reload/stop and back/forward — untested
+- URL entry, chosen search engine and custom search URL — untested
+- New/close/switch tabs and restoration across restart — untested
+- Light, dark, follow-system themes; rotation and fullscreen video — untested
+- Home shortcuts add, edit, remove; bookmark folders and add to start page — untested
+- Default-browser links and web search from other apps — untested
+- External links disabled by default; opt-in custom schemes — untested
+- HTTPS-first and HTTP fallback confirmation; SSL errors blocked — untested
+- Desktop mode, per-site overrides, find, share and copy — untested
+- Camera, microphone and location site prompts; denied by default — untested
+- File chooser upload, single and multiple files — untested
+- English language preference, dark content and existing dark websites — untested
+- QR result preview before opening — untested
+
+## Private browsing and data
+- Private session cookies/storage isolated from signed-in normal session — untested
+- Close private tabs, restart and confirm no private restore/history/suggestions — untested
+- Private URL and page inputs use no-personalized-learning IME flag — untested
+- Older WebView fallback without normal cookies/storage deletion — untested
+- Clear history by range and cookies/cache/storage/forms by type — untested
+- Backup exported as one versioned file, import validation and restore — untested
+
+## Media
+- Small overlay on active video only, including scroll, orientation and fullscreen — untested
+- Cross-origin iframe, shadow DOM and dynamically inserted video detection — untested
+- Progressive files, HLS, DASH, extensionless MIME and MSE mapping — untested
+- Real Blob extraction and unavailable Blob/MSE notice — untested
+- Thumbnail, editable name, quality list, codec and size/estimate — untested
+- Separate audio and subtitle tracks, ad/segment filtering and correct player match — untested
+- DRM/SAMPLE-AES and YouTube unsupported notice — untested
+- No transfer before native confirmation — untested
+
+## Transfers
+- Normal file downloads with cookies and request headers — untested
+- Range 1–16 threads, non-Range fallback, global speed limit — untested
+- Queue concurrency (1–10), pause/resume/cancel, retry and restart — untested
+- Changed remote validators and expired-link refresh — untested
+- Background progress notification on Android 14+ and Android 8–13 — untested
+- MediaStore export and Android 8–9 storage permission — untested
+- Open, share, rename and delete finished files — untested
+- HLS master/media, byte ranges, fMP4, AES-128 and discontinuities — untested
+- DASH SegmentTemplate/Timeline, SegmentList, SegmentBase/SIDX and separate tracks — untested
+- Live recording and stop, MP4/WebM muxing, usable source files on failure — untested
+
+## Blocking and release
+- EasyList/EasyPrivacy update, add GitHub raw URL, toggle/remove; failed update retains cache — untested
+- Domain/path rules, third-party/resource/domain options, exceptions and cosmetic rules — untested
+- Page and service-worker traffic; blocked count — untested
+- Manual block selection, widen/narrow, preview, confirm and undo — untested
+- Popup and automatic redirects blocked, user navigation allowed — untested
+- Signed release installation and upgrade with same key — untested

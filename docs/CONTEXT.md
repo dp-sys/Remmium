@@ -12,7 +12,7 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - DownloadData.kt: SQLite durable transfer records and state.
 - Downloads.kt, TransferServices.kt, DownloadsUi.kt: user-initiated jobs, foreground service, queue, progress and actions.
 - TransferControl.kt, FileTransfer.kt, DownloadStorage.kt: throttling, validated Range transfers and MediaStore or legacy export.
-- HlsSegments.kt, DashSegments.kt, StreamSegments.kt, StreamMuxer.kt, Transfers.kt: playlist expansion, parallel segment transfer, AES-128 and platform remuxing.
+- HlsSegments.kt, DashSegments.kt, DashIndex.kt, StreamSegments.kt, StreamMuxer.kt, Transfers.kt: playlist expansion, DASH SIDX, parallel segment transfer, AES-128, discontinuity groups and platform remuxing.
 - AdRules.kt, RuleCache.kt, AdBlocker.kt, FilterUi.kt: ABP subset, indexed matching, compiled cache, periodic updates and service-worker interception.
 - ElementPicker.kt, assets/element-picker.js: native manual selection controls and per-site CSS rules.
 - PrivateSession.kt: per-session WebView profile or separate private-process data directory, with restricted legacy fallback.
@@ -27,3 +27,4 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - app/src/main/assets: web page scripts.
 
 Build on Windows with JDK 21; SDK location in ignored local.properties. Device testing is manual only.
+Local release signing uses ignored signing.properties and release/remmium-release.jks. Back up both. Release uses R8 and resource shrinking; no native dependencies.

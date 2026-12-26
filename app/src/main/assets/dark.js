@@ -8,7 +8,9 @@
   }
   function apply() {
     if (!document.body || !document.documentElement) return;
-    const bg = luminance(getComputedStyle(document.body).backgroundColor) ?? luminance(getComputedStyle(document.documentElement).backgroundColor) ?? 255;
+    const body = getComputedStyle(document.body), root = getComputedStyle(document.documentElement);
+    const authoredDark = (body.colorScheme || root.colorScheme || '').split(' ').includes('dark') && matchMedia('(prefers-color-scheme: dark)').matches;
+    const bg = luminance(body.backgroundColor) ?? luminance(root.backgroundColor) ?? (authoredDark ? 0 : 255);
     const dark = bg < 100;
     const prior = document.getElementById(id);
     if (dark) { prior?.remove(); return; }

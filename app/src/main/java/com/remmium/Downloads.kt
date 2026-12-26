@@ -40,18 +40,14 @@ object Downloads {
         return id
     }
 
-    fun blob(detector: MediaDetector, selection: MediaSelection, refresh: Long? = null) {
-        val spec = TransferSpec.from(selection)
+    fun blob(detector: MediaDetector, selection: MediaSelection, refresh: Long? = null, privateTab: Boolean = false) {
+        val spec = TransferSpec.from(selection, privateTab)
         val id = if (refresh != null) { db.replace(refresh, spec, "receiving"); refresh } else db.insert(spec, "receiving")
         val token = UUID.randomUUID().toString()
         val file = File(DownloadStorage.folder(context, id), "blob")
         file.delete()
         var total = -1L
-        val previous = detector.blobReceiver
-        detector.blobReceiver = receiver@ { frame, message ->
-            if (message.optString("id") != token || frame != selection.player.frame) {
-                previous?.invoke(frame, message); return@receiver
-            }
+        detector.registerBlob(selection.player.frame, token, receiver@ { message ->
             if (db.get(id)?.state != "receiving") return@receiver
             try {
                 when (message.optString("type")) {
@@ -64,10 +60,11 @@ object Downloads {
                         check(total == size)
                         FileOutputStream(file, true).use { it.write(bytes) }
                         db.progress(id, file.length(), total)
+                        detector.acknowledge(selection.player.frame, token, offset)
                     }
                     "complete" -> {
                         check(file.isFile && file.length() == total && total == message.optLong("total"))
-                        detector.blobReceiver = previous
+                        detector.endBlob(token)
                         db.state(id, "queued")
                         schedule()
                     }
@@ -75,12 +72,12 @@ object Downloads {
                 }
             } catch (_: Exception) {
                 db.state(id, "failed", "Blob could not be read from source page")
-                detector.blobReceiver = previous
+                detector.endBlob(token)
             }
-        }
+        }) { if (db.get(id)?.state == "receiving") db.state(id, "failed", "Blob source page closed") }
         if (!detector.requestBlob(selection.player, token)) {
             db.state(id, "failed", "Blob source frame unavailable")
-            detector.blobReceiver = previous
+            detector.endBlob(token)
         }
     }
 
@@ -107,7 +104,10 @@ object Downloads {
         queueRunning = true
         try {
             while (isActive) {
-                active.entries.removeAll { it.value.isCompleted }
+                active.entries.removeAll { (id, job) ->
+                    if (job.isCompleted && db.stateOf(id) == "canceled") DownloadStorage.folder(context, id).deleteRecursively()
+                    job.isCompleted
+                }
                 val slots = BrowserStore(context).prefs.getInt("simultaneous", 3).coerceIn(1, 10) - active.size
                 if (slots > 0) db.queued().filterNot { active.containsKey(it.id) }.take(slots).forEach { record ->
                     if (db.claim(record.id)) active[record.id] = launch(Dispatchers.IO) { Transfers.run(context, db, record) }
@@ -133,9 +133,12 @@ object Downloads {
     fun pause(id: Long) { db.state(id, "paused") }
     fun resume(id: Long) { db.state(id, "queued"); schedule() }
     fun stop(id: Long) { if (db.get(id)?.state == "running") db.state(id, "stopping") }
-    fun cancel(id: Long) { db.state(id, "canceled") }
+    fun cancel(id: Long) {
+        db.state(id, "canceled")
+        if (id !in active) DownloadStorage.folder(context, id).deleteRecursively()
+    }
     fun remove(record: DownloadRecord) {
-        if (record.state in listOf("running", "stopping", "receiving")) return
+        if (record.state in listOf("running", "stopping", "receiving") || record.id in active) return
         record.result.forEach { DownloadStorage.delete(context, it) }
         DownloadStorage.folder(context, record.id).deleteRecursively()
         db.delete(record.id)

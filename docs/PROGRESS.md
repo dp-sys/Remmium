@@ -7,19 +7,24 @@
 - [x] 5. Ad and element blocking
 - [x] 6. Privacy, permissions and library
 - [x] 7. Settings, QR, dark content and backup
-- [ ] 8. Release
+- [x] 8. Release
 
 ## Now
-Milestone 7 compiled: all settings, QR, English hints, web darkening and backup.
+Milestone 8 complete. Remmium 1.0.0 compiles in debug and signed shrink-enabled release variants. Signature verified; package com.remmium, minSdk 26, targetSdk 37; no lib/ or .so entries in either APK.
+
+- dist/Remmium-1.0.0-release.apk — 500,047 bytes
+- dist/Remmium-1.0.0-debug.apk — 3,410,859 bytes
 
 ## Next
-Milestone 8: harden download/privacy edge cases, review spec, sign and build release, inspect APK and update README.
+Install the signed release on a real phone and follow docs/TESTING.md; log user-reported bugs, fix, compile, update APK and commit/push.
 
 ## Known bugs
-All device behaviour untested.
+All device behaviour untested. No emulator, test scripts or automated feature tests were used.
 Pre-document-start WebViews inject into the main document on page finish; WebViews without web messaging cannot offer the frame overlay.
 Blob transfers require the source frame to remain open until chunk extraction finishes. Expired links require selecting refreshed media from the source page.
 Platform muxer support depends on source codecs and containers; failed merges retain source files. Complex DASH periods/discontinuities and live timelines require phone verification.
 Advanced filter syntax outside the supported ABP subset is skipped; cross-frame cosmetic and element selection are limited to the main document.
 Private profile deletion can be deferred until process restart by WebView; cookies/storage are cleared on session end. Legacy WebViews without profile or separate directory support disable cookies, JavaScript and DOM storage in private tabs, then restore cookie acceptance without clearing normal data. WebView cookie/cache/storage clearing is all-time; history supports time ranges.
 English uses process locale, explicit navigation headers and document-start language hints; individual sites or the WebView network stack may select their own language. CSS darkening is a fallback and varies by site.
+Extensionless media is detected from playback sources, response MIME or request probes; inaccessible manifests or opaque/unmapped MediaSource requests can be unavailable. Sizes are estimates when exact lengths are unavailable.
+Private downloads are explicit persistent transfers and may retain request credentials until completion or deletion; completed records scrub credentials. Private source pages are not stored for refresh.

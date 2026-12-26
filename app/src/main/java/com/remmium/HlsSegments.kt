@@ -15,6 +15,7 @@ object HlsSegments {
         var keyIv: ByteArray? = null
         var mapResource: MediaResource? = null
         var mapRange: ByteRange? = null
+        var mapKey: SegmentKey? = null
         var lastMap = ""
         var interval = 3000L
         var extension = "ts"
@@ -37,6 +38,7 @@ object HlsSegments {
                     val a = ManifestReader.attributes(line)
                     mapResource = resource.forUrl(ManifestReader.resolve(resource.url, a.getValue("URI")))
                     mapRange = a["BYTERANGE"]?.let { byteRange(it, 0) }
+                    mapKey = key?.let { SegmentKey(it, keyIv ?: error("Encrypted initialization requires an explicit IV")) }
                     extension = "mp4"
                 }
                 line.startsWith("#EXT-X-BYTERANGE:") -> range = byteRange(line.substringAfter(':'), previousEnd)
@@ -46,13 +48,12 @@ object HlsSegments {
                     val init = mapResource
                     val mapId = "${init?.url}:${mapRange?.start}:${mapRange?.end}:$discontinuity"
                     if (init != null && lastMap != mapId) {
-                        val initKey = key?.let { SegmentKey(it, keyIv ?: error("Encrypted initialization requires an explicit IV")) }
-                        segments += Segment("init:$mapId", init, mapRange, initKey)
+                        segments += Segment("init:$mapId", init, mapRange, mapKey, discontinuity.toString())
                         lastMap = mapId
                     }
                     val iv = keyIv ?: ByteBuffer.allocate(16).putLong(0).putLong(sequence).array()
                     val encryption = key?.let { SegmentKey(it, iv) }
-                    segments += Segment("$discontinuity:$sequence:${media.url.substringBefore('?')}:${range?.start}", media, range, encryption)
+                    segments += Segment("$discontinuity:$sequence:${media.url.substringBefore('?')}:${range?.start}", media, range, encryption, discontinuity.toString())
                     previousEnd = range?.end?.plus(1) ?: 0
                     range = null
                     if (extension == "ts") {

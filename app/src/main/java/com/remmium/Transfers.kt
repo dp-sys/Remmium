@@ -23,20 +23,24 @@ object Transfers {
                 try {
                     output.files.forEachIndexed { index, file ->
                         val extension = when (spec.resource.kind) {
-                            MediaKind.FILE -> DownloadStorage.extension(spec.resource)
+                            MediaKind.FILE -> DownloadStorage.extension(spec.resource).takeUnless { it == "bin" } ?: spec.name.substringAfterLast('.', "bin").takeIf { it.matches(Regex("[a-zA-Z0-9]{1,8}")) } ?: "bin"
                             MediaKind.BLOB -> DownloadStorage.extension(spec.resource).takeUnless { it == "bin" } ?: "mp4"
                             else -> file.extension.ifBlank { "mp4" }
                         }
                         val suffix = if (index == 0) "" else "-${file.nameWithoutExtension}"
                         val name = DownloadStorage.name(spec.copy(name = spec.name + suffix), extension)
-                        published += DownloadStorage.publish(context, file, name)
+                        published += DownloadStorage.publish(context, file, name, control::check)
                     }
+                    check(control.state() in listOf("running", "stopping")) { "Transfer interrupted" }
                 } catch (e: Exception) {
                     published.forEach { runCatching { DownloadStorage.delete(context, it) } }
                     throw e
                 }
                 control.finish()
-                db.complete(record.id, published, output.reason)
+                if (!db.completeTransfer(record, published, output.reason)) {
+                    published.forEach { runCatching { DownloadStorage.delete(context, it) } }
+                    return
+                }
                 directory.deleteRecursively()
                 return
             } catch (e: ExpiredLink) {
@@ -71,22 +75,22 @@ object Transfers {
         }
         val audio = if (resource.kind == MediaKind.HLS && spec.audio?.url.isNullOrBlank() || resource.kind == MediaKind.DASH && spec.audio?.id == spec.representation) null
             else async(Dispatchers.IO) {
-                if (resource.kind == MediaKind.HLS) StreamSegments.collect({ HlsSegments.plan(resource.forUrl(spec.audio!!.url)) }, directory, control, "audio")
+                if (resource.kind == MediaKind.HLS) StreamSegments.collect({ HlsSegments.plan(resource.forUrl(spec.audio!!.url).copy(headers = spec.audio.headers.ifEmpty { resource.forUrl(spec.audio.url).headers })) }, directory, control, "audio")
                 else if (DashSegments.plan(resource, spec.audio?.id.orEmpty(), "audio").segments.isNotEmpty())
                     StreamSegments.collect({ DashSegments.plan(resource, spec.audio?.id.orEmpty(), "audio") }, directory, control, "audio") else null
             }
         val subtitle = spec.subtitle?.let { track ->
             async(Dispatchers.IO) {
                 if (resource.kind == MediaKind.HLS && track.url.isNotBlank())
-                    StreamSegments.collect({ HlsSegments.plan(resource.forUrl(track.url)) }, directory, control, "subtitles")
+                    StreamSegments.collect({ HlsSegments.plan(resource.forUrl(track.url).copy(headers = track.headers.ifEmpty { resource.forUrl(track.url).headers })) }, directory, control, "subtitles")
                 else if (resource.kind == MediaKind.DASH)
                     StreamSegments.collect({ DashSegments.plan(resource, track.id, "text") }, directory, control, "subtitles") else null
             }
         }
-        val videoFile = video.await()
-        val audioFile = audio?.await()
-        val subtitleFile = subtitle?.await()
-        val merged = StreamMuxer.mux(videoFile, audioFile, directory)
-        merged.copy(files = merged.files + listOfNotNull(subtitleFile))
+        val videoFiles = video.await()
+        val audioFiles = audio?.await().orEmpty()
+        val subtitleFiles = subtitle?.await().orEmpty()
+        val merged = StreamMuxer.mux(videoFiles, audioFiles, directory, control)
+        merged.copy(files = merged.files + subtitleFiles)
     }
 }

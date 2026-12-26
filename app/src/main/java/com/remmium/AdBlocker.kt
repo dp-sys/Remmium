@@ -115,7 +115,7 @@ object AdBlocker {
             destination == "object" -> "object"
             else -> "other"
         }
-        return index.blocked(AdRequest(url, host, site, type, !sameSite(site, host)))
+        return index.blocked(AdRequest(url, host, site, type, !sameSite(site, host), page.ifBlank { referer }))
     }
     fun empty() = WebResourceResponse("text/plain", "UTF-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     fun cosmetic(page: String): List<String> {

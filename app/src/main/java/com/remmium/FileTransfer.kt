@@ -28,7 +28,7 @@ object FileTransfer {
         DownloadStorage.enoughSpace(directory, remote.size)
         val output = File(directory, "output")
         val validator = "${remote.size}|${remote.validator}"
-        val same = remote.validator.isNotBlank() && control.record.validator == validator
+        val same = remote.validator.isNotBlank() && control.db.get(control.record.id)?.validator == validator
         if (!same) directory.listFiles()?.filter { it.name.startsWith("part-") || it.name == "output" }?.forEach { it.delete() }
         control.db.validator(control.record.id, validator)
         if (!remote.ranges || remote.size <= 0) {

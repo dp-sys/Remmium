@@ -9,7 +9,7 @@
     <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="2dp" android:max="100"/>
     <FrameLayout android:id="@+id/content" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <FrameLayout android:id="@+id/webContainer" android:layout_width="match_parent" android:layout_height="match_parent"/>
-        <LinearLayout android:id="@+id/startPage" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_horizontal" android:orientation="vertical" android:padding="24dp" android:visibility="gone">
+        <LinearLayout android:id="@+id/startPage" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_horizontal" android:orientation="vertical" android:background="?android:attr/colorBackground" android:padding="24dp" android:visibility="gone">
             <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
             <TextView android:text="Remmium" android:textSize="36sp" android:textStyle="bold" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             <EditText android:id="@+id/startSearch" android:layout_width="match_parent" android:layout_height="48dp" android:singleLine="true" android:hint="Search the web" android:imeOptions="actionSearch" android:inputType="textUri"/>

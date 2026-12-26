@@ -6,7 +6,7 @@ import java.util.concurrent.TimeUnit
 
 enum class MediaKind { HLS, DASH, FILE, BLOB }
 
-data class MediaResource(val url: String, val kind: MediaKind, val headers: Map<String, String> = emptyMap(), val size: Long = -1, val mime: String = "") {
+data class MediaResource(val url: String, val kind: MediaKind, val headers: Map<String, String> = emptyMap(), val size: Long = -1, val mime: String = "", val label: String = "") {
     fun forUrl(target: String): MediaResource {
         val from = java.net.URI(url)
         val to = java.net.URI(target)
@@ -16,7 +16,7 @@ data class MediaResource(val url: String, val kind: MediaKind, val headers: Map<
     }
 }
 
-data class MediaTrack(val label: String, val id: String, val url: String = "", val codec: String = "", val group: String = "")
+data class MediaTrack(val label: String, val id: String, val url: String = "", val codec: String = "", val group: String = "", val headers: Map<String, String> = emptyMap())
 
 data class MediaQuality(val label: String, val resource: MediaResource, val codec: String = "", val bitrate: Long = 0,
     val size: Long = -1, val representation: String = "", val audioGroup: String = "", val subtitleGroup: String = "")
@@ -25,7 +25,8 @@ data class MediaCatalog(val qualities: List<MediaQuality>, val audio: List<Media
     val live: Boolean = false, val unsupported: String? = null)
 
 data class PlayingMedia(val frame: String, val player: Int, val page: String, val src: String, val poster: String,
-    val title: String, val duration: Double, val width: Int, val height: Int, val drm: Boolean, val blob: Boolean, val mse: Boolean)
+    val title: String, val duration: Double, val width: Int, val height: Int, val drm: Boolean, val blob: Boolean, val mse: Boolean,
+    val blobSize: Long = -1, val blobMime: String = "")
 
 data class MediaSelection(val name: String, val quality: MediaQuality, val audio: MediaTrack?, val subtitle: MediaTrack?, val live: Boolean, val player: PlayingMedia)
 
@@ -55,7 +56,7 @@ object MediaHttp {
         return when {
             path.endsWith(".m3u8") || "mpegurl" in type -> MediaKind.HLS
             path.endsWith(".mpd") || "dash+xml" in type -> MediaKind.DASH
-            listOf(".ts", ".m4s", ".cmfv", ".cmfa").any { path.endsWith(it) } -> null
+            listOf(".ts", ".m4s", ".cmfv", ".cmfa", ".m4vseg").any { path.endsWith(it) } -> null
             listOf(".mp4", ".webm", ".m4a", ".mp3", ".aac", ".ogg", ".mov", ".flac").any { path.endsWith(it) } ||
                 type.startsWith("video/") || type.startsWith("audio/") -> MediaKind.FILE
             else -> null

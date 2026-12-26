@@ -62,14 +62,20 @@ open class MainActivity : Activity() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE) && WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) {
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {
                 override fun shouldInterceptRequest(request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
-                    if (!AdBlocker.blocked(request, "")) return null
-                    if (::current.isInitialized) current.recordBlocked()
-                    return AdBlocker.empty()
+                    val tab = if (::current.isInitialized && !isDestroyed) current else null
+                    val referer = request.requestHeaders.entries.firstOrNull { it.key.equals("referer", true) }?.value.orEmpty()
+                    val related = tab != null && AdBlocker.host(referer) == AdBlocker.host(tab.url)
+                    if (AdBlocker.blocked(request, if (related) tab!!.url else "")) { if (related) tab!!.recordBlocked(); return AdBlocker.empty() }
+                    if (related) tab!!.media.sniff(request)
+                    return null
                 }
             })
         }
         binding.root.setOnApplyWindowInsetsListener { v, insets ->
-            v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            if (Build.VERSION.SDK_INT >= 30) {
+                val safe = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime())
+                v.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            } else v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             insets
         }
         window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
@@ -84,7 +90,7 @@ open class MainActivity : Activity() {
         binding.home.setOnClickListener { current.go("about:blank") }
         binding.tabs.setOnClickListener { showTabs() }
         binding.menu.setOnClickListener { menu() }
-        binding.security.setOnClickListener { notice(if (current.url.startsWith("https:")) "HTTPS connection" else "Connection is not encrypted") }
+        binding.security.setOnClickListener { notice(if (current.secure) "Verified HTTPS connection" else "Connection is not verified as secure") }
         binding.blocked.setOnClickListener { FilterUi(this).show() }
         val saved = if (privateWindow) emptyList() else store.restore()
         val selected = store.selected
@@ -103,11 +109,11 @@ open class MainActivity : Activity() {
         if (!target.isNullOrBlank()) navigate(target)
     }
 
-    fun newTab(url: String = "about:blank", privateTab: Boolean = false): BrowserTab {
+    fun newTab(url: String = "about:blank", privateTab: Boolean = false, load: Boolean = true): BrowserTab {
         val tab = BrowserTab(this, privateTab || privateWindow)
         tabs.add(tab)
         select(tab)
-        tab.go(url)
+        if (load) tab.go(url)
         return tab
     }
 
@@ -151,12 +157,15 @@ open class MainActivity : Activity() {
     }
 
     override fun onPause() { persist(); super.onPause() }
+    override fun onResume() { super.onResume(); if (::store.isInitialized && !privateWindow) Downloads.schedule() }
     override fun onDestroy() {
         elementPicker.close()
         binding.webContainer.removeAllViews()
         tabs.forEach { it.destroy() }; tabs.clear()
         privacy.clearIfEnded()
         backup.close()
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE) && WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST))
+            ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(null)
         library.close()
         super.onDestroy()
     }
@@ -178,7 +187,7 @@ open class MainActivity : Activity() {
         binding.progress.progress = tab.progress
         binding.progress.alpha = if (tab.progress == 100) 0f else 1f
         binding.reload.text = if (tab.progress == 100) "↻" else "×"
-        binding.security.text = if (tab.privateTab) "◈" else if (tab.url.startsWith("https:")) "▣" else "ⓘ"
+        binding.security.text = if (tab.privateTab) "◈" else if (tab.secure) "▣" else "ⓘ"
         binding.tabs.text = tabs.size.toString()
         binding.blocked.text = tab.blocked.get().toString()
         binding.blocked.visibility = if (tab.blocked.get() > 0) View.VISIBLE else View.GONE
@@ -207,6 +216,9 @@ open class MainActivity : Activity() {
             val intent = if (url.startsWith("intent:")) Intent.parseUri(url, Intent.URI_INTENT_SCHEME) else Intent(Intent.ACTION_VIEW, Uri.parse(url))
             intent.component = null
             intent.selector = null
+            intent.flags = 0
+            intent.clipData = null
+            intent.action = Intent.ACTION_VIEW
             intent.addCategory(Intent.CATEGORY_BROWSABLE)
             startActivity(intent)
         }.onFailure { notice("No app can open this link") }
@@ -230,6 +242,7 @@ open class MainActivity : Activity() {
         fullView = view
         fullCallback = callback
         binding.addressRow.visibility = View.GONE
+        binding.progress.visibility = View.GONE
         binding.bottomBar.visibility = View.GONE
         binding.content.addView(view, FrameLayout.LayoutParams(-1, -1))
         if (current.media.enabled) {
@@ -241,7 +254,10 @@ open class MainActivity : Activity() {
             binding.content.addView(fullDownload, FrameLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt(), android.view.Gravity.TOP or android.view.Gravity.END))
             refreshMediaOverlay(current)
         }
-        window.decorView.systemUiVisibility = 5894
+        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.apply {
+            systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(android.view.WindowInsets.Type.systemBars())
+        } else window.decorView.systemUiVisibility = 5894
     }
     fun refreshMediaOverlay(tab: BrowserTab) {
         if (::current.isInitialized && current === tab) fullDownload?.visibility = if (tab.media.isPlaying) View.VISIBLE else View.GONE
@@ -253,8 +269,10 @@ open class MainActivity : Activity() {
         fullCallback?.onCustomViewHidden()
         fullCallback = null
         binding.addressRow.visibility = View.VISIBLE
+        binding.progress.visibility = View.VISIBLE
         binding.bottomBar.visibility = View.VISIBLE
-        window.decorView.systemUiVisibility = 0
+        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.show(android.view.WindowInsets.Type.systemBars())
+        window.decorView.systemUiVisibility = if (darkTheme) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
     }
 
     private fun showTabs() {

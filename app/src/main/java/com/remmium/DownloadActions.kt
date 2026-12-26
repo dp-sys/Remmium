@@ -6,10 +6,10 @@ import android.widget.EditText
 
 fun MainActivity.downloadMedia(detector: MediaDetector, selection: MediaSelection) {
     withDownloadPermission {
-        val refresh = refreshDownload
+        val refresh = refreshDownload?.takeIf { id -> Downloads.db.get(id)?.let { it.spec.resource.kind == selection.quality.resource.kind && AdBlocker.host(it.spec.page) == AdBlocker.host(selection.player.page) } == true }
         refreshDownload = null
-        if (selection.quality.resource.kind == MediaKind.BLOB) Downloads.blob(detector, selection, refresh)
-        else Downloads.enqueue(TransferSpec.from(selection), refresh)
+        if (selection.quality.resource.kind == MediaKind.BLOB) Downloads.blob(detector, selection, refresh, current.privateTab)
+        else Downloads.enqueue(TransferSpec.from(selection, current.privateTab), refresh)
         notice("Download queued")
     }
 }
@@ -19,8 +19,13 @@ fun MainActivity.downloadFile(tab: BrowserTab, url: String, agent: String, dispo
     val field = EditText(this).apply { setText(guessed) }
     AlertDialog.Builder(this).setTitle("Download file").setView(field).setNegativeButton("Cancel", null).setPositiveButton("Download") { _, _ ->
         withDownloadPermission {
-            val headers = mapOf("User-Agent" to agent, "Referer" to tab.url, "Cookie" to tab.cookies(url))
-            Downloads.enqueue(TransferSpec(field.text.toString(), MediaResource(url, MediaKind.FILE, headers, size, mime), page = tab.url), refreshDownload)
+            val headers = tab.requestHeaders(url).toMutableMap().apply {
+                if (keys.none { it.equals("User-Agent", true) }) put("User-Agent", agent)
+                if (keys.none { it.equals("Referer", true) }) put("Referer", tab.url)
+                if (keys.none { it.equals("Cookie", true) }) put("Cookie", tab.cookies(url))
+            }
+            val refresh = refreshDownload?.takeIf { id -> Downloads.db.get(id)?.let { it.spec.resource.kind == MediaKind.FILE && AdBlocker.host(it.spec.page) == AdBlocker.host(tab.url) } == true }
+            Downloads.enqueue(TransferSpec(field.text.toString(), MediaResource(url, MediaKind.FILE, headers, size, mime), page = if (tab.privateTab) "" else tab.url), refresh)
             refreshDownload = null; notice("Download queued")
         }
     }.show()
