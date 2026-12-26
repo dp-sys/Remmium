@@ -15,6 +15,11 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - HlsSegments.kt, DashSegments.kt, StreamSegments.kt, StreamMuxer.kt, Transfers.kt: playlist expansion, parallel segment transfer, AES-128 and platform remuxing.
 - AdRules.kt, RuleCache.kt, AdBlocker.kt, FilterUi.kt: ABP subset, indexed matching, compiled cache, periodic updates and service-worker interception.
 - ElementPicker.kt, assets/element-picker.js: native manual selection controls and per-site CSS rules.
+- PrivateSession.kt: per-session WebView profile or separate private-process data directory, with restricted legacy fallback.
+- SitePermissions.kt: per-origin camera, microphone, location and file-chooser callbacks.
+- LibraryDb.kt, LibraryUi.kt: SQLite history, bookmarks, folders and editable shortcuts.
+- PrivacyUi.kt: selective clearing of history and WebView data.
+- BrowserMenu.kt and DownloadActions.kt: native menu and transfer confirmation dialogs.
 - res/layout/activity_main.xml: browser shell.
 - app/src/main/assets: web page scripts.
 

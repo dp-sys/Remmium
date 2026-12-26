@@ -23,11 +23,11 @@ object Downloads {
     private val active = mutableMapOf<Long, Job>()
     private var queueRunning = false
 
-    @Synchronized fun init(value: Context) {
+    @Synchronized fun init(value: Context, recover: Boolean = true) {
         if (::db.isInitialized) return
         context = value.applicationContext
         db = DownloadDb(context)
-        db.recover()
+        if (recover) db.recover()
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW))
     }

@@ -25,12 +25,13 @@ object AdBlocker {
     @Volatile private var index = RuleIndex(emptyList())
     private const val PERIOD = 24 * 60 * 60 * 1000L
 
-    @Synchronized fun init(value: Context) {
+    @Synchronized fun init(value: Context, updates: Boolean = true) {
         if (::context.isInitialized) return
         context = value.applicationContext
         store = BrowserStore(context)
         folder = File(context.filesDir, "filters").apply { mkdirs() }
-        scope.launch { lock.withLock { rebuild() }; update(false) }
+        scope.launch { lock.withLock { rebuild() }; if (updates) update(false) }
+        if (!updates) return
         val job = JobInfo.Builder(813, ComponentName(context, FilterUpdateJob::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(PERIOD).build()
         val scheduler = context.getSystemService(JobScheduler::class.java)

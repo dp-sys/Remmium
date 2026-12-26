@@ -6,3 +6,4 @@
 - Media overlay uses a document-start script and supported WebView messaging; fullscreen uses a native overlay tied to playing state.
 - Downloads use SQLite state, app-private partial files, platform MediaExtractor/MediaMuxer, and MediaStore output to avoid native libraries.
 - Ad lists compile into indexed domain and literal-token buckets, with binary caches atomically replaced after successful updates.
+- Incognito uses a fresh named profile where supported, a private-process WebView directory otherwise, and a restricted cookie/script-free mode on the oldest providers to protect normal data.

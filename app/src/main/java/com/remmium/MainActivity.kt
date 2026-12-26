@@ -17,7 +17,8 @@ import androidx.webkit.ServiceWorkerClientCompat
 import androidx.webkit.ServiceWorkerControllerCompat
 import androidx.webkit.WebViewFeature
 
-class MainActivity : Activity() {
+open class MainActivity : Activity() {
+    open val privateWindow = false
     lateinit var binding: ActivityMainBinding
     lateinit var store: BrowserStore
     val tabs = mutableListOf<BrowserTab>()
@@ -26,14 +27,18 @@ class MainActivity : Activity() {
     private var fullCallback: WebChromeClient.CustomViewCallback? = null
     private var fullDownload: View? = null
     var refreshDownload: Long? = null
-    private var pendingDownload: (() -> Unit)? = null
+    internal var pendingDownload: (() -> Unit)? = null
     lateinit var elementPicker: ElementPicker
+    lateinit var privacy: PrivateSession
+    lateinit var sitePermissions: SitePermissions
+    lateinit var library: LibraryDb
+    lateinit var libraryUi: LibraryUi
     val dp get() = resources.displayMetrics.density
 
     override fun onCreate(savedInstanceState: Bundle?) {
         store = BrowserStore(this)
-        Downloads.init(this)
-        AdBlocker.init(this)
+        Downloads.init(this, !privateWindow)
+        AdBlocker.init(this, !privateWindow)
         val dark = when (store.text("theme", "system")) {
             "dark" -> true
             "light" -> false
@@ -44,6 +49,10 @@ class MainActivity : Activity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         elementPicker = ElementPicker(this)
+        privacy = PrivateSession(this)
+        sitePermissions = SitePermissions(this)
+        library = LibraryDb(this)
+        libraryUi = LibraryUi(this)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE) && WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) {
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {
                 override fun shouldInterceptRequest(request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
@@ -61,6 +70,7 @@ class MainActivity : Activity() {
         binding.address.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_GO) { navigate(binding.address.text.toString()); true } else false
         }
+        binding.address.setOnItemClickListener { _, _, _, _ -> navigate(binding.address.text.toString()) }
         binding.startSearch.setOnEditorActionListener { _, _, _ -> navigate(binding.startSearch.text.toString()); true }
         binding.reload.setOnClickListener { if (current.progress < 100) current.web.stopLoading() else current.web.reload() }
         binding.back.setOnClickListener { backPage() }
@@ -70,10 +80,11 @@ class MainActivity : Activity() {
         binding.menu.setOnClickListener { menu() }
         binding.security.setOnClickListener { notice(if (current.url.startsWith("https:")) "HTTPS connection" else "Connection is not encrypted") }
         binding.blocked.setOnClickListener { FilterUi(this).show() }
-        val saved = store.restore()
+        val saved = if (privateWindow) emptyList() else store.restore()
+        val selected = store.selected
         if (saved.isEmpty()) newTab() else {
             saved.forEach { newTab(it) }
-            select(tabs[store.selected.coerceIn(tabs.indices)])
+            select(tabs[selected.coerceIn(tabs.indices)])
         }
         handleIntent(intent)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { backPage() }
@@ -87,7 +98,7 @@ class MainActivity : Activity() {
     }
 
     fun newTab(url: String = "about:blank", privateTab: Boolean = false): BrowserTab {
-        val tab = BrowserTab(this, privateTab)
+        val tab = BrowserTab(this, privateTab || privateWindow)
         tabs.add(tab)
         select(tab)
         tab.go(url)
@@ -96,10 +107,20 @@ class MainActivity : Activity() {
 
     fun select(tab: BrowserTab) {
         elementPicker.close()
+        if (::current.isInitialized) current.web.onPause()
         binding.webContainer.removeAllViews()
+        if (!tab.privateTab && privacy.restrictedMode) {
+            val old = tabs.filter { it.privateTab }
+            tabs.removeAll(old.toSet()); old.forEach { it.destroy() }
+            privacy.clearIfEnded()
+        }
         current = tab
+        privacy.selected(tab)
         binding.webContainer.addView(tab.web)
+        tab.web.onResume()
         binding.address.clearFocus()
+        updateSuggestions()
+        libraryUi.renderShortcuts()
         refresh(tab)
     }
 
@@ -109,18 +130,39 @@ class MainActivity : Activity() {
         binding.webContainer.removeView(tab.web)
         elementPicker.close()
         tab.destroy()
-        if (tabs.isEmpty()) newTab() else if (current === tab) select(tabs[index.coerceAtMost(tabs.lastIndex)])
+        privacy.clearIfEnded()
+        if (tabs.none { it.privateTab }) sitePermissions.clearPrivate()
+        if (tabs.isEmpty()) { if (privateWindow) { finish(); return } else newTab() }
+        else if (current === tab) { current = tabs[index.coerceAtMost(tabs.lastIndex)]; select(current) }
         refresh(current)
         persist()
     }
 
     fun persist() {
-        if (!::current.isInitialized) return
+        if (!::current.isInitialized || privateWindow) return
         val normal = tabs.filterNot { it.privateTab }
         store.save(normal.map { it.url }, normal.indexOf(current).coerceAtLeast(0))
     }
 
     override fun onPause() { persist(); super.onPause() }
+    override fun onDestroy() {
+        elementPicker.close()
+        binding.webContainer.removeAllViews()
+        tabs.forEach { it.destroy() }; tabs.clear()
+        privacy.clearIfEnded()
+        library.close()
+        super.onDestroy()
+    }
+
+    fun updateSuggestions() {
+        val privateTab = current.privateTab
+        binding.address.dismissDropDown()
+        binding.address.setAdapter(if (privateTab) null else ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, library.suggestions()))
+        binding.address.imeOptions = EditorInfo.IME_ACTION_GO or if (privateTab) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0
+        binding.startSearch.imeOptions = EditorInfo.IME_ACTION_SEARCH or if (privateTab) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0
+        binding.address.importantForAutofill = if (privateTab) View.IMPORTANT_FOR_AUTOFILL_NO else View.IMPORTANT_FOR_AUTOFILL_AUTO
+        binding.startSearch.importantForAutofill = binding.address.importantForAutofill
+    }
 
     fun refresh(tab: BrowserTab) {
         if (!::current.isInitialized || current !== tab) return
@@ -129,7 +171,7 @@ class MainActivity : Activity() {
         binding.progress.progress = tab.progress
         binding.progress.alpha = if (tab.progress == 100) 0f else 1f
         binding.reload.text = if (tab.progress == 100) "↻" else "×"
-        binding.security.text = if (tab.url.startsWith("https:")) "▣" else "ⓘ"
+        binding.security.text = if (tab.privateTab) "◈" else if (tab.url.startsWith("https:")) "▣" else "ⓘ"
         binding.tabs.text = tabs.size.toString()
         binding.blocked.text = tab.blocked.get().toString()
         binding.blocked.visibility = if (tab.blocked.get() > 0) View.VISIBLE else View.GONE
@@ -211,108 +253,28 @@ class MainActivity : Activity() {
     private fun showTabs() {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val dialog = AlertDialog.Builder(this).setTitle("Tabs").setView(ScrollView(this).apply { addView(panel) })
-            .setPositiveButton("New tab") { _, _ -> newTab() }.create()
+            .setPositiveButton("New tab") { _, _ -> newTab() }.setNeutralButton("Private tab") { _, _ -> privacy.open() }.create()
         tabs.toList().forEach { tab ->
             val row = LinearLayout(this)
-            row.addView(Button(this).apply { text = tab.title; setOnClickListener { select(tab); dialog.dismiss() } }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Button(this).apply { text = (if (tab.privateTab) "◈ " else "") + tab.title; setOnClickListener { select(tab); dialog.dismiss() } }, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(Button(this).apply { text = "×"; setOnClickListener { close(tab); dialog.dismiss(); showTabs() } })
             panel.addView(row)
         }
         dialog.show()
     }
 
-    fun menu() {
-        val actions = listOf<Pair<String, () -> Unit>>(
-            "Block element" to { elementPicker.start() }, "Blocked elements" to { elementPicker.manage() },
-            "Filters" to { FilterUi(this).show() }, "Site options" to { siteOptions() },
-            "Downloads" to { DownloadsUi(this).show() },
-            "Media" to { current.media.selectLast() },
-            "New tab" to { newTab() }, "Find" to { findPage() }, "Desktop" to { current.toggleDesktop() },
-            "Share" to { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, current.url), "Share link")) },
-            "Copy link" to { (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Link", current.url)); notice("Copied") },
-            "Theme" to { chooseTheme() }
-        )
-        grid("Menu", actions)
-    }
-    private fun siteOptions() {
-        val host = AdBlocker.host(current.url)
-        if (host.isBlank()) { notice("Open a web page first"); return }
-        val keys = arrayOf("adOff", "darkOff", "desktop")
-        val values = keys.map { store.flag("site:$host:$it") }.toBooleanArray()
-        AlertDialog.Builder(this).setTitle(host).setMultiChoiceItems(arrayOf("Disable ad blocking", "Disable dark content", "Desktop mode"), values) { _, index, checked -> values[index] = checked }
-            .setPositiveButton("Save") { _, _ ->
-                keys.forEachIndexed { i, key -> store.put("site:$host:$key", values[i]) }
-                if (current.desktop != values[2]) current.toggleDesktop() else current.web.reload()
-            }.setNegativeButton("Cancel", null).show()
-    }
-    fun downloadMedia(detector: MediaDetector, selection: MediaSelection) {
-        withDownloadPermission {
-            val refresh = refreshDownload
-            refreshDownload = null
-            if (selection.quality.resource.kind == MediaKind.BLOB) Downloads.blob(detector, selection, refresh)
-            else Downloads.enqueue(TransferSpec.from(selection), refresh)
-            notice("Download queued")
-        }
-    }
-    fun downloadFile(tab: BrowserTab, url: String, agent: String, disposition: String, mime: String, size: Long) {
-        if (!url.startsWith("https://") && !url.startsWith("http://")) { notice("This download URL is unavailable"); return }
-        val guessed = android.webkit.URLUtil.guessFileName(url, disposition, mime)
-        val field = EditText(this).apply { setText(guessed) }
-        AlertDialog.Builder(this).setTitle("Download file").setView(field).setNegativeButton("Cancel", null).setPositiveButton("Download") { _, _ ->
-            withDownloadPermission {
-                val headers = mapOf("User-Agent" to agent, "Referer" to tab.url, "Cookie" to tab.cookies(url))
-                Downloads.enqueue(TransferSpec(field.text.toString(), MediaResource(url, MediaKind.FILE, headers, size, mime), page = tab.url), refreshDownload)
-                refreshDownload = null; notice("Download queued")
-            }
-        }.show()
-    }
-    private fun withDownloadPermission(action: () -> Unit) {
-        if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            pendingDownload = action
-            requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 920)
-        } else {
-            action()
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 921)
-        }
-    }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        sitePermissions.permissionResult(requestCode, grantResults)
         if (requestCode == 920) {
             if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) pendingDownload?.invoke()
             else notice("Storage permission is required")
             pendingDownload = null
         }
     }
-
-    fun grid(title: String, actions: List<Pair<String, () -> Unit>>) {
-        val sheet = GridLayout(this).apply { columnCount = 3; setPadding(8, 8, 8, 8) }
-        val dialog = AlertDialog.Builder(this).setTitle(title).setView(sheet).create()
-        actions.forEach { (label, action) ->
-            sheet.addView(Button(this).apply { text = label; isAllCaps = false; setOnClickListener { dialog.dismiss(); action() } },
-                GridLayout.LayoutParams().apply { width = 0; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f) })
-        }
-        dialog.show()
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        sitePermissions.activityResult(requestCode, resultCode, data)
     }
 
-    private fun findPage() {
-        val input = EditText(this).apply { hint = "Find in page" }
-        val dialog = AlertDialog.Builder(this).setTitle("Find in page").setView(input)
-            .setPositiveButton("Next", null).setNeutralButton("Previous", null)
-            .setNegativeButton("Close") { _, _ -> current.web.clearMatches() }.create()
-        input.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { current.web.findAllAsync(s.toString()) }
-            override fun afterTextChanged(s: android.text.Editable?) {}
-        })
-        dialog.show()
-        dialog.getButton(-1).setOnClickListener { current.web.findNext(true) }
-        dialog.getButton(-3).setOnClickListener { current.web.findNext(false) }
-    }
-    private fun chooseTheme() {
-        val themes = arrayOf("system", "light", "dark")
-        AlertDialog.Builder(this).setTitle("Theme").setSingleChoiceItems(themes, themes.indexOf(store.text("theme", "system"))) { d, i ->
-            store.put("theme", themes[i]); persist(); d.dismiss(); recreate()
-        }.show()
-    }
 }

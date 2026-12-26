@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @SuppressLint("SetJavaScriptEnabled")
 class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
-    val web = BrowserWebView(activity, privateTab)
+    val web = BrowserWebView(activity, privateTab).also { activity.privacy.bind(it, privateTab) }
     @Volatile var url = "about:blank"
     var title = "New tab"
     var progress = 100
@@ -26,8 +26,13 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
 
     init {
         web.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
+            javaScriptEnabled = !privateTab || !activity.privacy.restrictedMode
+            domStorageEnabled = !privateTab || !activity.privacy.restrictedMode
+            if (privateTab) {
+                saveFormData = false
+                cacheMode = WebSettings.LOAD_NO_CACHE
+                web.importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            }
             mediaPlaybackRequiresUserGesture = true
             allowFileAccess = false
             allowContentAccess = false
@@ -40,7 +45,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             useWideViewPort = true
             loadWithOverviewMode = true
         }
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
+        activity.privacy.cookies(this).setAcceptThirdPartyCookies(web, false)
         media.install()
         web.setDownloadListener { url, agent, disposition, mime, size ->
             activity.downloadFile(this, url, agent.orEmpty(), disposition.orEmpty(), mime.orEmpty(), size)
@@ -55,9 +60,13 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             override fun onPageFinished(view: WebView, url: String) {
                 media.pageFinished()
                 this@BrowserTab.url = url
-                title = view.title ?: url
+                title = if (url == "about:blank") "New tab" else view.title?.ifBlank { url } ?: url
                 activity.refresh(this@BrowserTab)
                 activity.persist()
+                if (!privateTab && url.startsWith("http")) {
+                    activity.library.add("history", title, url)
+                    if (activity.current === this@BrowserTab) activity.updateSuggestions()
+                }
                 applyCosmetic()
             }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -113,6 +122,10 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             }
             override fun onShowCustomView(view: android.view.View, callback: CustomViewCallback) = activity.fullscreen(view, callback)
             override fun onHideCustomView() = activity.exitFullscreen()
+            override fun onPermissionRequest(request: PermissionRequest) = activity.sitePermissions.media(this@BrowserTab, request)
+            override fun onPermissionRequestCanceled(request: PermissionRequest) = activity.sitePermissions.cancel(request)
+            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) = activity.sitePermissions.location(this@BrowserTab, origin, callback)
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean = activity.sitePermissions.chooser(callback, params)
         }
     }
 
@@ -141,7 +154,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         web.settings.userAgentString = if (desktop) defaultAgent.replace("Mobile", "").replace(Regex("Android [^;]+;"), "X11; Linux x86_64;") else defaultAgent
     }
 
-    fun cookies(url: String): String = CookieManager.getInstance().getCookie(url).orEmpty()
+    fun cookies(url: String): String = if (privateTab && activity.privacy.restrictedMode) "" else activity.privacy.cookies(this).getCookie(url).orEmpty()
 
     fun recordBlocked() {
         blocked.incrementAndGet()
