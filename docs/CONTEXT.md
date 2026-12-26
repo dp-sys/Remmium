@@ -9,6 +9,10 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - BrowserStore.kt: persistent settings and normal tab URLs.
 - MediaDetector.kt + assets/media.js: per-frame player observations, native request candidates, document-start messaging and blob protocol.
 - MediaModels.kt, ManifestReader.kt, MediaSheet.kt: HTTP requests, playlist catalog parsing, native quality and track picker.
+- DownloadData.kt: SQLite durable transfer records and state.
+- Downloads.kt, TransferServices.kt, DownloadsUi.kt: user-initiated jobs, foreground service, queue, progress and actions.
+- TransferControl.kt, FileTransfer.kt, DownloadStorage.kt: throttling, validated Range transfers and MediaStore or legacy export.
+- HlsSegments.kt, DashSegments.kt, StreamSegments.kt, StreamMuxer.kt, Transfers.kt: playlist expansion, parallel segment transfer, AES-128 and platform remuxing.
 - res/layout/activity_main.xml: browser shell.
 - app/src/main/assets: web page scripts.
 

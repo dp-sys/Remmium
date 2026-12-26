@@ -82,7 +82,7 @@ class MediaSheet(private val activity: MainActivity, private val player: Playing
             action.setOnClickListener {
                 val quality = qualityList.getOrNull(qualities.selectedItemPosition) ?: return@setOnClickListener
                 val selection = MediaSelection(name.text.toString().ifBlank { "Video" }, quality,
-                    audioOptions.getOrNull(audio.selectedItemPosition - 1), subtitleOptions.getOrNull(subtitles.selectedItemPosition - 1), catalog.live, player)
+                    audioOptions.getOrNull(audio.selectedItemPosition - 1) ?: audioOptions.firstOrNull(), subtitleOptions.getOrNull(subtitles.selectedItemPosition - 1), catalog.live, player)
                 dialog.dismiss()
                 download(selection)
             }

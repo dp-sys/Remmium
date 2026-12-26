@@ -6,7 +6,15 @@ import java.util.concurrent.TimeUnit
 
 enum class MediaKind { HLS, DASH, FILE, BLOB }
 
-data class MediaResource(val url: String, val kind: MediaKind, val headers: Map<String, String> = emptyMap(), val size: Long = -1, val mime: String = "")
+data class MediaResource(val url: String, val kind: MediaKind, val headers: Map<String, String> = emptyMap(), val size: Long = -1, val mime: String = "") {
+    fun forUrl(target: String): MediaResource {
+        val from = java.net.URI(url)
+        val to = java.net.URI(target)
+        require(to.scheme in listOf("http", "https") && to.host != null && to.userInfo == null)
+        val same = from.scheme == to.scheme && from.host == to.host && from.port == to.port
+        return copy(url = target, headers = if (same) headers else headers.filterKeys { it.lowercase() in setOf("referer", "origin", "user-agent", "accept", "accept-language") })
+    }
+}
 
 data class MediaTrack(val label: String, val id: String, val url: String = "", val codec: String = "", val group: String = "")
 
@@ -22,9 +30,20 @@ data class PlayingMedia(val frame: String, val player: Int, val page: String, va
 data class MediaSelection(val name: String, val quality: MediaQuality, val audio: MediaTrack?, val subtitle: MediaTrack?, val live: Boolean, val player: PlayingMedia)
 
 object MediaHttp {
-    val client = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    private data class RequestOrigin(val host: String, val port: Int, val scheme: String)
+    val client = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).addNetworkInterceptor { chain ->
+        val request = chain.request()
+        val origin = request.tag(RequestOrigin::class.java)
+        if (origin != null && (origin.host != request.url.host || origin.scheme != request.url.scheme || origin.port != request.url.port)) {
+            val safe = request.newBuilder()
+            request.headers.names().filterNot { it.lowercase() in setOf("referer", "origin", "user-agent", "accept", "accept-language", "range", "if-range", "accept-encoding", "host", "connection") }.forEach { safe.removeHeader(it) }
+            chain.proceed(safe.build())
+        } else chain.proceed(request)
+    }.build()
     fun request(url: String, headers: Map<String, String>): Request.Builder {
         val builder = Request.Builder().url(url)
+        val parsed = builder.build().url
+        builder.tag(RequestOrigin::class.java, RequestOrigin(parsed.host, parsed.port, parsed.scheme))
         headers.forEach { (key, value) ->
             if (key.lowercase() !in setOf("host", "content-length", "connection", "range", "accept-encoding")) runCatching { builder.header(key, value) }
         }
@@ -44,6 +63,7 @@ object MediaHttp {
     }
     fun text(resource: MediaResource): String {
         client.newCall(request(resource.url, resource.headers).build()).execute().use { response ->
+            if (response.code in listOf(401, 403, 410)) throw ExpiredLink()
             check(response.isSuccessful) { "HTTP ${response.code}" }
             val body = response.body ?: error("Empty response")
             val source = body.source()

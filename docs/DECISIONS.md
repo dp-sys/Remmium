@@ -4,3 +4,4 @@
 - Use AGP 9.5.3 with built-in Kotlin and compatible Gradle 9.7.1; versions confirmed against Maven metadata and Android documentation.
 - Use platform widgets for compact UI and minimal APK size.
 - Media overlay uses a document-start script and supported WebView messaging; fullscreen uses a native overlay tied to playing state.
+- Downloads use SQLite state, app-private partial files, platform MediaExtractor/MediaMuxer, and MediaStore output to avoid native libraries.

@@ -33,7 +33,7 @@ object ManifestReader {
                 val a = attributes(line)
                 val track = MediaTrack(a["NAME"] ?: a["LANGUAGE"] ?: "Track", a["NAME"] ?: index.toString(),
                     a["URI"]?.let { resolve(resource.url, it) }.orEmpty(), group = a["GROUP-ID"].orEmpty())
-                if (a["TYPE"] == "AUDIO") audio += track
+                if (a["TYPE"] == "AUDIO") { if (a["DEFAULT"] == "YES") audio.add(0, track) else audio += track }
                 if (a["TYPE"] == "SUBTITLES") subs += track
             }
             if (line.startsWith("#EXT-X-STREAM-INF:")) {
@@ -41,7 +41,7 @@ object ManifestReader {
                 val url = lines.drop(index + 1).firstOrNull { !it.startsWith('#') } ?: return@forEachIndexed
                 val bitrate = a["AVERAGE-BANDWIDTH"]?.toLongOrNull() ?: a["BANDWIDTH"]?.toLongOrNull() ?: 0
                 val label = a["RESOLUTION"]?.substringAfter('x')?.plus("p") ?: if (bitrate > 0) "${bitrate / 1000} kbps" else "Variant ${qualities.size + 1}"
-                qualities += MediaQuality(label, resource.copy(url = resolve(resource.url, url)), a["CODECS"].orEmpty(), bitrate,
+                qualities += MediaQuality(label, resource.forUrl(resolve(resource.url, url)), a["CODECS"].orEmpty(), bitrate,
                     estimated(bitrate, duration), audioGroup = a["AUDIO"].orEmpty(), subtitleGroup = a["SUBTITLES"].orEmpty())
             }
         }

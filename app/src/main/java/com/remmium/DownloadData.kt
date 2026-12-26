@@ -1,0 +1,71 @@
+package com.remmium
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class TransferSpec(val name: String, val resource: MediaResource, val representation: String = "",
+    val audio: MediaTrack? = null, val subtitle: MediaTrack? = null, val live: Boolean = false, val page: String = "") {
+    fun json(): String = JSONObject().put("name", name).put("url", resource.url).put("kind", resource.kind.name)
+        .put("headers", JSONObject(resource.headers)).put("size", resource.size).put("mime", resource.mime)
+        .put("representation", representation).put("audio", track(audio)).put("subtitle", track(subtitle))
+        .put("live", live).put("page", page).toString()
+
+    companion object {
+        private fun track(value: MediaTrack?) = value?.let { JSONObject().put("label", it.label).put("id", it.id).put("url", it.url).put("codec", it.codec).put("group", it.group) }
+        private fun readTrack(value: JSONObject?) = value?.let { MediaTrack(it.optString("label"), it.optString("id"), it.optString("url"), it.optString("codec"), it.optString("group")) }
+        fun decode(text: String): TransferSpec {
+            val j = JSONObject(text)
+            val h = j.getJSONObject("headers")
+            val headers = h.keys().asSequence().associateWith { h.getString(it) }
+            val resource = MediaResource(j.getString("url"), MediaKind.valueOf(j.getString("kind")), headers, j.optLong("size", -1), j.optString("mime"))
+            return TransferSpec(j.getString("name"), resource, j.optString("representation"), readTrack(j.optJSONObject("audio")), readTrack(j.optJSONObject("subtitle")), j.optBoolean("live"), j.optString("page"))
+        }
+        fun from(selection: MediaSelection) = TransferSpec(selection.name, selection.quality.resource, selection.quality.representation,
+            selection.audio, selection.subtitle, selection.live, selection.player.page)
+    }
+}
+
+data class DownloadRecord(val id: Long, val spec: TransferSpec, val state: String, val done: Long, val total: Long,
+    val validator: String, val result: List<String>, val reason: String)
+
+class DownloadDb(context: Context) : SQLiteOpenHelper(context, "downloads.db", null, 1) {
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE downloads (id INTEGER PRIMARY KEY AUTOINCREMENT, spec TEXT NOT NULL, state TEXT NOT NULL, done INTEGER DEFAULT 0, total INTEGER DEFAULT -1, validator TEXT DEFAULT '', result TEXT DEFAULT '[]', reason TEXT DEFAULT '')")
+    }
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+
+    fun insert(spec: TransferSpec, state: String = "queued"): Long = writableDatabase.insertOrThrow("downloads", null, ContentValues().apply {
+        put("spec", spec.json()); put("state", state); put("total", spec.resource.size)
+    })
+
+    private fun read(cursor: Cursor) = DownloadRecord(cursor.getLong(0), TransferSpec.decode(cursor.getString(1)), cursor.getString(2), cursor.getLong(3), cursor.getLong(4), cursor.getString(5),
+        JSONArray(cursor.getString(6)).let { a -> List(a.length()) { a.getString(it) } }, cursor.getString(7))
+
+    fun all(): List<DownloadRecord> = readableDatabase.rawQuery("SELECT * FROM downloads ORDER BY id DESC", null).use { c ->
+        buildList { while (c.moveToNext()) add(read(c)) }
+    }
+    fun get(id: Long): DownloadRecord? = readableDatabase.rawQuery("SELECT * FROM downloads WHERE id=?", arrayOf(id.toString())).use { c ->
+        if (c.moveToFirst()) read(c) else null
+    }
+    fun queued(): List<DownloadRecord> = all().filter { it.state == "queued" }.reversed()
+    fun recover() {
+        writableDatabase.execSQL("UPDATE downloads SET state='queued' WHERE state IN ('running','stopping')")
+        writableDatabase.execSQL("UPDATE downloads SET state='failed', reason='Blob source page closed' WHERE state='receiving'")
+    }
+    fun state(id: Long, state: String, reason: String = "") = update(id, ContentValues().apply { put("state", state); put("reason", reason) })
+    fun claim(id: Long) = writableDatabase.update("downloads", ContentValues().apply { put("state", "running"); put("reason", "") }, "id=? AND state='queued'", arrayOf(id.toString())) == 1
+    fun progress(id: Long, done: Long, total: Long) = update(id, ContentValues().apply { put("done", done); put("total", total) })
+    fun validator(id: Long, value: String) = update(id, ContentValues().apply { put("validator", value) })
+    fun complete(id: Long, uris: List<String>, reason: String) = update(id, ContentValues().apply {
+        put("result", JSONArray(uris).toString()); put("state", "completed"); put("reason", reason)
+    })
+    fun replace(id: Long, spec: TransferSpec, state: String = "queued") = update(id, ContentValues().apply { put("spec", spec.json()); put("state", state); put("reason", "") })
+    fun rename(id: Long, spec: TransferSpec) = update(id, ContentValues().apply { put("spec", spec.json()) })
+    fun delete(id: Long) = writableDatabase.delete("downloads", "id=?", arrayOf(id.toString()))
+    private fun update(id: Long, values: ContentValues) = writableDatabase.update("downloads", values, "id=?", arrayOf(id.toString()))
+}

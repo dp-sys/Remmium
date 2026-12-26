@@ -22,10 +22,13 @@ class MainActivity : Activity() {
     private var fullView: View? = null
     private var fullCallback: WebChromeClient.CustomViewCallback? = null
     private var fullDownload: View? = null
+    var refreshDownload: Long? = null
+    private var pendingDownload: (() -> Unit)? = null
     val dp get() = resources.displayMetrics.density
 
     override fun onCreate(savedInstanceState: Bundle?) {
         store = BrowserStore(this)
+        Downloads.init(this)
         val dark = when (store.text("theme", "system")) {
             "dark" -> true
             "light" -> false
@@ -62,6 +65,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleIntent(intent) }
     private fun handleIntent(intent: Intent) {
+        if (intent.getBooleanExtra("downloads", false)) DownloadsUi(this).show()
         val target = intent.dataString ?: intent.getStringExtra(android.app.SearchManager.QUERY)
         if (!target.isNullOrBlank()) navigate(target)
     }
@@ -200,6 +204,7 @@ class MainActivity : Activity() {
 
     fun menu() {
         val actions = listOf<Pair<String, () -> Unit>>(
+            "Downloads" to { DownloadsUi(this).show() },
             "Media" to { current.media.selectLast() },
             "New tab" to { newTab() }, "Find" to { findPage() }, "Desktop" to { current.toggleDesktop() },
             "Share" to { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, current.url), "Share link")) },
@@ -209,7 +214,43 @@ class MainActivity : Activity() {
         grid("Menu", actions)
     }
     fun downloadMedia(detector: MediaDetector, selection: MediaSelection) {
-        notice("Download engine arrives in milestone 4")
+        withDownloadPermission {
+            val refresh = refreshDownload
+            refreshDownload = null
+            if (selection.quality.resource.kind == MediaKind.BLOB) Downloads.blob(detector, selection, refresh)
+            else Downloads.enqueue(TransferSpec.from(selection), refresh)
+            notice("Download queued")
+        }
+    }
+    fun downloadFile(tab: BrowserTab, url: String, agent: String, disposition: String, mime: String, size: Long) {
+        if (!url.startsWith("https://") && !url.startsWith("http://")) { notice("This download URL is unavailable"); return }
+        val guessed = android.webkit.URLUtil.guessFileName(url, disposition, mime)
+        val field = EditText(this).apply { setText(guessed) }
+        AlertDialog.Builder(this).setTitle("Download file").setView(field).setNegativeButton("Cancel", null).setPositiveButton("Download") { _, _ ->
+            withDownloadPermission {
+                val headers = mapOf("User-Agent" to agent, "Referer" to tab.url, "Cookie" to tab.cookies(url))
+                Downloads.enqueue(TransferSpec(field.text.toString(), MediaResource(url, MediaKind.FILE, headers, size, mime), page = tab.url), refreshDownload)
+                refreshDownload = null; notice("Download queued")
+            }
+        }.show()
+    }
+    private fun withDownloadPermission(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT <= 28 && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingDownload = action
+            requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 920)
+        } else {
+            action()
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 921)
+        }
+    }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 920) {
+            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) pendingDownload?.invoke()
+            else notice("Storage permission is required")
+            pendingDownload = null
+        }
     }
 
     fun grid(title: String, actions: List<Pair<String, () -> Unit>>) {

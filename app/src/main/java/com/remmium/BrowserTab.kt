@@ -34,6 +34,9 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
         media.install()
+        web.setDownloadListener { url, agent, disposition, mime, size ->
+            activity.downloadFile(this, url, agent.orEmpty(), disposition.orEmpty(), mime.orEmpty(), size)
+        }
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 media.pageStarted()

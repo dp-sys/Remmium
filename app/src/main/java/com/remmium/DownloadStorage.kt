@@ -1,0 +1,67 @@
+package com.remmium
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
+import java.io.File
+
+object DownloadStorage {
+    fun safeName(name: String): String = name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trim().trim('.').take(150).ifBlank { "Download" }
+    fun name(spec: TransferSpec, extension: String): String {
+        val safe = safeName(spec.name)
+        return if (safe.endsWith(".$extension", true)) safe else "$safe.$extension"
+    }
+    fun extension(resource: MediaResource): String = Uri.parse(resource.url).lastPathSegment?.substringAfterLast('.', "")
+        ?.takeIf { it.matches(Regex("[a-zA-Z0-9]{1,8}")) } ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(resource.mime.substringBefore(';')) ?: "bin"
+
+    fun folder(context: Context, id: Long) = File(context.filesDir, "transfers/$id").apply { mkdirs() }
+    fun enoughSpace(file: File, bytes: Long) {
+        if (bytes > 0) check(file.usableSpace >= bytes + 8_388_608) { "Insufficient free space" }
+    }
+    fun publish(context: Context, file: File, name: String): String {
+        val display = safeName(name)
+        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(display.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+        if (Build.VERSION.SDK_INT >= 29) {
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, display)
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Remmium")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }) ?: error("Cannot create download file")
+            try {
+                resolver.openOutputStream(uri)?.use { output -> file.inputStream().use { it.copyTo(output) } } ?: error("Cannot write download")
+                resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                return uri.toString()
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+        }
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Remmium").apply { mkdirs() }
+        var target = File(dir, display)
+        var index = 1
+        while (target.exists()) target = File(dir, "${display.substringBeforeLast('.')} (${index++}).${display.substringAfterLast('.', "bin")}")
+        file.copyTo(target)
+        return target.toURI().toString()
+    }
+    fun shareUri(context: Context, value: String): Uri = if (value.startsWith("file:")) FileProvider.getUriForFile(context, "${context.packageName}.files", File(java.net.URI(value))) else Uri.parse(value)
+    fun delete(context: Context, value: String) {
+        if (value.startsWith("file:")) File(java.net.URI(value)).delete() else context.contentResolver.delete(Uri.parse(value), null, null)
+    }
+    fun rename(context: Context, value: String, name: String): String {
+        val safe = safeName(name)
+        if (value.startsWith("file:")) {
+            val file = File(java.net.URI(value)); val target = File(file.parentFile, safe)
+            check(!target.exists() && file.renameTo(target)) { "Cannot rename file" }
+            return target.toURI().toString()
+        }
+        check(context.contentResolver.update(Uri.parse(value), ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, safe) }, null, null) > 0)
+        return value
+    }
+}

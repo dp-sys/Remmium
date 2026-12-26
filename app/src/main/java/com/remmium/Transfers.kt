@@ -1,0 +1,92 @@
+package com.remmium
+
+import android.content.Context
+import kotlinx.coroutines.*
+import java.io.File
+
+object Transfers {
+    suspend fun run(context: Context, db: DownloadDb, record: DownloadRecord) {
+        val control = TransferControl(context, db, record)
+        val spec = record.spec
+        val directory = DownloadStorage.folder(context, record.id)
+        var attempt = 0
+        while (true) {
+            try {
+                control.check()
+                val output = when (spec.resource.kind) {
+                    MediaKind.FILE -> StreamMuxer.Result(listOf(FileTransfer.download(spec.resource, directory, control)))
+                    MediaKind.BLOB -> StreamMuxer.Result(listOf(File(directory, "blob").also { check(it.isFile) { "Blob source page closed" } }))
+                    else -> stream(spec, directory, control)
+                }
+                control.check()
+                val published = mutableListOf<String>()
+                try {
+                    output.files.forEachIndexed { index, file ->
+                        val extension = when (spec.resource.kind) {
+                            MediaKind.FILE -> DownloadStorage.extension(spec.resource)
+                            MediaKind.BLOB -> DownloadStorage.extension(spec.resource).takeUnless { it == "bin" } ?: "mp4"
+                            else -> file.extension.ifBlank { "mp4" }
+                        }
+                        val suffix = if (index == 0) "" else "-${file.nameWithoutExtension}"
+                        val name = DownloadStorage.name(spec.copy(name = spec.name + suffix), extension)
+                        published += DownloadStorage.publish(context, file, name)
+                    }
+                } catch (e: Exception) {
+                    published.forEach { runCatching { DownloadStorage.delete(context, it) } }
+                    throw e
+                }
+                control.finish()
+                db.complete(record.id, published, output.reason)
+                directory.deleteRecursively()
+                return
+            } catch (e: ExpiredLink) {
+                if (control.state() in listOf("running", "stopping")) db.state(record.id, "expired", "Link expired. Refresh from source page.")
+                return
+            } catch (e: CancellationException) {
+                if (control.state() in listOf("running", "stopping")) db.state(record.id, "queued")
+                throw e
+            } catch (e: Exception) {
+                if (control.state() !in listOf("running", "stopping")) return
+                attempt++
+                if (attempt >= 3) {
+                    val reason = when {
+                        e.message?.contains("DRM") == true || e.message?.contains("SAMPLE-AES") == true -> "DRM or SAMPLE-AES is not supported"
+                        e.message?.contains("space") == true -> "Insufficient free space"
+                        else -> "Transfer failed (${e.javaClass.simpleName})"
+                    }
+                    db.state(record.id, "failed", reason); return
+                }
+                delay(1000L shl attempt)
+            }
+        }
+    }
+
+    private suspend fun stream(spec: TransferSpec, directory: File, control: TransferControl): StreamMuxer.Result = coroutineScope {
+        control.initial(directory.walkTopDown().filter { it.isFile && it.name.length == 24 }.sumOf { it.length() }, -1)
+        val resource = spec.resource
+        val video = async(Dispatchers.IO) {
+            StreamSegments.collect({
+                if (resource.kind == MediaKind.HLS) HlsSegments.plan(resource) else DashSegments.plan(resource, spec.representation, "video")
+            }, directory, control, "video")
+        }
+        val audio = if (resource.kind == MediaKind.HLS && spec.audio?.url.isNullOrBlank() || resource.kind == MediaKind.DASH && spec.audio?.id == spec.representation) null
+            else async(Dispatchers.IO) {
+                if (resource.kind == MediaKind.HLS) StreamSegments.collect({ HlsSegments.plan(resource.forUrl(spec.audio!!.url)) }, directory, control, "audio")
+                else if (DashSegments.plan(resource, spec.audio?.id.orEmpty(), "audio").segments.isNotEmpty())
+                    StreamSegments.collect({ DashSegments.plan(resource, spec.audio?.id.orEmpty(), "audio") }, directory, control, "audio") else null
+            }
+        val subtitle = spec.subtitle?.let { track ->
+            async(Dispatchers.IO) {
+                if (resource.kind == MediaKind.HLS && track.url.isNotBlank())
+                    StreamSegments.collect({ HlsSegments.plan(resource.forUrl(track.url)) }, directory, control, "subtitles")
+                else if (resource.kind == MediaKind.DASH)
+                    StreamSegments.collect({ DashSegments.plan(resource, track.id, "text") }, directory, control, "subtitles") else null
+            }
+        }
+        val videoFile = video.await()
+        val audioFile = audio?.await()
+        val subtitleFile = subtitle?.await()
+        val merged = StreamMuxer.mux(videoFile, audioFile, directory)
+        merged.copy(files = merged.files + listOfNotNull(subtitleFile))
+    }
+}
