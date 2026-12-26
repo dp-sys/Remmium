@@ -2,7 +2,7 @@
 
 - [x] 1. Toolchain, skeleton, docs, APK
 - [x] 2. Browser shell
-- [ ] 3. Media detection and selection
+- [x] 3. Media detection and selection
 - [ ] 4. Downloads and stream merging
 - [ ] 5. Ad and element blocking
 - [ ] 6. Privacy, permissions and library
@@ -10,10 +10,11 @@
 - [ ] 8. Release
 
 ## Now
-Milestone 2 browser shell compiled: tabs, URL bar, navigation, fullscreen, themes, menus and intents.
+Milestone 3 compiled: media observations, overlay, HLS/DASH catalog, native quality sheet.
 
 ## Next
-Milestone 3: media detection, player overlay and quality selection.
+Milestone 4: implement durable downloads, queue, segment transfers, merging and blob extraction.
 
 ## Known bugs
 All device behaviour untested.
+Pre-document-start WebViews inject into the main document on page finish; WebViews without web messaging cannot offer the frame overlay. Actual transfer begins in milestone 4.

@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     lateinit var current: BrowserTab
     private var fullView: View? = null
     private var fullCallback: WebChromeClient.CustomViewCallback? = null
+    private var fullDownload: View? = null
     val dp get() = resources.displayMetrics.density
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,6 +86,7 @@ class MainActivity : Activity() {
         val index = tabs.indexOf(tab)
         tabs.remove(tab)
         binding.webContainer.removeView(tab.web)
+        tab.media.destroy()
         tab.web.destroy()
         if (tabs.isEmpty()) newTab() else if (current === tab) select(tabs[index.coerceAtMost(tabs.lastIndex)])
         refresh(current)
@@ -158,10 +160,23 @@ class MainActivity : Activity() {
         binding.addressRow.visibility = View.GONE
         binding.bottomBar.visibility = View.GONE
         binding.content.addView(view, FrameLayout.LayoutParams(-1, -1))
+        if (current.media.enabled) {
+            fullDownload = TextView(this).apply {
+                text = "↓"; textSize = 18f; gravity = android.view.Gravity.CENTER
+                setBackgroundColor(0xff182c2d.toInt()); setTextColor(-1)
+                setOnClickListener { current.media.selectLast() }
+            }
+            binding.content.addView(fullDownload, FrameLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt(), android.view.Gravity.TOP or android.view.Gravity.END))
+            refreshMediaOverlay(current)
+        }
         window.decorView.systemUiVisibility = 5894
+    }
+    fun refreshMediaOverlay(tab: BrowserTab) {
+        if (::current.isInitialized && current === tab) fullDownload?.visibility = if (tab.media.isPlaying) View.VISIBLE else View.GONE
     }
     fun exitFullscreen() {
         fullView?.let { binding.content.removeView(it) }
+        fullDownload?.let { binding.content.removeView(it) }; fullDownload = null
         fullView = null
         fullCallback?.onCustomViewHidden()
         fullCallback = null
@@ -185,12 +200,16 @@ class MainActivity : Activity() {
 
     fun menu() {
         val actions = listOf<Pair<String, () -> Unit>>(
+            "Media" to { current.media.selectLast() },
             "New tab" to { newTab() }, "Find" to { findPage() }, "Desktop" to { current.toggleDesktop() },
             "Share" to { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, current.url), "Share link")) },
             "Copy link" to { (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Link", current.url)); notice("Copied") },
             "Theme" to { chooseTheme() }
         )
         grid("Menu", actions)
+    }
+    fun downloadMedia(detector: MediaDetector, selection: MediaSelection) {
+        notice("Download engine arrives in milestone 4")
     }
 
     fun grid(title: String, actions: List<Pair<String, () -> Unit>>) {

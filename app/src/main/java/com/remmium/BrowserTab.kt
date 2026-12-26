@@ -14,6 +14,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
     var desktop = false
     val defaultAgent = web.settings.userAgentString
     var fallbackUrl: String? = null
+    val media = MediaDetector(this)
 
     init {
         web.settings.apply {
@@ -32,12 +33,15 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             loadWithOverviewMode = true
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
+        media.install()
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                media.pageStarted()
                 this@BrowserTab.url = url
                 activity.refresh(this@BrowserTab)
             }
             override fun onPageFinished(view: WebView, url: String) {
+                media.pageFinished()
                 this@BrowserTab.url = url
                 title = view.title ?: url
                 activity.refresh(this@BrowserTab)
@@ -49,6 +53,10 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                 if (target.scheme in listOf("https", "http", "about")) return false
                 activity.external(target.toString())
                 return true
+            }
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                media.sniff(request)
+                return null
             }
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame && fallbackUrl != null && request.url.scheme == "https") {
@@ -101,4 +109,6 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         web.settings.userAgentString = if (desktop) defaultAgent.replace("Mobile", "").replace(Regex("Android [^;]+;"), "X11; Linux x86_64;") else defaultAgent
         web.reload()
     }
+
+    fun cookies(url: String): String = CookieManager.getInstance().getCookie(url).orEmpty()
 }
