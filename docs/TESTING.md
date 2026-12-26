@@ -78,3 +78,12 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Upgrade from signed 1.1.1 and confirm icon 1 is the default, the artwork stays rounded and normal browser links still open — untested
 - Settings → App icon: preview and select each of the four images, verify one launcher entry and the selected icon after restart — untested
 - Export Settings backup with a non-default icon and restore it; confirm older backups without icon choice preserve the current selection — untested
+
+## 1.1.3 redirected MOV and WebView fallback
+- Open https://file-examples.com/index.php/sample-video-files/sample-mov-files-download/ and download https://file-examples.com/wp-content/storage/2018/04/file_example_MOV_1920_2_2MB.mov — untested
+- Inspect `adb logcat -s RemmiumTransfer:I` for redacted original → temporary redirect hops, actual HTTP statuses and no Cookie/Set-Cookie values — untested
+- Verify each Range probe/part, single fallback, Retry and Refresh link from page starts at the original public URL even when the redirect token changes — untested
+- Verify fresh redirect cookies stay within their scope and the original page is the Referer — untested
+- If single GET returns 403 while the source page is open, verify WebView fallback streams the complete playable file, respects pause/cancel and rejects HTML — untested
+- On an old task with only a temporary URL, refresh the source page and recover/reselect the original link — untested
+- Exit is the last menu-grid item; normal tabs restore, private tabs close, existing background transfers continue — untested

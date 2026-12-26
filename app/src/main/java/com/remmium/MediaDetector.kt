@@ -81,6 +81,8 @@ class MediaDetector(private val tab: BrowserTab) {
                 val mime = data.optString("mime").take(150)
                 val kind = MediaHttp.classify(url, mime) ?: MediaKind.FILE.takeIf { data.optBoolean("explicit") } ?: return
                 if (!validHttp(url) || ad(url) || youtube(url)) return
+                val original = data.optString("original").takeIf { validHttp(it) && !youtube(it) && (sameSite(AdBlocker.host(it), AdBlocker.host(url)) || tab.requestHeaders(it).isNotEmpty()) } ?: url
+                if (original != url) tab.origins.resource(url, original, page)
                 val size = data.optLong("size", -1)
                 if (kind == MediaKind.FILE && size in 1..262144) return
                 remember(MediaResource(url, kind, size = size, mime = mime, label = data.optString("label").take(50)), page, frame, data.optInt("player"), data.optBoolean("explicit"))
@@ -174,17 +176,22 @@ class MediaDetector(private val tab: BrowserTab) {
         val candidates = if (player.blob) listOf(MediaResource(player.src, MediaKind.BLOB, size = player.blobSize, mime = player.blobMime))
         else if (direct != null) listOf(direct) + scoped.filter { it.kind != MediaKind.FILE || it.url == player.src } + known.filter { it.explicit && it.frame == player.frame && it.player == player.player }.map { it.resource }
         else scoped.filter { it.kind != MediaKind.FILE || it.size > 524288 && !it.url.contains(Regex("segment|chunk|frag|init[._/-]|[?&](?:range|part)=", RegexOption.IGNORE_CASE)) }
-        return candidates.distinctBy { it.url }.take(20).map { resource ->
+        return candidates.distinctBy { it.url }.take(20).map { candidate ->
+            val resource = if (candidate.kind == MediaKind.FILE) candidate.copy(originalUrl = tab.origins.source(candidate.url, player.page).url) else candidate
             if (resource.kind == MediaKind.BLOB) resource else resource.copy(headers = headers(resource, player))
         }
     }
 
     fun headers(resource: MediaResource, player: PlayingMedia): Map<String, String> {
-        val captured = synchronized(seen) { seen[resource.url]?.resource?.headers.orEmpty() }
+        val source = if (resource.kind == MediaKind.FILE) tab.origins.source(resource.url, player.page).let { DownloadOrigin(resource.originalUrl.takeUnless { it == resource.url } ?: it.url, it.page) }
+            else DownloadOrigin(resource.url, player.page)
+        val captured = synchronized(seen) { seen[source.url]?.resource?.headers.orEmpty() }
         val headers = LinkedHashMap<String, String>()
-        (resource.headers.entries + captured.entries).forEach { (name, value) -> headers[name.lowercase(java.util.Locale.ROOT)] = value }
-        return tab.downloadHeaders(resource.url, player.page, headers, tab.web.settings.userAgentString)
+        val scoped = if (resource.url != source.url) resource.forUrl(source.url).headers else resource.headers
+        (scoped.entries + captured.entries).forEach { (name, value) -> headers[name.lowercase(java.util.Locale.ROOT)] = value }
+        return tab.originalDownloadHeaders(source, headers, tab.web.settings.userAgentString)
     }
+    fun sourcePage(resource: MediaResource, player: PlayingMedia) = if (resource.kind == MediaKind.FILE) tab.origins.source(resource.url, player.page).page else player.page
 
     fun selectLast() {
         latest?.takeIf { hasPlayedVideo }?.let { select(it) } ?: activity.notice("Play a video first")

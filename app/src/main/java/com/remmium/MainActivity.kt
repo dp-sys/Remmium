@@ -33,6 +33,7 @@ open class MainActivity : Activity() {
     private var fullCallback: WebChromeClient.CustomViewCallback? = null
     private var fullDownload: View? = null
     var refreshDownload: Long? = null
+    internal var pendingFileRefresh: Pair<Long, BrowserTab>? = null
     internal var pendingDownload: (() -> Unit)? = null
     lateinit var elementPicker: ElementPicker
     lateinit var privacy: PrivateSession
@@ -132,11 +133,11 @@ open class MainActivity : Activity() {
         if (!target.isNullOrBlank()) navigate(target)
     }
 
-    fun newTab(url: String = "about:blank", privateTab: Boolean = currentPrivateMode(), load: Boolean = true, background: Boolean = false): BrowserTab {
+    fun newTab(url: String = "about:blank", privateTab: Boolean = currentPrivateMode(), load: Boolean = true, background: Boolean = false, sourcePage: String = ""): BrowserTab {
         val tab = BrowserTab(this, privateTab || privateWindow)
         tabs.add(tab)
         if (!background || !::current.isInitialized) select(tab)
-        if (load) tab.go(url)
+        if (load) tab.go(url, sourcePage = sourcePage)
         if (background) { tab.web.onPause(); refresh(current) }
         persist()
         return tab

@@ -9,11 +9,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class TransferSpec(val name: String, val resource: MediaResource, val representation: String = "",
-    val audio: MediaTrack? = null, val subtitle: MediaTrack? = null, val live: Boolean = false, val page: String = "", val mediaDownload: Boolean = false) {
+    val audio: MediaTrack? = null, val subtitle: MediaTrack? = null, val live: Boolean = false, val page: String = "", val mediaDownload: Boolean = false, val privateDownload: Boolean = false) {
     fun json(): String = JSONObject().put("name", name).put("url", resource.url).put("kind", resource.kind.name)
         .put("headers", JSONObject(resource.headers)).put("size", resource.size).put("mime", resource.mime)
         .put("representation", representation).put("audio", track(audio)).put("subtitle", track(subtitle))
-        .put("live", live).put("page", page).put("mediaDownload", mediaDownload).toString()
+        .put("live", live).put("page", page).put("mediaDownload", mediaDownload).put("originalUrl", resource.originalUrl).put("privateDownload", privateDownload).toString()
 
     companion object {
         private fun track(value: MediaTrack?) = value?.let { JSONObject().put("label", it.label).put("id", it.id).put("url", it.url).put("codec", it.codec).put("group", it.group).put("headers", JSONObject(it.headers)) }
@@ -25,11 +25,12 @@ data class TransferSpec(val name: String, val resource: MediaResource, val repre
             val j = JSONObject(text)
             val h = j.getJSONObject("headers")
             val headers = h.keys().asSequence().associateWith { h.getString(it) }
-            val resource = MediaResource(j.getString("url"), MediaKind.valueOf(j.getString("kind")), headers, j.optLong("size", -1), j.optString("mime"))
-            return TransferSpec(j.getString("name"), resource, j.optString("representation"), readTrack(j.optJSONObject("audio")), readTrack(j.optJSONObject("subtitle")), j.optBoolean("live"), j.optString("page"), j.optBoolean("mediaDownload"))
+            val url = j.getString("url")
+            val resource = MediaResource(url, MediaKind.valueOf(j.getString("kind")), headers, j.optLong("size", -1), j.optString("mime"), originalUrl = j.optString("originalUrl", url).ifBlank { url })
+            return TransferSpec(j.getString("name"), resource, j.optString("representation"), readTrack(j.optJSONObject("audio")), readTrack(j.optJSONObject("subtitle")), j.optBoolean("live"), j.optString("page"), j.optBoolean("mediaDownload"), j.optBoolean("privateDownload", j.optString("page").isBlank() && resource.kind != MediaKind.BLOB))
         }
         fun from(selection: MediaSelection, privateTab: Boolean = false) = TransferSpec(selection.name, selection.quality.resource.copy(size = selection.quality.size.takeIf { it > 0 } ?: selection.quality.resource.size), selection.quality.representation,
-            selection.audio, selection.subtitle, selection.live, if (privateTab) "" else selection.player.page, true)
+            selection.audio, selection.subtitle, selection.live, if (privateTab) "" else selection.sourcePage, true, privateTab)
     }
 }
 
@@ -72,12 +73,15 @@ class DownloadDb(context: Context) : SQLiteOpenHelper(context, "downloads.db", n
         put("result", JSONArray(uris).toString()); put("state", "completed"); put("reason", reason)
     })
     fun completeTransfer(record: DownloadRecord, uris: List<String>, reason: String): Boolean {
-        val sanitized = record.spec.copy(resource = record.spec.resource.copy(url = "about:blank", headers = emptyMap()), audio = null, subtitle = null, page = "")
+        val sanitized = record.spec.copy(resource = record.spec.resource.copy(url = "about:blank", originalUrl = "about:blank", headers = emptyMap()), audio = null, subtitle = null, page = "")
         return writableDatabase.update("downloads", ContentValues().apply {
             put("result", JSONArray(uris).toString()); put("state", "completed"); put("reason", reason); put("spec", sanitized.json()); put("validator", "")
         }, "id=? AND state IN ('running','stopping')", arrayOf(record.id.toString())) == 1
     }
-    fun replace(id: Long, spec: TransferSpec, state: String = "queued") = update(id, ContentValues().apply { put("spec", spec.json()); put("state", state); put("reason", "") })
+    fun replace(id: Long, spec: TransferSpec, state: String = "queued") = update(id, ContentValues().apply {
+        if (get(id)?.spec?.resource?.originalUrl != spec.resource.originalUrl) put("validator", "")
+        put("spec", spec.json()); put("state", state); put("reason", "")
+    })
     fun rename(id: Long, spec: TransferSpec) = update(id, ContentValues().apply { put("spec", spec.json()) })
     fun delete(id: Long) = writableDatabase.delete("downloads", "id=?", arrayOf(id.toString()))
     private fun update(id: Long, values: ContentValues) = writableDatabase.update("downloads", values, "id=?", arrayOf(id.toString()))

@@ -6,13 +6,13 @@ import java.util.concurrent.TimeUnit
 
 enum class MediaKind { HLS, DASH, FILE, BLOB }
 
-data class MediaResource(val url: String, val kind: MediaKind, val headers: Map<String, String> = emptyMap(), val size: Long = -1, val mime: String = "", val label: String = "") {
+data class MediaResource(val url: String, val kind: MediaKind, val headers: Map<String, String> = emptyMap(), val size: Long = -1, val mime: String = "", val label: String = "", val originalUrl: String = url) {
     fun forUrl(target: String): MediaResource {
         val from = java.net.URI(url)
         val to = java.net.URI(target)
         require(to.scheme in listOf("http", "https") && to.host != null && to.userInfo == null)
         val same = from.scheme == to.scheme && from.host == to.host && from.port == to.port
-        return copy(url = target, headers = if (same) headers else headers.filterKeys { it.lowercase() in setOf("referer", "origin", "user-agent", "accept", "accept-language") })
+        return copy(url = target, originalUrl = target, headers = if (same) headers else headers.filterKeys { it.lowercase() in setOf("referer", "origin", "user-agent", "accept", "accept-language") })
     }
 }
 
@@ -28,18 +28,27 @@ data class PlayingMedia(val frame: String, val player: Int, val page: String, va
     val title: String, val duration: Double, val width: Int, val height: Int, val drm: Boolean, val blob: Boolean, val mse: Boolean,
     val blobSize: Long = -1, val blobMime: String = "")
 
-data class MediaSelection(val name: String, val quality: MediaQuality, val audio: MediaTrack?, val subtitle: MediaTrack?, val live: Boolean, val player: PlayingMedia)
+data class MediaSelection(val name: String, val quality: MediaQuality, val audio: MediaTrack?, val subtitle: MediaTrack?, val live: Boolean, val player: PlayingMedia, val sourcePage: String = player.page)
 
 object MediaHttp {
     private data class RequestOrigin(val host: String, val port: Int, val scheme: String)
     val client = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).addNetworkInterceptor { chain ->
         val request = chain.request()
         val origin = request.tag(RequestOrigin::class.java)
+        val safe = request.newBuilder()
         if (origin != null && (origin.host != request.url.host || origin.scheme != request.url.scheme || origin.port != request.url.port)) {
-            val safe = request.newBuilder()
             request.headers.names().filterNot { it.lowercase() in setOf("referer", "origin", "user-agent", "accept", "accept-language", "range", "if-range", "accept-encoding", "host", "connection") }.forEach { safe.removeHeader(it) }
-            chain.proceed(safe.build())
-        } else chain.proceed(request)
+            if (origin.scheme == "https" && !request.url.isHttps) safe.removeHeader("Referer")
+        }
+        request.tag(DownloadCookies::class.java)?.let { jar ->
+            // Strip the inherited raw Cookie header, then send only cookies scoped to this URL.
+            safe.removeHeader("Cookie")
+            val cookie = jar.loadForRequest(request.url).joinToString("; ") { "${it.name}=${it.value}" }
+            if (cookie.isNotBlank()) safe.header("Cookie", cookie)
+        }
+        chain.proceed(safe.build()).also { response ->
+            request.tag(TransferTrace::class.java)?.response(response.code, request.url, response.header("Location"))
+        }
     }.build()
     val transferClient = client.newBuilder().retryOnConnectionFailure(false).build()
     fun request(url: String, headers: Map<String, String>): Request.Builder {

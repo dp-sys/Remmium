@@ -6,7 +6,7 @@ import android.widget.EditText
 
 fun MainActivity.downloadMedia(detector: MediaDetector, selection: MediaSelection) {
     withDownloadPermission {
-        val refresh = refreshDownload?.takeIf { id -> Downloads.db.get(id)?.let { it.spec.resource.kind == selection.quality.resource.kind && AdBlocker.host(it.spec.page) == AdBlocker.host(selection.player.page) } == true }
+        val refresh = refreshDownload?.takeIf { id -> Downloads.db.get(id)?.let { it.spec.resource.kind == selection.quality.resource.kind && AdBlocker.host(it.spec.page) == AdBlocker.host(selection.sourcePage) } == true }
         refreshDownload = null
         if (selection.quality.resource.kind == MediaKind.BLOB) Downloads.blob(detector, selection, refresh, current.privateTab)
         else Downloads.enqueue(TransferSpec.from(selection, current.privateTab), refresh)
@@ -16,12 +16,13 @@ fun MainActivity.downloadMedia(detector: MediaDetector, selection: MediaSelectio
 fun MainActivity.downloadFile(tab: BrowserTab, url: String, agent: String, disposition: String, mime: String, size: Long) {
     if (!url.startsWith("https://") && !url.startsWith("http://")) { notice("This download URL is unavailable"); return }
     val guessed = android.webkit.URLUtil.guessFileName(url, disposition, mime)
+    val source = tab.origins.source(url, tab.origins.page)
     val field = EditText(this).apply { setText(guessed) }
     AlertDialog.Builder(this).setTitle("Download file").setView(field).setNegativeButton("Cancel", null).setPositiveButton("Download") { _, _ ->
         withDownloadPermission {
-            val headers = tab.downloadHeaders(url, tab.url, agent = agent)
-            val refresh = refreshDownload?.takeIf { id -> Downloads.db.get(id)?.let { it.spec.resource.kind == MediaKind.FILE && AdBlocker.host(it.spec.page) == AdBlocker.host(tab.url) } == true }
-            Downloads.enqueue(TransferSpec(field.text.toString(), MediaResource(url, MediaKind.FILE, headers, size, mime), page = if (tab.privateTab) "" else tab.url), refresh)
+            val headers = tab.originalDownloadHeaders(source, agent = agent)
+            val refresh = refreshDownload?.takeIf { id -> Downloads.db.get(id)?.let { it.spec.resource.kind == MediaKind.FILE && AdBlocker.host(it.spec.page) == AdBlocker.host(source.page) } == true }
+            Downloads.enqueue(TransferSpec(field.text.toString(), MediaResource(url, MediaKind.FILE, headers, size, mime, originalUrl = source.url), page = if (tab.privateTab) "" else source.page, privateDownload = tab.privateTab), refresh)
             refreshDownload = null; notice("Download queued")
         }
     }.show()

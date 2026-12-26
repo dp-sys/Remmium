@@ -9,22 +9,24 @@
     try { bridge.postMessage(JSON.stringify({type, frame, page: location.href, ...data})); } catch (_) {}
   };
   const absolute = url => { try { return new URL(url, location.href).href; } catch (_) { return ''; } };
-  const report = (url, mime, size, explicit = false, label = '') => {
+  const report = (url, mime, size, explicit = false, label = '', original = url) => {
     url = absolute(url);
     if (/^https?:/.test(url) && (/(video|audio|mpegurl|dash\+xml)/i.test(mime || '') || /\.(m3u8|mpd|mp4|webm|m4a|mp3|aac|ogg)([?#]|$)/i.test(url)))
-      send('resource', {url, mime: mime || '', size: Number(size) || 0, player: active ? ids.get(active) : 0, explicit, label});
+      send('resource', {url, original: absolute(original), mime: mime || '', size: Number(size) || 0, player: active ? ids.get(active) : 0, explicit, label});
   };
   const originalFetch = window.fetch;
   if (originalFetch) window.fetch = function (...args) {
+    const original = args[0] instanceof Request ? args[0].url : String(args[0]);
     return originalFetch.apply(this, args).then(response => {
-      report(response.url, response.headers.get('content-type'), response.headers.get('content-length'));
+      report(response.url, response.headers.get('content-type'), response.headers.get('content-length'), false, '', original);
       return response;
     });
   };
   const originalOpen = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function (...args) {
+    const original = String(args[1]);
     this.addEventListener('loadend', () => {
-      try { report(this.responseURL, this.getResponseHeader('content-type'), this.getResponseHeader('content-length')); } catch (_) {}
+      try { report(this.responseURL, this.getResponseHeader('content-type'), this.getResponseHeader('content-length'), false, '', original); } catch (_) {}
     }, {once: true});
     return originalOpen.apply(this, args);
   };

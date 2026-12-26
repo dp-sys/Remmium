@@ -18,7 +18,8 @@ fun MainActivity.menu() {
         "Share" to { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, current.url), "Share link")) },
         "Share url qr" to { shareUrlQr() },
         "Copy link" to { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Link", current.url)); notice("Copied") },
-        "Settings" to { SettingsUi(this).show() }, "Scan QR" to { startActivityForResult(Intent(this, QrActivity::class.java), 940) }
+        "Settings" to { SettingsUi(this).show() }, "Scan QR" to { startActivityForResult(Intent(this, QrActivity::class.java), 940) },
+        "Exit" to { persist(); if (privateWindow) finishAffinity() else finishAndRemoveTask() }
     )
     grid("Menu", actions)
 }

@@ -10,8 +10,8 @@ import java.util.concurrent.atomic.AtomicReference
 object FileTransfer {
     private data class Remote(val size: Long, val validator: String, val mime: String)
 
-    private fun inspect(resource: MediaResource, media: Boolean): Remote {
-        MediaHttp.transferClient.newCall(MediaHttp.request(resource.url, resource.headers).header("Range", "bytes=0-0").header("Accept-Encoding", "identity").build()).execute().use { response ->
+    private fun inspect(session: FileTransferSession, media: Boolean): Remote {
+        session.client.newCall(session.request("range probe").header("Range", "bytes=0-0").header("Accept-Encoding", "identity").build()).execute().use { response ->
             if (response.code == 200 || response.code == 416) throw RangeUnavailable()
             TransferResponse.verify(response, detectExpiry = false)
             if (media) TransferResponse.validateMedia(response, true)
@@ -26,12 +26,13 @@ object FileTransfer {
         val media = control.record.spec.mediaDownload || MediaHttp.classify(resource.url, resource.mime) == MediaKind.FILE ||
             MediaHttp.classify(control.record.spec.name, resource.mime) == MediaKind.FILE || resource.mime.startsWith("image/")
         val output = File(directory, "output")
+        val session = FileTransferSession(control.record.spec, control.record.id)
         DownloadNetwork.requireConnection(control.context)
         try {
-            val remote = inspect(resource, media)
+            val remote = inspect(session, media)
             control.detectedMime = remote.mime
             control.preflight(directory, remote.size, 2)
-            ranged(resource, remote, directory, output, control, media)
+            ranged(session, remote, directory, output, control, media)
         } catch (error: Exception) {
             if (error is CancellationException || DownloadFolder.storageFull(error)) throw error
             if (DownloadNetwork.disconnected(control.context, error)) throw OfflineTransfer()
@@ -40,7 +41,21 @@ object FileTransfer {
             clearParts(directory)
             control.db.validator(control.record.id, "")
             control.initial(0, -1)
-            single(resource, directory, output, control, media)
+            // A failed token/parallel session must not be reused for the new single GET.
+            val freshSession = FileTransferSession(control.record.spec, control.record.id)
+            try { single(freshSession, resource, directory, output, control, media) }
+            catch (failure: HttpTransferFailure) {
+                if (failure.code != 403) throw failure
+                if (DownloadNetwork.disconnected(control.context, failure)) throw OfflineTransfer()
+                output.delete()
+                try { WebViewTransfers.download(control, resource, directory, output, media) }
+                catch (fallback: Exception) {
+                    if (fallback is CancellationException || DownloadFolder.storageFull(fallback)) throw fallback
+                    if (DownloadNetwork.disconnected(control.context, fallback)) throw OfflineTransfer()
+                    if (fallback is HttpTransferFailure) throw fallback
+                    throw InvalidMediaResponse("${failure.message}. ${if (fallback is InvalidMediaResponse) fallback.message else "WebView transfer failed"}")
+                }
+            }
         }
         control.finish()
         return output
@@ -52,7 +67,7 @@ object FileTransfer {
         }
     }
 
-    private suspend fun ranged(resource: MediaResource, remote: Remote, directory: File, output: File, control: TransferControl, media: Boolean) = coroutineScope {
+    private suspend fun ranged(session: FileTransferSession, remote: Remote, directory: File, output: File, control: TransferControl, media: Boolean) = coroutineScope {
         val validator = "${remote.size}|${remote.validator}"
         val same = remote.validator.isNotBlank() && control.db.get(control.record.id)?.validator == validator
         if (!same) clearParts(directory)
@@ -77,9 +92,9 @@ object FileTransfer {
             async(Dispatchers.IO) {
                 if (file.length() == end - start + 1 || first.get() != null) return@async
                 val from = start + file.length()
-                val builder = MediaHttp.request(resource.url, resource.headers).header("Range", "bytes=$from-$end").header("Accept-Encoding", "identity")
+                val builder = session.request("range $start").header("Range", "bytes=$from-$end").header("Accept-Encoding", "identity")
                 if (remote.validator.isNotBlank()) builder.header("If-Range", remote.validator)
-                val call = MediaHttp.transferClient.newCall(builder.build())
+                val call = session.client.newCall(builder.build())
                 calls.add(call)
                 try {
                     if (first.get() != null) return@async
@@ -115,9 +130,9 @@ object FileTransfer {
             throw InvalidMediaResponse("Server returned an HTML page instead of media.")
     }
 
-    private fun single(resource: MediaResource, directory: File, file: File, control: TransferControl, media: Boolean) {
+    private fun single(session: FileTransferSession, resource: MediaResource, directory: File, file: File, control: TransferControl, media: Boolean) {
         DownloadNetwork.requireConnection(control.context)
-        MediaHttp.transferClient.newCall(MediaHttp.request(resource.url, resource.headers).build()).execute().use { response ->
+        session.client.newCall(session.request("single GET").build()).execute().use { response ->
             TransferResponse.verify(response)
             if (media) TransferResponse.validateMedia(response, true)
             val body = response.body ?: throw InvalidMediaResponse("Empty HTTP ${response.code} response.")

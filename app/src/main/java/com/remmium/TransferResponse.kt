@@ -10,6 +10,7 @@ class InvalidMediaResponse(message: String) : IOException(message)
 object TransferResponse {
     private val expiryCodes = setOf("ExpiredToken", "RequestExpired", "SignatureExpired", "ExpiredAuthenticationToken")
     private val reasons = mapOf(400 to "Bad Request", 401 to "Unauthorized", 403 to "Forbidden", 404 to "Not Found", 405 to "Method Not Allowed", 408 to "Request Timeout", 410 to "Gone", 416 to "Range Not Satisfiable", 429 to "Too Many Requests", 500 to "Internal Server Error", 502 to "Bad Gateway", 503 to "Service Unavailable", 504 to "Gateway Timeout")
+    fun reason(code: Int) = reasons[code].orEmpty()
 
     fun verify(response: Response, detectExpiry: Boolean = true) {
         if (response.isSuccessful) return

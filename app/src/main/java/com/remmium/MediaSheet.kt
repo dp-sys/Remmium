@@ -39,7 +39,7 @@ class MediaSheet(private val activity: MainActivity, private val detector: Media
             val catalog = withContext(Dispatchers.IO) {
                 val parsed = sources.map { resource -> async {
                     runCatching {
-                        val resolved = if (resource.kind == MediaKind.FILE && resource.size <= 0) {
+                        val resolved = if (resource.kind == MediaKind.FILE && resource.size <= 0 && resource.originalUrl == resource.url) {
                             runCatching {
                                 MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers).head().build()).execute().use {
                                     val mime = it.header("Content-Type").orEmpty()
@@ -89,7 +89,7 @@ class MediaSheet(private val activity: MainActivity, private val detector: Media
                 val prepared = if (quality.resource.kind == MediaKind.BLOB) quality else quality.copy(resource = quality.resource.copy(headers = detector.headers(quality.resource, player)))
                 fun prepare(track: MediaTrack?) = track?.let { if (it.url.isBlank()) it else it.copy(headers = detector.headers(quality.resource.forUrl(it.url), player)) }
                 val selection = MediaSelection(name.text.toString().ifBlank { "Video" }, prepared,
-                    prepare(audioOptions.getOrNull(audio.selectedItemPosition - 1) ?: audioOptions.firstOrNull()), prepare(subtitleOptions.getOrNull(subtitles.selectedItemPosition - 1)), catalog.live, player)
+                    prepare(audioOptions.getOrNull(audio.selectedItemPosition - 1) ?: audioOptions.firstOrNull()), prepare(subtitleOptions.getOrNull(subtitles.selectedItemPosition - 1)), catalog.live, player, detector.sourcePage(prepared.resource, player))
                 dialog.dismiss()
                 download(selection)
             }

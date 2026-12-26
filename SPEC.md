@@ -40,6 +40,7 @@ Create in the first commit and keep current:
 - App icon setting with the four supplied rounded-corner images only. Icon 1 is the default; chosen launcher icon survives restart. Use optimized icon-sized resources.
 - Top: very thin URL bar (about 28–32dp) with progress line, security icon, and reload/stop. It also searches.
 - Bottom: small bar with Back, Forward, Home, Tabs (with count), Menu. Menu is a grid sheet in the style of Via browser.
+- Exit is the final menu-grid button; close the browser while preserving normal tab restoration and background downloads.
 - Start page: search box and editable shortcuts.
 - Bookmarks with folders, add to start page.
 
@@ -88,6 +89,7 @@ On/off setting. When on:
 ## 7. Download manager
 
 - Multi-threaded Range downloads (1–16 threads, default 4). If the probe or any part fails, stop all Range workers, remove partial parts and retry with a normal single-thread GET. Preserve the captured WebView User-Agent, cookies, Referer and Origin for both attempts; strip credentials on cross-origin redirects. Reject HTML error responses for media. Parallel segments for HLS/DASH.
+- For progressive downloads, retain the original link and source page alongside the observed media URL. Every probe, part, retry and refresh starts at the original link with the source Referer and a scoped redirect-cookie jar. Log each redirect hop with query/token redaction and no credential values. Following a final HTTP 403, use the live source WebView fetch stream with bounded, acknowledged chunks.
 - Setting for simultaneous downloads (0 = Unlimited, or 1–10, default 3) with a queue. Raising the limit starts queued downloads.
 - Global speed limiter (off by default).
 - Pause, resume, retry with backoff for transient stream failures, cancel. State survives app restart. Verify the file hasn't changed before resuming. After the progressive single-thread fallback fails, show its actual HTTP status/error with Retry and Refresh link from page. Label expiry only when the server explicitly indicates it. Pause instead of retrying if offline or out of storage.

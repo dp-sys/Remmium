@@ -51,7 +51,9 @@ class DownloadsUi(private val activity: MainActivity) {
             "paused", "failed", "canceled", "expired" -> {
                 items += (if (record.state == "paused") "Resume" else "Retry") to {
                     val completeBlob = java.io.File(DownloadStorage.folder(activity, record.id), "blob").let { it.isFile && record.total > 0 && it.length() == record.total }
-                    if (record.spec.resource.kind == MediaKind.BLOB && !completeBlob) refresh(record, parent) else Downloads.resume(record.id)
+                    if (record.spec.resource.kind == MediaKind.BLOB && !completeBlob) refresh(record, parent)
+                    else if (record.spec.resource.kind == MediaKind.FILE) activity.retryOriginalFile(record)
+                    else Downloads.resume(record.id)
                 }
                 if (record.state in listOf("failed", "expired")) items += "Refresh link from page" to { refresh(record, parent) }
                 items += "Delete" to { confirmDelete(record) }
@@ -69,7 +71,10 @@ class DownloadsUi(private val activity: MainActivity) {
     }
 
     private fun refresh(record: DownloadRecord, parent: AlertDialog) {
-        if (record.spec.page.startsWith("http")) {
+        if (record.spec.resource.kind == MediaKind.FILE) {
+            parent.dismiss()
+            activity.refreshOriginalFile(record)
+        } else if (record.spec.page.startsWith("http")) {
             parent.dismiss()
             activity.refreshDownload = record.id
             activity.navigate(record.spec.page)

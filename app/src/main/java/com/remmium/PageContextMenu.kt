@@ -76,8 +76,8 @@ class PageContextMenu(private val tab: BrowserTab) {
         if (activity.current !== tab || activity.isFinishing || SystemClock.elapsedRealtime() - lastShown < 650) return
         val actions = mutableListOf<Pair<String, () -> Unit>>()
         if (usable(link)) {
-            actions += "Open in new tab" to { activity.newTab(link, tab.privateTab) }
-            actions += "Open in background tab" to { activity.newTab(link, tab.privateTab, background = true); activity.notice("Opened in background tab") }
+            actions += "Open in new tab" to { activity.newTab(link, tab.privateTab, sourcePage = tab.url) }
+            actions += "Open in background tab" to { activity.newTab(link, tab.privateTab, background = true, sourcePage = tab.url); activity.notice("Opened in background tab") }
             actions += "Open in incognito tab" to { activity.privacy.open(link) }
             actions += "Copy link" to { copy(link) }
             actions += "Copy link text" to { if (text.isNotBlank()) copy(text.take(5000)) else activity.notice("No link text") }

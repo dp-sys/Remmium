@@ -20,6 +20,8 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         private set
     private var loadFailed = false
     private val capturedHeaders = LinkedHashMap<String, Map<String, String>>()
+    val origins = DownloadOrigins()
+    private val downloadBridge = WebViewDownloadBridge(this)
     val defaultAgent = web.settings.userAgentString
     var fallbackUrl: String? = null
     val media = MediaDetector(this)
@@ -52,6 +54,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             loadWithOverviewMode = true
         }
         activity.privacy.cookies(this).setAcceptThirdPartyCookies(web, false)
+        downloadBridge.install()
         media.install()
         content.install()
         contextMenu.install()
@@ -61,15 +64,18 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 media.pageStarted()
+                downloadBridge.pageStarted()
+                origins.started(url)
                 secure = false; loadFailed = false
-                synchronized(capturedHeaders) { capturedHeaders.clear() }
                 blocked.set(0)
                 this@BrowserTab.url = url
                 content.beforeNavigation(url)
                 activity.refresh(this@BrowserTab)
             }
             override fun onPageFinished(view: WebView, url: String) {
+                origins.finished(url)
                 media.pageFinished()
+                downloadBridge.pageFinished()
                 contextMenu.pageFinished()
                 this@BrowserTab.url = url
                 secure = url.startsWith("https:") && !loadFailed && view.certificate != null
@@ -82,6 +88,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                 }
                 applyCosmetic()
                 content.finished()
+                activity.completeFileRefresh(this@BrowserTab)
             }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val target = request.url
@@ -99,7 +106,8 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                         SystemClock.elapsedRealtime() - lastGesture > allowedElapsed && url != "about:blank") {
                         recordBlocked(); activity.notice("Automatic redirect blocked"); return true
                     }
-                    if (target.scheme == "http") { go(target.toString()); return true }
+                    if (request.isRedirect) origins.redirect(target.toString()) else origins.begin(target.toString(), origins.page, allowAlias = !request.hasGesture())
+                    if (target.scheme == "http") { go(target.toString(), preserveOrigin = request.isRedirect); return true }
                     applyDesktop(siteFlag(AdBlocker.host(target.toString()), "desktop"))
                     content.beforeNavigation(target.toString())
                     return false
@@ -148,6 +156,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
                 if (!isUserGesture && activity.store.flag("redirectBlock", true)) { recordBlocked(); return false }
                 val tab = activity.newTab(privateTab = privateTab, load = false)
+                tab.origins.referrerHint(origins.page)
                 (resultMsg.obj as WebView.WebViewTransport).webView = tab.web
                 resultMsg.sendToTarget()
                 return true
@@ -161,7 +170,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         }
     }
 
-    fun go(target: String, httpsFirst: Boolean = true) {
+    fun go(target: String, httpsFirst: Boolean = true, sourcePage: String = origins.page, preserveOrigin: Boolean = false) {
         lastGesture = SystemClock.elapsedRealtime()
         val parsed = Uri.parse(target)
         if (parsed.scheme !in listOf("https", "http", "about") && !(target.startsWith("data:image/") && target.length <= 160_000)) {
@@ -170,6 +179,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         }
         fallbackUrl = if (httpsFirst && parsed.scheme == "http") target else null
         url = if (fallbackUrl != null) target.replaceFirst("http:", "https:") else target
+        if (preserveOrigin) origins.redirect(url) else origins.begin(url, sourcePage)
         applyDesktop(siteFlag(AdBlocker.host(url), "desktop"))
         content.beforeNavigation(url)
         web.loadUrl(url, if (activity.store.flag("english", true)) mapOf("Accept-Language" to "en-US,en;q=0.9") else emptyMap())
@@ -208,6 +218,14 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         }
         return headers
     }
+    fun originalDownloadHeaders(source: DownloadOrigin, captured: Map<String, String> = emptyMap(), agent: String = ""): Map<String, String> {
+        val result = downloadHeaders(source.url, source.page, captured, agent).toMutableMap()
+        // A redirect or subsequent page request may have updated the original host's cookies.
+        cookies(source.url).takeIf { it.isNotBlank() }?.let { result["cookie"] = it }
+        if (source.page.startsWith("http") && source.page != source.url && !(source.page.startsWith("https:") && source.url.startsWith("http:")))
+            result["referer"] = source.page.substringBefore('#')
+        return result
+    }
     fun siteFlag(host: String, key: String) = activity.privacy.siteFlag(host, key, privateTab)
     fun setSiteFlag(host: String, key: String, value: Boolean) = activity.privacy.setSiteFlag(host, key, value, privateTab)
 
@@ -232,5 +250,5 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         }
     }
 
-    fun destroy() { scope.cancel(); media.destroy(); contextMenu.destroy(); web.destroy() }
+    fun destroy() { activity.cancelFileRefresh(this); scope.cancel(); media.destroy(); downloadBridge.destroy(); contextMenu.destroy(); synchronized(capturedHeaders) { capturedHeaders.clear() }; web.destroy() }
 }
