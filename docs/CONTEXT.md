@@ -21,6 +21,7 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - LibraryDb.kt, LibraryUi.kt: SQLite history, bookmarks, folders and editable shortcuts.
 - PrivacyUi.kt: selective clearing of history and WebView data.
 - BrowserMenu.kt, PageContextMenu.kt, assets/context-menu.js, DownloadActions.kt and DownloadRefresh.kt: menu including Exit, link/image actions, transfer confirmation and original-link refresh/retry.
+- Paused file downloads requeue the existing record; Retry attempts the saved URL even for a temporary-only record. Explicit Refresh can recover an original link from the source page.
 - SettingsUi.kt, BrowserContent.kt, assets/english.js and dark.js: settings, locale hints, document-start language and guarded darkening.
 - LauncherIcons.kt: four-option preview picker, package-manager launcher aliases and backup setting. Original images in assets/icon_1.png through icon_4.png are build-excluded; optimized 192×192 mipmap resources are packaged. MainActivity remains the enabled browser/deep-link activity.
 - QrActivity.kt, ShareUrlQr.kt: platform camera scanning and offline ZXing URL QR preview.

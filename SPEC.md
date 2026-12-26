@@ -93,6 +93,7 @@ On/off setting. When on:
 - Setting for simultaneous downloads (0 = Unlimited, or 1–10, default 3) with a queue. Raising the limit starts queued downloads.
 - Global speed limiter (off by default).
 - Pause, resume, retry with backoff for transient stream failures, cancel. State survives app restart. Verify the file hasn't changed before resuming. After the progressive single-thread fallback fails, show its actual HTTP status/error with Retry and Refresh link from page. Label expiry only when the server explicitly indicates it. Pause instead of retrying if offline or out of storage.
+- Resume and Retry attempt the retained URL even for old temporary-only records. Original-link recovery or reselection is triggered by the explicit Refresh link from page action. Retain validated Range parts; restart single-stream partials when they cannot be validated.
 - Background downloading with progress notifications. Use user-initiated data transfer jobs on Android 14+ and a foreground service below that. Request notification permission on 13+.
 - Default download folder is Downloads; user can change it via the system folder picker. MediaStore on Android 10+, legacy storage permission on 8–9, and SAF for a custom destination. Sanitize file names, preflight free space once and show required/available if insufficient; pause with a notice on storage-full errors.
 - Also handles normal file downloads with cookies and headers.

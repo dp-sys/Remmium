@@ -14,11 +14,6 @@ private fun MainActivity.sourceTab(record: DownloadRecord): BrowserTab? {
 /** Retry from the retained original link, using the current source profile when available. */
 fun MainActivity.retryOriginalFile(record: DownloadRecord, tab: BrowserTab? = sourceTab(record)) {
     val spec = record.spec
-    if (spec.needsOriginal()) {
-        if (tab != null && tab.privateTab == spec.privateDownload) recoverOriginalFile(record, tab)
-        else refreshOriginalFile(record)
-        return
-    }
     if (tab == null || tab.privateTab != spec.privateDownload) { Downloads.resume(record.id); return }
     val target = spec.resource.originalUrl
     val headers = tab.originalDownloadHeaders(DownloadOrigin(target, spec.referrer()), spec.resource.headers, tab.web.settings.userAgentString).toMutableMap()
@@ -72,7 +67,10 @@ fun MainActivity.completeFileRefresh(tab: BrowserTab) {
     if (pending.second !== tab) return
     pendingFileRefresh = null
     val record = Downloads.db.get(pending.first) ?: return
-    if (record.state in listOf("failed", "expired", "paused", "canceled")) retryOriginalFile(record, tab)
+    if (record.state in listOf("failed", "expired", "paused", "canceled")) {
+        if (record.spec.needsOriginal()) recoverOriginalFile(record, tab)
+        else retryOriginalFile(record, tab)
+    }
 }
 
 fun MainActivity.cancelFileRefresh(tab: BrowserTab) {

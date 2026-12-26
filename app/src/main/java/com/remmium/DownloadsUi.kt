@@ -52,7 +52,7 @@ class DownloadsUi(private val activity: MainActivity) {
                 items += (if (record.state == "paused") "Resume" else "Retry") to {
                     val completeBlob = java.io.File(DownloadStorage.folder(activity, record.id), "blob").let { it.isFile && record.total > 0 && it.length() == record.total }
                     if (record.spec.resource.kind == MediaKind.BLOB && !completeBlob) refresh(record, parent)
-                    else if (record.spec.resource.kind == MediaKind.FILE) activity.retryOriginalFile(record)
+                    else if (record.spec.resource.kind == MediaKind.FILE && record.state != "paused") activity.retryOriginalFile(record)
                     else Downloads.resume(record.id)
                 }
                 if (record.state in listOf("failed", "expired")) items += "Refresh link from page" to { refresh(record, parent) }

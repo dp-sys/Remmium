@@ -21,3 +21,4 @@
 - Preserve observed progressive original and final URLs and referring page in backward-compatible transfer JSON; start all HTTP attempts at the original, use scoped cookie jars (fresh for single fallback), and log redacted redirect hops under `RemmiumTransfer`.
 - HTTP 403 after the normal GET can use credentialed streaming fetch in the matching live WebView frame, with 32 KiB chunks acknowledged after writing. No browser-origin or cookie-security restrictions are disabled.
 - Recover old temporary-only originals from a unique same-site matching file link on the source page when possible; otherwise require the user to reselect the original link. Exit saves normal tabs and closes the browser task.
+- Resume requeues the saved file transfer unchanged and Retry attempts its retained URL; reserve temporary-link recovery and reselection for explicit Refresh link from page.

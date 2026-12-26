@@ -87,3 +87,8 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - If single GET returns 403 while the source page is open, verify WebView fallback streams the complete playable file, respects pause/cancel and rejects HTML — untested
 - On an old task with only a temporary URL, refresh the source page and recover/reselect the original link — untested
 - Exit is the last menu-grid item; normal tabs restore, private tabs close, existing background transfers continue — untested
+
+## 1.1.4 pause and resume fix
+- 1.1.3: user reports pause then Resume prompts for original link selection — fail
+- Upgrade to 1.1.4, resume the existing paused temporary-URL download and verify it attempts the saved URL directly, including WebView fallback — untested
+- Pause/resume a Range-capable download; verify validated parts are retained, and Retry attempts the saved link after failure. Explicit Refresh can still recover an original URL — untested

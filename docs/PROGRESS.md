@@ -10,19 +10,19 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.1.3 (versionCode 12) compiled in debug and signed release variants. Original-link tracking, cookie-aware redirects, fresh single GET fallback, redacted redirect logs, WebView chunk fallback and Exit implemented. Signature matches 1.1.2; applicationId and SQLite schemas are unchanged. No native libraries.
+Remmium 1.1.4 (versionCode 13) compiled in debug and signed release variants. Resume directly requeues the saved file transfer and Retry attempts the retained URL. Explicit Refresh still supports original-link recovery. Signature matches 1.1.3; applicationId and SQLite schemas are unchanged. No native libraries.
 
-- dist/Remmium-1.1.3-release.apk — 698,079 bytes
-- dist/Remmium-1.1.3-debug.apk — 3,723,001 bytes
+- dist/Remmium-1.1.4-release.apk — 697,935 bytes
+- dist/Remmium-1.1.4-debug.apk — 3,387,092 bytes
 
 ## Next
-Install signed 1.1.3 over 1.1.2, verify the reported MOV download and `RemmiumTransfer` log using the 1.1.3 checklist in TESTING.md. Device testing belongs to the user.
+Install signed 1.1.4 over 1.1.3 and resume the existing paused download. Verify the 1.1.4 checklist and remaining 1.1.3 checks in TESTING.md. Device testing belongs to the user.
 
 ## Known bugs
-All device behaviour untested. No emulator, test scripts or automated feature tests were used.
+User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.
 Pre-document-start WebViews inject into the main document on page finish; WebViews without web messaging cannot offer the frame overlay.
 Blob and WebView-streamed transfers require a matching live source frame. HTTP 403 WebView fallback respects browser CORS and can be unavailable with older providers, closed pages or the separate legacy private process. Inaccessible WebView headers are supplemented from URL-scoped cookies and source-page context.
-Progressive Retry/Refresh uses the retained original URL; old temporary-only records may require reselecting the original file link. Redirect logs redact query strings and token-like path components. The reported site was not fetched or tested during development.
+Progressive Resume/Retry attempts the retained URL; old temporary-only records may require reselecting the original file link via explicit Refresh. Validated Range parts can resume; single-stream and WebView partials restart when no validator is available. Redirect logs redact query strings and token-like path components. The reported site was not fetched or tested during development.
 Platform muxer support depends on source codecs and containers; failed merges retain source files. Complex DASH periods/discontinuities and live timelines require phone verification.
 Advanced filter syntax outside the supported ABP subset is skipped; cross-frame cosmetic and element selection are limited to the main document.
 Private profile deletion can be deferred until process restart by WebView; cookies/storage are cleared on session end. Providers without multi-profile use a separate private window where a WebView directory suffix is supported. On the oldest providers, restricted incognito disables cookies, JavaScript and DOM storage, retains both tab sets, and restores normal cookie acceptance when switching. WebView cookie/cache/storage clearing is all-time; history supports time ranges.
