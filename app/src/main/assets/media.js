@@ -76,8 +76,16 @@
     if (button) return;
     button = document.createElement('button');
     button.setAttribute('aria-label', 'Download playing media');
-    button.textContent = '↓';
-    button.style.cssText = 'all:initial!important;position:fixed!important;z-index:2147483647!important;width:32px!important;height:32px!important;display:none!important;box-sizing:border-box!important;text-align:center!important;font:18px sans-serif!important;line-height:32px!important;color:white!important;background:#182c2de6!important;border-radius:16px!important;cursor:pointer!important;';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = 'width:24px!important;height:24px!important;margin:4px!important;display:block!important;pointer-events:none!important;';
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M12 3 V15 M7 10 L12 15 L17 10 M4 17 V21 H20 V17');
+    path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'white'); path.setAttribute('stroke-width', '1.7');
+    path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(path); button.appendChild(svg);
+    button.style.cssText = 'all:initial!important;position:fixed!important;z-index:2147483647!important;width:32px!important;height:32px!important;display:none!important;box-sizing:border-box!important;color:white!important;background:#202632e6!important;border-radius:16px!important;cursor:pointer!important;';
     button.addEventListener('click', event => {
       if (!event.isTrusted || !present(active) || allowed !== ids.get(active)) return;
       event.stopPropagation(); event.preventDefault();

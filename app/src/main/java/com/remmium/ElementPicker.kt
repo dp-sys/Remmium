@@ -16,22 +16,18 @@ class ElementPicker(private val activity: MainActivity) {
         if (AdBlocker.host(target.url).isBlank()) { activity.notice("Open a web page first"); return }
         tab = target
         target.web.evaluateJavascript(activity.assets.open("element-picker.js").bufferedReader().use { it.readText() }, null)
-        val bar = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(0xff213936.toInt())
-        }
+        val bar = Ui.column(activity, 4).apply { background = Ui.rounded(activity, activity.uiColor(R.attr.uiSurface), 18); elevation = activity.dips(8).toFloat() }
+        val buttons = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
         listOf("Widen", "Narrow", "Preview", "Block", "Cancel").forEach { name ->
-            bar.addView(Button(activity).apply {
-                text = name; isAllCaps = false; textSize = 11f; minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0)
-                setOnClickListener {
+            buttons.addView(Ui.button(activity, name, activity.uiColor(if (name == "Block") R.attr.uiDelete else R.attr.uiText)) {
                     when (name) {
                         "Cancel" -> close()
                         "Block" -> confirm(target)
                         else -> target.web.evaluateJavascript("window.__remmiumPicker?.${name.lowercase()}()", null)
                     }
-                }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+            }, LinearLayout.LayoutParams(-2, -2, 1f))
         }
+        bar.addView(HorizontalScrollView(activity).apply { isFillViewport = true; isHorizontalScrollBarEnabled = false; addView(buttons) })
         controls = bar
         activity.binding.content.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         activity.notice("Tap an element to highlight it")
@@ -62,13 +58,16 @@ class ElementPicker(private val activity: MainActivity) {
         val host = AdBlocker.host(activity.current.url)
         val target = activity.current
         val rules = activity.privacy.elements(host, target.privateTab).toMutableList()
-        if (rules.isEmpty()) { activity.notice("No blocked elements for this site"); return }
-        AlertDialog.Builder(activity).setTitle("Tap an element rule to undo").setItems(rules.toTypedArray()) { _, index ->
+        val page = UiPage(activity, "Tap an element rule to undo")
+        if (rules.isEmpty()) page.body.addView(Ui.empty(activity, "No blocked elements for this site", R.drawable.ic_block))
+        rules.forEachIndexed { index, rule -> page.body.addView(Ui.row(activity, rule, resource = R.drawable.ic_trash, destructive = true) {
             rules.removeAt(index)
             activity.privacy.setElements(host, rules, target.privateTab)
             target.applyCosmetic()
-            manage()
-        }.setNegativeButton("Close", null).show()
+            page.dialog.dismiss(); manage()
+        }) }
+        page.action("Close") { page.dialog.dismiss() }
+        page.show()
     }
 
     companion object {

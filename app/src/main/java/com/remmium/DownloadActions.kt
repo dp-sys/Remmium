@@ -17,8 +17,8 @@ fun MainActivity.downloadFile(tab: BrowserTab, url: String, agent: String, dispo
     if (!url.startsWith("https://") && !url.startsWith("http://")) { notice("This download URL is unavailable"); return }
     val guessed = android.webkit.URLUtil.guessFileName(url, disposition, mime)
     val source = tab.origins.source(url, tab.origins.page)
-    val field = EditText(this).apply { setText(guessed) }
-    AlertDialog.Builder(this).setTitle("Download file").setView(field).setNegativeButton("Cancel", null).setPositiveButton("Download") { _, _ ->
+    val field = Ui.field(this).apply { setText(guessed) }
+    AlertDialog.Builder(this).setTitle("Download file").setView(Ui.fieldPanel(this, field)).setNegativeButton("Cancel", null).setPositiveButton("Download") { _, _ ->
         withDownloadPermission {
             val headers = tab.originalDownloadHeaders(source, agent = agent)
             val refresh = refreshDownload?.takeIf { id -> Downloads.db.get(id)?.let { it.spec.resource.kind == MediaKind.FILE && AdBlocker.host(it.spec.page) == AdBlocker.host(source.page) } == true }
@@ -44,8 +44,8 @@ fun MainActivity.saveInlineImage(value: String) {
     if (!mime.startsWith("image/") || ";base64" !in header || value.length > 160_000) { notice("Inline image format is unavailable"); return }
     val bytes = runCatching { android.util.Base64.decode(value.substringAfter(','), android.util.Base64.DEFAULT) }.getOrNull() ?: return notice("Invalid inline image")
     val extension = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "img"
-    val field = EditText(this).apply { setText("Image.$extension") }
-    AlertDialog.Builder(this).setTitle("Save image").setView(field).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+    val field = Ui.field(this).apply { setText("Image.$extension") }
+    AlertDialog.Builder(this).setTitle("Save image").setView(Ui.fieldPanel(this, field)).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
         withDownloadPermission { Downloads.inlineImage(field.text.toString(), bytes, mime); notice("Download queued") }
     }.show()
 }

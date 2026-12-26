@@ -17,14 +17,17 @@ class PrivacyUi(private val activity: MainActivity) {
         val types = listOf("History", "Cookies (all time)", "Cache (all time)", "Site storage (all time)", "Form and site permission data (all time)")
         val boxes = types.map { label -> CheckBox(activity).apply { text = label; isChecked = label == "History"; panel.addView(this) } }
         val allWeb = CheckBox(activity).apply { text = "All WebView browsing data (all time)"; if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DELETE_BROWSING_DATA)) panel.addView(this) }
-        AlertDialog.Builder(activity).setTitle("Clear browsing data").setView(panel).setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ ->
+        AlertDialog.Builder(activity).setTitle("Clear browsing data").setView(Ui.scroll(activity, panel)).setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ ->
             val now = System.currentTimeMillis()
             val start = when (spinner.selectedItemPosition) { 0 -> now - 3_600_000; 1 -> now - 86_400_000; 2 -> now - 604_800_000; else -> 0L }
             if (boxes[0].isChecked) activity.library.clearHistory(start)
             if (allWeb.isChecked && androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DELETE_BROWSING_DATA))
                 androidx.webkit.WebStorageCompat.deleteBrowsingData(WebStorage.getInstance()) {}
             if (boxes[1].isChecked) CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush() }
-            if (boxes[2].isChecked) activity.tabs.filterNot { it.privateTab }.forEach { it.web.clearCache(true) }
+            if (boxes[2].isChecked) {
+                activity.tabs.filterNot { it.privateTab }.forEach { it.web.clearCache(true) }
+                ShortcutIcons.clear(activity)
+            }
             if (boxes[3].isChecked) WebStorage.getInstance().deleteAllData()
             if (boxes[4].isChecked) {
                 WebViewDatabase.getInstance(activity).clearFormData()

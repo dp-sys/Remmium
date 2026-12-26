@@ -13,26 +13,25 @@ class MediaSheet(private val activity: MainActivity, private val detector: Media
     private fun size(bytes: Long) = if (bytes < 0) "unknown" else android.text.format.Formatter.formatFileSize(activity, bytes)
 
     fun show(download: (MediaSelection) -> Unit) {
-        val panel = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 12, 20, 12) }
-        val thumbnail = ImageView(activity).apply { adjustViewBounds = true; maxHeight = (120 * activity.dp).toInt(); scaleType = ImageView.ScaleType.FIT_CENTER }
+        val panel = Ui.column(activity, 16)
+        val thumbnail = ImageView(activity).apply { adjustViewBounds = true; maxHeight = activity.dips(140); scaleType = ImageView.ScaleType.FIT_CENTER; background = Ui.rounded(activity, activity.uiColor(R.attr.uiMuted)); clipToOutline = true }
         panel.addView(thumbnail, LinearLayout.LayoutParams(-1, -2))
-        val name = EditText(activity).apply { setSingleLine(); setText(player.title.ifBlank { "Video" }); hint = "File name" }
+        val name = Ui.field(activity, "File name").apply { setSingleLine(); setText(player.title.ifBlank { "Video" }) }
         panel.addView(name)
-        val status = TextView(activity).apply { text = "Looking for available media…" }
+        val status = Ui.text(activity, "Looking for available media…", 14f, activity.uiColor(R.attr.uiSecondary))
         panel.addView(status)
         val qualities = Spinner(activity)
         val audio = Spinner(activity)
         val subtitles = Spinner(activity)
-        panel.addView(TextView(activity).apply { text = "Resolution · codec · size" }); panel.addView(qualities)
-        panel.addView(TextView(activity).apply { text = "Audio track" }); panel.addView(audio)
-        panel.addView(TextView(activity).apply { text = "Subtitles" }); panel.addView(subtitles)
+        panel.addView(Ui.section(activity, "Resolution · codec · size")); panel.addView(qualities)
+        panel.addView(Ui.section(activity, "Audio track")); panel.addView(audio)
+        panel.addView(Ui.section(activity, "Subtitles")); panel.addView(subtitles)
+        listOf(qualities, audio, subtitles).forEach { it.minimumHeight = activity.dips(48) }
         val dialog = AlertDialog.Builder(activity).setTitle("Download media")
             .setView(ScrollView(activity).apply { addView(panel) }).setNegativeButton("Cancel", null)
             .setPositiveButton("Download", null).create()
         dialog.setOnDismissListener { scope.cancel(); onDismiss() }
-        dialog.show()
-        dialog.window?.setGravity(android.view.Gravity.BOTTOM)
-        dialog.window?.setLayout(-1, -2)
+        Ui.showBottom(dialog)
         val action = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         action.isEnabled = false
         scope.launch {

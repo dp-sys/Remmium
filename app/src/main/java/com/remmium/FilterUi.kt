@@ -5,30 +5,29 @@ import android.widget.*
 
 class FilterUi(private val activity: MainActivity) {
     fun show() {
-        val panel = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(16, 12, 16, 12) }
-        val dialog = AlertDialog.Builder(activity).setTitle("Filter lists").setView(ScrollView(activity).apply { addView(panel) })
-            .setPositiveButton("Done", null).setNeutralButton("Update", null).setNegativeButton("Add", null).create()
+        val page = UiPage(activity, "Filter lists")
+        val panel = page.body
+        val dialog = page.dialog
         val values = AdBlocker.lists().toMutableList()
+        if (values.isEmpty()) panel.addView(Ui.empty(activity, "No filter lists", R.drawable.ic_filter))
         values.forEachIndexed { index, filter ->
-            val row = LinearLayout(activity)
-            row.addView(CheckBox(activity).apply {
+            val row = LinearLayout(activity).apply { gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(activity.dips(16), activity.dips(8), activity.dips(8), activity.dips(8)) }
+            row.addView(Switch(activity).apply {
                 text = filter.url; isChecked = filter.enabled
+                minHeight = activity.dips(48); textSize = 14f
                 setOnCheckedChangeListener { _, checked -> values[index] = values[index].copy(enabled = checked); AdBlocker.change(values.toList()) }
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(Button(activity).apply {
-                text = "×"
-                setOnClickListener { values.removeAt(index); AdBlocker.change(values.toList()); dialog.dismiss(); show() }
-            })
+            row.addView(Ui.iconButton(activity, R.drawable.ic_trash, "Remove filter list", activity.uiColor(R.attr.uiDelete)) { values.removeAt(index); AdBlocker.change(values.toList()); dialog.dismiss(); show() })
             panel.addView(row)
         }
-        dialog.show()
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+        page.action("Done") { dialog.dismiss() }
+        page.action("Update") {
             activity.notice("Updating filter lists…")
-            AdBlocker.requestUpdate { count -> activity.notice("$count filter lists updated"); dialog.dismiss(); show() }
+            AdBlocker.requestUpdate { count -> activity.notice("$count filter lists updated"); if (dialog.isShowing) { dialog.dismiss(); show() } }
         }
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-            val input = EditText(activity).apply { hint = "Filter list URL"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI }
-            AlertDialog.Builder(activity).setTitle("Add filter URL").setView(input).setNegativeButton("Cancel", null).setPositiveButton("Add") { _, _ ->
+        page.action("Add") {
+            val input = Ui.field(activity, "Filter list URL").apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI }
+            AlertDialog.Builder(activity).setTitle("Add filter URL").setView(Ui.fieldPanel(activity, input)).setNegativeButton("Cancel", null).setPositiveButton("Add") { _, _ ->
                 runCatching {
                     val url = AdBlocker.normalize(input.text.toString())
                     require(values.none { it.url == url })
@@ -37,5 +36,6 @@ class FilterUi(private val activity: MainActivity) {
                 }.onFailure { activity.notice("Invalid or duplicate filter URL") }
             }.show()
         }
+        page.show()
     }
 }

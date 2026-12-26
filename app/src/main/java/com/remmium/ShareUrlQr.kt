@@ -20,9 +20,10 @@ fun MainActivity.shareUrlQr() {
     }
     val pixels = IntArray(matrix.width * matrix.height) { i -> if (matrix.get(i % matrix.width, i / matrix.width)) Color.BLACK else Color.WHITE }
     val bitmap = Bitmap.createBitmap(pixels, matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
-    val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(12, 12, 12, 12) }
-    val edge = minOf(resources.displayMetrics.widthPixels - (64 * dp).toInt(), (350 * dp).toInt()).coerceAtLeast(1)
-    panel.addView(ImageView(this).apply { setImageBitmap(bitmap); setBackgroundColor(Color.WHITE); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "QR code for current URL" }, LinearLayout.LayoutParams(edge, edge))
+    val page = UiPage(this, "Share url qr")
+    val panel = page.body.apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(dips(16), dips(20), dips(16), dips(16)) }
+    panel.addView(ImageView(this).apply { setImageBitmap(bitmap); setBackgroundColor(Color.WHITE); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "QR code for current URL" }, LinearLayout.LayoutParams(-1, dips(350)))
     panel.addView(TextView(this).apply { text = url; setTextIsSelectable(true); gravity = Gravity.CENTER; setPadding(8, 12, 8, 8) })
-    AlertDialog.Builder(this).setTitle("Share url qr").setView(ScrollView(this).apply { addView(panel) }).setPositiveButton("Close", null).show()
+    page.action("Close") { page.dialog.dismiss() }
+    page.show()
 }

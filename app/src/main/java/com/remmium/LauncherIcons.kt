@@ -12,6 +12,7 @@ import android.widget.ScrollView
 
 object LauncherIcons {
     private val images = listOf(R.mipmap.icon_1, R.mipmap.icon_2, R.mipmap.icon_3, R.mipmap.icon_4)
+    fun image(context: Context) = images[selected(context) - 1]
     private fun component(context: Context, number: Int) = ComponentName(context.packageName, "${context.packageName}.LauncherIcon$number")
 
     private fun enabled(context: Context, number: Int): Boolean = when (context.packageManager.getComponentEnabledSetting(component(context, number))) {

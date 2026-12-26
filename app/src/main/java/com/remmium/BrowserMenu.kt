@@ -37,20 +37,25 @@ private fun MainActivity.siteOptions() {
 }
 
 fun MainActivity.grid(title: String, actions: List<Pair<String, () -> Unit>>) {
-    val sheet = GridLayout(this).apply { columnCount = 3; setPadding(8, 8, 8, 8) }
-    val dialog = AlertDialog.Builder(this).setTitle(title).setView(ScrollView(this).apply { addView(sheet) }).create()
-    actions.forEach { (label, action) ->
-        sheet.addView(Button(this).apply { text = label; isAllCaps = false; isEnabled = label != "Share url qr" || current.url != "about:blank"; setOnClickListener { dialog.dismiss(); action() } },
-            GridLayout.LayoutParams().apply { width = 0; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f) })
+    val panel = Ui.column(this, 10)
+    val dialog = Ui.bottom(this, Ui.scroll(this, panel))
+    panel.addView(Ui.text(this, title, 18f).apply { setTypeface(null, android.graphics.Typeface.BOLD); setPadding(dips(10), dips(5), 0, dips(6)) })
+    val pager = MenuPager(this, actions.filter { it.first != "Exit" }) { action -> dialog.dismiss(); action() }
+    panel.addView(pager)
+    panel.addView(pager.dots)
+    val footer = LinearLayout(this).apply { gravity = android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL }
+    actions.firstOrNull { it.first == "Exit" }?.let { (_, exit) ->
+        footer.addView(Ui.row(this, "Exit", resource = R.drawable.ic_exit) { dialog.dismiss(); exit() }, LinearLayout.LayoutParams(0, -2, 1f))
     }
-    dialog.show()
-    dialog.window?.setGravity(android.view.Gravity.BOTTOM)
-    dialog.window?.setLayout(-1, -2)
+    footer.addView(Ui.row(this, "Close", resource = R.drawable.ic_down) { dialog.dismiss() }, LinearLayout.LayoutParams(0, -2, 1f))
+    panel.addView(footer)
+    Ui.showBottom(dialog)
 }
 
 private fun MainActivity.findPage() {
-    val input = EditText(this).apply { hint = "Find in page" }
-    val dialog = AlertDialog.Builder(this).setTitle("Find in page").setView(input)
+    val input = EditText(this).apply { hint = "Find in page"; setSingleLine(); minHeight = dips(48); background = getDrawable(R.drawable.search_pill); setPadding(dips(16), 0, dips(16), 0) }
+    val panel = Ui.column(this, 16).apply { addView(input) }
+    val dialog = AlertDialog.Builder(this).setTitle("Find in page").setView(panel)
         .setPositiveButton("Next", null).setNeutralButton("Previous", null)
         .setNegativeButton("Close") { _, _ -> current.web.clearMatches() }.create()
     input.addTextChangedListener(object : android.text.TextWatcher {
@@ -58,7 +63,8 @@ private fun MainActivity.findPage() {
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { current.web.findAllAsync(s.toString()) }
         override fun afterTextChanged(s: android.text.Editable?) {}
     })
-    dialog.show()
+    dialog.setOnDismissListener { current.web.clearMatches() }
+    Ui.showBottom(dialog)
     dialog.getButton(-1).setOnClickListener { current.web.findNext(true) }
     dialog.getButton(-3).setOnClickListener { current.web.findNext(false) }
 }

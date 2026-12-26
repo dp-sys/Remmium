@@ -1,0 +1,11 @@
+<resources>
+    <attr name="uiBackground" format="color"/>
+    <attr name="uiSurface" format="color"/>
+    <attr name="uiMuted" format="color"/>
+    <attr name="uiText" format="color"/>
+    <attr name="uiSecondary" format="color"/>
+    <attr name="uiOutline" format="color"/>
+    <attr name="uiAccent" format="color"/>
+    <attr name="uiDelete" format="color"/>
+    <attr name="uiIncognito" format="color"/>
+</resources>

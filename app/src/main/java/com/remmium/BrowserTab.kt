@@ -149,6 +149,9 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             }
         }
         web.webChromeClient = object : WebChromeClient() {
+            override fun onReceivedIcon(view: WebView, icon: Bitmap) {
+                if (!privateTab) ShortcutIcons.remember(activity, view.url ?: url, icon)
+            }
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progress = newProgress
                 activity.refresh(this@BrowserTab)

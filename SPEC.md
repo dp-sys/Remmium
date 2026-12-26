@@ -9,7 +9,7 @@ You are building **Remmium**, a lightweight Android browser on the system WebVie
 - Save tokens: search before reading, read only needed files, edit with patches, never reprint whole files, run Gradle with `-q`, show only error lines, keep replies under 10 lines.
 - Keep files small (about 300 lines max), one responsibility each. No speculative abstractions.
 - **I am the tester.** Don't write tests, test servers or test scripts, and don't try to test features. Only compile, and fix build errors.
-- After each task: build, update docs, commit, push. Never commit a broken build.
+- After each task: build and update docs. Commit and push after the user releases the current explicit no-commit/no-push hold. Never commit a broken build.
 - No GitHub Actions or other CI. Build locally.
 
 ## 1. Handoff docs (mandatory, so any AI can continue)
@@ -36,12 +36,12 @@ Create in the first commit and keep current:
 
 ## 3. UI
 
-- Light, dark and follow-system themes. Settings has an About section showing developer Mariappan, a clickable https://github.com/dp-sys link and the installed release version.
+- Light, dark and follow-system themes with explicit white/charcoal colors, blue accent, purple incognito and red destructive actions. Rounded framework dialogs, shared icon rows and full-screen pages; no new UI dependencies. Settings has an About section showing developer Mariappan, a clickable https://github.com/dp-sys link and the installed release version.
 - App icon setting with the four supplied rounded-corner images only. Icon 1 is the default; chosen launcher icon survives restart. Use optimized icon-sized resources.
-- Top: very thin URL bar (about 28–32dp) with progress line, security icon, and reload/stop. It also searches.
-- Bottom: small bar with Back, Forward, Home, Tabs (with count), Menu. Menu is a grid sheet in the style of Via browser.
-- Exit is the final menu-grid button; close the browser while preserving normal tab restoration and background downloads.
-- Start page: search box and editable shortcuts.
+- Top: compact URL bar with progress line, vector security icon, reload/stop and start-page QR scan. It also searches.
+- Bottom: vector Back, Forward, Home, Tabs (rounded count), Menu. Menu is a rounded bottom sheet with five columns, two rows per swipe page and page dots. Exit and Close are in its footer.
+- Exit closes the browser while preserving normal tab restoration and background downloads.
+- Start page: selected Remmium icon, name, pill search field, editable four-column circular shortcuts, bounded normal-only favicon cache and colored-letter fallback. Settings, downloads, bookmark folders and entries, history, filters and blocked elements use full-screen pages, and tabs use a segmented rounded sheet. Preserve all labels, actions and settings.
 - Bookmarks with folders, add to start page.
 
 ## 4. Browser features

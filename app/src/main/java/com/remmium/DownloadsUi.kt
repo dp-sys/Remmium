@@ -1,6 +1,7 @@
 package com.remmium
 
 import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Handler
@@ -10,8 +11,10 @@ import android.widget.*
 
 class DownloadsUi(private val activity: MainActivity) {
     fun show() {
-        val panel = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 12, 12, 12) }
-        val dialog = AlertDialog.Builder(activity).setTitle("Downloads").setView(ScrollView(activity).apply { addView(panel) }).setPositiveButton("Close", null).create()
+        val page = UiPage(activity, "Downloads")
+        val panel = page.body
+        val dialog = page.dialog
+        page.action("Close") { dialog.dismiss() }
         val handler = Handler(Looper.getMainLooper())
         var last = emptyList<DownloadRecord>()
         val refresh = object : Runnable {
@@ -20,26 +23,28 @@ class DownloadsUi(private val activity: MainActivity) {
                 if (last != records || panel.childCount == 0) {
                     last = records
                     panel.removeAllViews()
-                    if (records.isEmpty()) panel.addView(TextView(activity).apply { text = "No downloads" })
+                    if (records.isEmpty()) panel.addView(Ui.empty(activity, "No downloads", R.drawable.ic_download))
                     records.forEach { record ->
                         val title = record.spec.name
                         val value = "${Formatter.formatFileSize(activity, record.done)} / ${if (record.total > 0) Formatter.formatFileSize(activity, record.total) else "unknown"}"
-                        panel.addView(Button(activity).apply {
-                            isAllCaps = false
-                            text = "$title\n${record.state} · $value${if (record.reason.isBlank()) "" else "\n${record.reason}"}"
-                            setOnClickListener { actions(record, dialog) }
-                        })
+                        val item = Ui.column(activity, 6)
+                        item.addView(Ui.row(activity, title, "${record.state} · $value${if (record.reason.isBlank()) "" else "\n${record.reason}"}", R.drawable.ic_download) { actions(record, dialog) })
+                        if (record.state != "completed") item.addView(ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
+                            max = 1000; isIndeterminate = record.total <= 0 && record.state in listOf("running", "receiving", "stopping")
+                            if (record.total > 0) progress = (1000.0 * record.done / record.total).toInt().coerceIn(0, 1000)
+                        }, LinearLayout.LayoutParams(-1, activity.dips(5)).apply { setMargins(activity.dips(56), 0, activity.dips(16), activity.dips(8)) })
+                        panel.addView(item)
                     }
                 }
                 if (dialog.isShowing) handler.postDelayed(this, 1000)
             }
         }
         dialog.setOnDismissListener { handler.removeCallbacks(refresh) }
-        dialog.show()
+        page.show()
         refresh.run()
     }
 
-    private fun actions(record: DownloadRecord, parent: AlertDialog) {
+    private fun actions(record: DownloadRecord, parent: Dialog) {
         val items = mutableListOf<Pair<String, () -> Unit>>()
         when (record.state) {
             "running", "receiving", "stopping" -> {
@@ -65,12 +70,12 @@ class DownloadsUi(private val activity: MainActivity) {
                 items += "Delete" to { confirmDelete(record) }
             }
         }
-        AlertDialog.Builder(activity).setTitle(if (record.reason.isBlank()) record.spec.name else "${record.spec.name}\n${record.reason}").setItems(items.map { it.first }.toTypedArray()) { _, i ->
-            runCatching { items[i].second() }.onFailure { activity.notice("Download action failed") }
-        }.show()
+        Ui.actionDialog(activity, if (record.reason.isBlank()) record.spec.name else "${record.spec.name}\n${record.reason}", items.map { (label, action) ->
+            label to { runCatching { action() }.onFailure { activity.notice("Download action failed") }; Unit }
+        })
     }
 
-    private fun refresh(record: DownloadRecord, parent: AlertDialog) {
+    private fun refresh(record: DownloadRecord, parent: Dialog) {
         if (record.spec.resource.kind == MediaKind.FILE) {
             parent.dismiss()
             activity.refreshOriginalFile(record)
@@ -94,8 +99,8 @@ class DownloadsUi(private val activity: MainActivity) {
         activity.startActivity(Intent.createChooser(intent, "Share download"))
     }
     private fun rename(record: DownloadRecord) {
-        val input = EditText(activity).apply { setText(record.spec.name) }
-        AlertDialog.Builder(activity).setTitle("Rename").setView(input).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+        val input = Ui.field(activity).apply { setText(record.spec.name) }
+        AlertDialog.Builder(activity).setTitle("Rename").setView(Ui.fieldPanel(activity, input)).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
             runCatching {
                 val name = DownloadStorage.safeName(input.text.toString())
                 val uris = record.result.mapIndexed { index, value ->
@@ -112,6 +117,6 @@ class DownloadsUi(private val activity: MainActivity) {
     private fun confirmDelete(record: DownloadRecord) {
         AlertDialog.Builder(activity).setTitle("Delete download?").setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
             runCatching { Downloads.remove(record) }.onFailure { activity.notice("Could not delete download") }
-        }.show()
+        }.show().getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(activity.uiColor(R.attr.uiDelete))
     }
 }

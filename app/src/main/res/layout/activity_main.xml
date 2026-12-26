@@ -1,27 +1,34 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/root" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
-    <LinearLayout android:id="@+id/addressRow" android:layout_width="match_parent" android:layout_height="32dp" android:gravity="center_vertical">
-        <TextView android:id="@+id/security" android:layout_width="30dp" android:layout_height="match_parent" android:gravity="center" android:text="◉" android:contentDescription="Connection security"/>
-        <AutoCompleteTextView android:id="@+id/address" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="0dp" android:background="@null" android:singleLine="true" android:hint="Search or enter URL" android:textSize="13sp" android:inputType="textUri" android:imeOptions="actionGo" android:selectAllOnFocus="true" android:completionThreshold="1"/>
-        <TextView android:id="@+id/blocked" android:layout_width="30dp" android:layout_height="match_parent" android:gravity="center" android:textSize="11sp" android:contentDescription="Blocked requests" android:visibility="gone"/>
-        <TextView android:id="@+id/reload" android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:text="↻" android:textSize="20sp" android:contentDescription="Reload or stop"/>
+    android:id="@+id/root" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="?attr/uiBackground">
+    <LinearLayout android:id="@+id/addressRow" android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+        <ImageButton android:id="@+id/security" android:layout_width="44dp" android:layout_height="match_parent" android:src="@drawable/ic_info" android:scaleType="centerInside" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="Connection security"/>
+        <AutoCompleteTextView android:id="@+id/address" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="0dp" android:background="@null" android:singleLine="true" android:hint="Search or enter URL" android:textSize="15sp" android:textColor="?attr/uiText" android:textColorHint="?attr/uiSecondary" android:inputType="textUri" android:imeOptions="actionGo" android:selectAllOnFocus="true" android:completionThreshold="1"/>
+        <TextView android:id="@+id/blocked" android:layout_width="40dp" android:layout_height="match_parent" android:gravity="center" android:textSize="11sp" android:textColor="?attr/uiAccent" android:contentDescription="Blocked requests" android:visibility="gone"/>
+        <ImageButton android:id="@+id/reload" android:layout_width="44dp" android:layout_height="match_parent" android:src="@drawable/ic_reload" android:scaleType="centerInside" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="Reload or stop"/>
+        <ImageButton android:id="@+id/startQr" android:layout_width="44dp" android:layout_height="match_parent" android:src="@drawable/ic_qr" android:scaleType="centerInside" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="Scan QR" android:visibility="gone"/>
     </LinearLayout>
     <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="2dp" android:max="100"/>
     <FrameLayout android:id="@+id/content" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <FrameLayout android:id="@+id/webContainer" android:layout_width="match_parent" android:layout_height="match_parent"/>
-        <LinearLayout android:id="@+id/startPage" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_horizontal" android:orientation="vertical" android:background="?android:attr/colorBackground" android:padding="24dp" android:visibility="gone">
-            <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
-            <TextView android:text="Remmium" android:textSize="36sp" android:textStyle="bold" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            <EditText android:id="@+id/startSearch" android:layout_width="match_parent" android:layout_height="48dp" android:singleLine="true" android:hint="Search the web" android:imeOptions="actionSearch" android:inputType="textUri"/>
-            <LinearLayout android:id="@+id/shortcuts" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-            <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="2"/>
-        </LinearLayout>
+        <ScrollView android:id="@+id/startPage" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="?attr/uiBackground" android:visibility="gone" android:scrollbars="none">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="16dp" android:paddingBottom="16dp">
+                <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"/>
+                <ImageView android:id="@+id/startLogo" android:layout_width="78dp" android:layout_height="78dp" android:src="@mipmap/icon_1" android:scaleType="fitCenter" android:contentDescription="Remmium app icon"/>
+                <TextView android:text="Remmium" android:textSize="25sp" android:textStyle="bold" android:textColor="?attr/uiText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp"/>
+                <EditText android:id="@+id/startSearch" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginTop="24dp" android:singleLine="true" android:hint="Search the web" android:imeOptions="actionSearch" android:inputType="textUri" android:background="@drawable/search_pill" android:paddingStart="20dp" android:paddingEnd="20dp" android:textSize="16sp" android:textColor="?attr/uiText" android:textColorHint="?attr/uiSecondary"/>
+                <LinearLayout android:id="@+id/shortcuts" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp"/>
+                <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="2"/>
+            </LinearLayout>
+        </ScrollView>
     </FrameLayout>
-    <LinearLayout android:id="@+id/bottomBar" android:layout_width="match_parent" android:layout_height="44dp" android:gravity="center">
-        <TextView android:id="@+id/back" android:text="‹" android:contentDescription="Back" style="@style/BrowserAction"/>
-        <TextView android:id="@+id/forward" android:text="›" android:contentDescription="Forward" style="@style/BrowserAction"/>
-        <TextView android:id="@+id/home" android:text="⌂" android:contentDescription="Home" style="@style/BrowserAction"/>
-        <TextView android:id="@+id/tabs" android:text="1" android:contentDescription="Tabs" style="@style/BrowserAction"/>
-        <TextView android:id="@+id/menu" android:text="☰" android:contentDescription="Menu" style="@style/BrowserAction"/>
+    <LinearLayout android:id="@+id/bottomBar" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:background="?attr/uiBackground">
+        <ImageButton android:id="@+id/back" android:src="@drawable/ic_back" android:contentDescription="Back" style="@style/BrowserAction"/>
+        <ImageButton android:id="@+id/forward" android:src="@drawable/ic_forward" android:contentDescription="Forward" style="@style/BrowserAction"/>
+        <ImageButton android:id="@+id/home" android:src="@drawable/ic_home" android:contentDescription="Home" style="@style/BrowserAction"/>
+        <FrameLayout android:id="@+id/tabs" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="Tabs" android:focusable="true">
+            <TextView android:id="@+id/tabCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="26dp" android:minHeight="26dp" android:layout_gravity="center" android:paddingStart="4dp" android:paddingEnd="4dp" android:gravity="center" android:background="@drawable/tab_count" android:text="1" android:textSize="14sp" android:textStyle="bold" android:textColor="?attr/uiText" android:importantForAccessibility="no"/>
+        </FrameLayout>
+        <ImageButton android:id="@+id/menu" android:src="@drawable/ic_menu" android:contentDescription="Menu" style="@style/BrowserAction"/>
     </LinearLayout>
 </LinearLayout>

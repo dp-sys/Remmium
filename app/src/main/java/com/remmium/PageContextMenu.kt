@@ -92,8 +92,7 @@ class PageContextMenu(private val tab: BrowserTab) {
         }
         if (actions.isEmpty()) return
         lastShown = SystemClock.elapsedRealtime()
-        AlertDialog.Builder(activity).setTitle((if (usable(link)) link else image).take(240))
-            .setItems(actions.map { it.first }.toTypedArray()) { _, index -> actions[index].second() }.setNegativeButton("Cancel", null).show()
+        Ui.actionDialog(activity, (if (usable(link)) link else image).take(240), actions, "Cancel")
     }
     private fun copy(value: String) {
         (activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Web content", value))

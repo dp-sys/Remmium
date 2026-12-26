@@ -31,16 +31,16 @@ class QrActivity : Activity(), SurfaceHolder.Callback {
         super.onCreate(state)
         surface = SurfaceView(this)
         val root = FrameLayout(this).apply { addView(surface, FrameLayout.LayoutParams(-1, -1)) }
-        root.addView(TextView(this).apply {
-            text = "Point the camera at a QR code"; gravity = Gravity.CENTER; setPadding(16, 24, 16, 24)
-            setBackgroundColor(0xcc182c2d.toInt())
-        }, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
-        root.addView(Button(this).apply { text = "Cancel"; setOnClickListener { finish() } }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        root.addView(Ui.column(this, 16).apply {
+            gravity = Gravity.CENTER_HORIZONTAL; background = Ui.rounded(this@QrActivity, 0xdd23272f.toInt(), 18)
+            addView(Ui.icon(this@QrActivity, R.drawable.ic_qr, android.graphics.Color.WHITE))
+            addView(Ui.text(this@QrActivity, "Point the camera at a QR code", 16f, android.graphics.Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(0, dips(8), 0, 0) })
+        }, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dips(12), dips(12), dips(12), 0) })
+        val guide = minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels, dips(250)) - dips(32)
+        root.addView(android.view.View(this).apply { background = Ui.rounded(this@QrActivity, android.graphics.Color.TRANSPARENT, 24, android.graphics.Color.WHITE); importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO }, FrameLayout.LayoutParams(guide, guide, Gravity.CENTER))
+        root.addView(Ui.button(this, "Cancel", android.graphics.Color.WHITE) { finish() }.apply { background = Ui.rounded(this@QrActivity, 0xdd23272f.toInt(), 18) }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dips(12), 0, dips(12), dips(12)) })
         setContentView(root)
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
-        }
+        Ui.insets(root)
         surface.holder.addCallback(this)
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.CAMERA), 941)
     }

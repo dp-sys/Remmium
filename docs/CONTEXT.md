@@ -27,6 +27,7 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - QrActivity.kt, ShareUrlQr.kt: platform camera scanning and offline ZXing URL QR preview.
 - BackupCodec.kt, BackupUi.kt: selective version 2 JSON, compatible version 1 decoder, optional normal history and SAF import/export.
 - res/layout/activity_main.xml: browser shell.
+- Ui.kt: theme colors, icon rows, buttons, rounded bottom sheets, full-screen dialogs and empty states. ShortcutIcons.kt: bounded local normal-only favicon cache.
 - app/src/main/assets: web page scripts.
 
 Build on Windows with JDK 21; SDK location in ignored local.properties. Device testing is manual only.

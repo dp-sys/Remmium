@@ -113,6 +113,7 @@ open class MainActivity : Activity() {
         binding.home.setOnClickListener { current.go("about:blank") }
         binding.tabs.setOnClickListener { showTabs() }
         binding.menu.setOnClickListener { menu() }
+        binding.startQr.setOnClickListener { startActivityForResult(Intent(this, QrActivity::class.java), 940) }
         binding.security.setOnClickListener { notice((if (current.privateTab) "Incognito · " else "") + if (current.secure) "Verified HTTPS connection" else "Connection is not verified as secure") }
         binding.blocked.setOnClickListener { FilterUi(this).show() }
         val saved = if (privateWindow) emptyList() else store.restore()
@@ -261,11 +262,16 @@ open class MainActivity : Activity() {
         binding.startPage.visibility = if (tab.url == "about:blank") View.VISIBLE else View.GONE
         binding.progress.progress = tab.progress
         binding.progress.alpha = if (tab.progress == 100) 0f else 1f
-        binding.reload.text = if (tab.progress == 100) "↻" else "×"
-        binding.security.text = if (tab.privateTab) "INC" else if (tab.secure) "▣" else "ⓘ"
-        binding.security.textSize = if (tab.privateTab) 10f else 14f
+        binding.reload.setImageResource(if (tab.progress == 100) R.drawable.ic_reload else R.drawable.ic_close)
+        binding.security.setImageResource(if (tab.privateTab) R.drawable.ic_incognito else if (tab.secure) R.drawable.ic_lock else if (tab.url == "about:blank") R.drawable.ic_search else R.drawable.ic_info)
+        binding.security.setColorFilter(uiColor(if (tab.privateTab) R.attr.uiIncognito else R.attr.uiText))
         binding.security.contentDescription = if (tab.privateTab) "Incognito connection security" else "Connection security"
-        binding.tabs.text = if (tab.privateTab) "◈ ${modeCount(true)}" else modeCount(false).toString()
+        binding.tabCount.text = modeCount(tab.privateTab).toString()
+        val tabColor = uiColor(if (tab.privateTab) R.attr.uiIncognito else R.attr.uiText)
+        binding.tabCount.setTextColor(tabColor)
+        binding.tabCount.background = Ui.rounded(this, android.graphics.Color.TRANSPARENT, 6, tabColor)
+        binding.tabs.contentDescription = "${if (tab.privateTab) "Incognito" else "Normal"} tabs (${modeCount(tab.privateTab)})"
+        binding.startQr.visibility = if (tab.url == "about:blank") View.VISIBLE else View.GONE
         binding.address.hint = if (tab.privateTab) "Incognito · Search or enter URL" else "Search or enter URL"
         binding.blocked.text = tab.blocked.get().toString()
         binding.blocked.visibility = if (tab.blocked.get() > 0) View.VISIBLE else View.GONE
@@ -291,10 +297,8 @@ open class MainActivity : Activity() {
         binding.bottomBar.visibility = View.GONE
         binding.content.addView(view, FrameLayout.LayoutParams(-1, -1))
         if (current.media.enabled) {
-            fullDownload = TextView(this).apply {
-                text = "↓"; textSize = 18f; gravity = android.view.Gravity.CENTER
-                setBackgroundColor(0xff182c2d.toInt()); setTextColor(-1)
-                setOnClickListener { current.media.selectLast() }
+            fullDownload = Ui.iconButton(this, R.drawable.ic_download, "Download video", android.graphics.Color.WHITE) { current.media.selectLast() }.apply {
+                background = Ui.rounded(this@MainActivity, 0xcc202632.toInt(), 8)
             }
             binding.content.addView(fullDownload, FrameLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt(), android.view.Gravity.TOP or android.view.Gravity.END))
             refreshMediaOverlay(current)

@@ -104,3 +104,12 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Verify a light page (including a page opting out of native darkening) becomes dark in Dark mode, then returns to light in Light mode. Verify image/video colors, already-dark sites, native authored themes, and per-site opt-out — untested
 - Check on Chrome WebView 124 and a recent WebView, including navigation, reload, normal/incognito tabs and Follow system — untested
 - If darkening still fails, inspect `adb logcat -s RemmiumTheme:D` for page handling and native fallback status — untested
+
+## 1.1.7 UI restyle
+- Upgrade signed 1.1.6 to 1.1.7, retain settings, tabs, library and downloads; check white light/charcoal dark and Android 8 compatibility — untested
+- Main vector controls, progress, start-page QR, selected app icon, search, four-column shortcuts, fallback letters and normal-only cached favicons; long-press Edit/Remove and add shortcut — untested
+- Swipe both menu pages, tap page dots, verify all 20 grid actions, Exit/Close footer and disabled Share url qr at home; verify both tab modes/counts, select/new/close/close all and separate-window fallback — untested
+- Settings sections/switches, Dark-only option, custom search, validation, Save/Cancel/system Back, all action rows and About — untested
+- Full-screen Downloads live progress and every state-dependent action, Bookmarks folders/entries, History Clear, Filters toggle/remove/add/update, Blocked elements undo and empty screens — untested
+- Context menu link/image actions, media quality/audio/subtitles/download/record/cancel, element picker controls, Find previous/next/close, QR scan result and QR preview with black-on-white margin — untested
+- Large fonts, narrow landscape, keyboard, system Back, rotation and cutout insets for pages, sheets, dialog forms and scanner — untested

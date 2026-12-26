@@ -10,13 +10,13 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.1.6 (versionCode 15) compiled in debug and signed release variants. Page-level darkening runs with native fallback, WebView has an explicit theme context, and the dark web content checkbox is shown only for Dark. Read-only ADB confirmed the user's installed 1.1.5 and Chrome WebView 124. Signature matches 1.1.5; applicationId and SQLite schemas are unchanged. No native libraries.
+Remmium 1.1.7 (versionCode 16) presentation restyle compiled in four stages and final signed debug/release builds. Rounded dialogs, explicit themes, own vector icons, four-column circular shortcuts with normal-only favicon cache, paged menu, segmented tabs, full-screen management/settings pages, context menus, media/element/find/QR controls. Pre-edit inventory and source review are in UI_ACTIONS.md. All original actions retained. Signing certificate matches 1.1.6; applicationId and database schemas unchanged. No native libraries or added dependencies. Screenshots in tempp/ are ignored. User authorized committing and pushing the current changes on `ui-redesign` only.
 
-- dist/Remmium-1.1.6-release.apk — 700,031 bytes
-- dist/Remmium-1.1.6-debug.apk — 3,731,466 bytes
+- dist/Remmium-1.1.7-release.apk — 733,021 bytes
+- dist/Remmium-1.1.7-debug.apk — 3,797,093 bytes
 
 ## Next
-Install signed 1.1.6 over 1.1.5. Select Dark and check Dark web content, verify the 1.1.6 theme checks and remaining download checks in TESTING.md. Device testing belongs to the user.
+Install signed 1.1.7 over 1.1.6. Verify the 1.1.7 UI action inventory, themes, font/rotation/keyboard/insets and remaining download checks in TESTING.md. Device testing belongs to the user. Keep `main` untouched and await further publication authorization.
 
 ## Known bugs
 User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.

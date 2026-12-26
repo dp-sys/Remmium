@@ -21,17 +21,22 @@ object SearchEngines {
 class SettingsUi(private val activity: MainActivity) {
     private val store = activity.store
     fun show() {
-        val panel = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 10, 20, 10) }
-        fun label(text: String) = panel.addView(TextView(activity).apply { this.text = text; textSize = 14f; setPadding(0, 12, 0, 4) })
+        val page = UiPage(activity, "Settings")
+        val panel = page.body.apply { setPadding(activity.dips(14), 0, activity.dips(14), activity.dips(16)) }
+        fun group(text: String) = panel.addView(Ui.section(activity, text))
+        fun label(text: String) = panel.addView(Ui.text(activity, text, 14f, activity.uiColor(R.attr.uiSecondary)).apply { setPadding(activity.dips(12), activity.dips(10), activity.dips(12), activity.dips(2)) })
         fun spinner(items: List<String>, index: Int): Spinner = Spinner(activity).apply {
             adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, items)
-            setSelection(index.coerceIn(items.indices)); panel.addView(this)
+            minimumHeight = activity.dips(48); setPadding(activity.dips(12), 0, activity.dips(12), 0)
+            setSelection(index.coerceIn(items.indices)); panel.addView(this, LinearLayout.LayoutParams(-1, -2))
         }
         val themes = listOf("system", "light", "dark")
+        group("Appearance")
         label("Theme")
         val theme = spinner(listOf("Follow system", "Light", "Dark"), themes.indexOf(store.text("theme", "system")))
-        val darkContent = CheckBox(activity).apply {
+        val darkContent = Switch(activity).apply {
             text = "Dark web content"
+            minHeight = activity.dips(52); setPadding(activity.dips(12), 0, activity.dips(12), 0)
             isChecked = store.flag("darkContent", true)
             visibility = if (themes[theme.selectedItemPosition] == "dark") android.view.View.VISIBLE else android.view.View.GONE
             panel.addView(this)
@@ -42,14 +47,17 @@ class SettingsUi(private val activity: MainActivity) {
                 darkContent.visibility = if (themes[position] == "dark") android.view.View.VISIBLE else android.view.View.GONE
             }
         }
-        val iconButton = Button(activity).apply { isAllCaps = false; text = "App icon · Icon ${LauncherIcons.selected(activity)}" }
+        val iconButton = Ui.button(activity, "App icon · Icon ${LauncherIcons.selected(activity)}") {}
+        iconButton.gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+        iconButton.setTextColor(activity.uiColor(R.attr.uiText))
         panel.addView(iconButton)
-        iconButton.setOnClickListener { LauncherIcons.show(activity) { iconButton.text = "App icon · Icon $it" } }
+        iconButton.setOnClickListener { LauncherIcons.show(activity) { iconButton.text = "App icon · Icon $it"; activity.libraryUi.renderShortcuts() } }
+        group("General")
         label("Search engine")
         val current = store.text("search", SearchEngines.urls.first())
         val engine = spinner(SearchEngines.names, SearchEngines.urls.indexOf(current).takeIf { it >= 0 } ?: 4)
-        val custom = EditText(activity).apply {
-            hint = "Custom search URL with %s"; setSingleLine(); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        val custom = Ui.field(activity, "Custom search URL with %s").apply {
+            setSingleLine(); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setText(current); panel.addView(this)
             visibility = if (engine.selectedItemPosition == 4) android.view.View.VISIBLE else android.view.View.GONE
         }
@@ -62,42 +70,48 @@ class SettingsUi(private val activity: MainActivity) {
             Triple("external", "Allow links to open other apps", false),
             Triple("adblock", "Ad blocking", true), Triple("redirectBlock", "Block popups and automatic redirects", true)
         )
-        val boxes = options.map { (key, text, default) -> CheckBox(activity).apply { this.text = text; isChecked = store.flag(key, default); panel.addView(this) } }
+        val boxes = options.mapIndexed { index, (key, text, default) ->
+            if (index == 2) group("Privacy")
+            Switch(activity).apply { this.text = text; isChecked = store.flag(key, default); minHeight = activity.dips(52); setPadding(activity.dips(12), activity.dips(8), activity.dips(12), activity.dips(8)); panel.addView(this) }
+        }
+        group("Downloads")
         label("Download threads")
         val threads = spinner((1..16).map { it.toString() }, store.prefs.getInt("threads", 4) - 1)
         label("Simultaneous downloads")
         val simultaneous = spinner(listOf("0 = Unlimited") + (1..10).map { it.toString() }, store.prefs.getInt("simultaneous", 3))
         label("Global speed limit (KB/s, 0 = off)")
-        val speed = EditText(activity).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText(store.prefs.getInt("speed", 0).toString()); panel.addView(this) }
-        val dialog = AlertDialog.Builder(activity).setTitle("Settings").setView(ScrollView(activity).apply { addView(panel) })
-            .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+        val speed = Ui.field(activity).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText(store.prefs.getInt("speed", 0).toString()); panel.addView(this) }
+        val dialog = page.dialog
         fun action(text: String, callback: () -> Unit) {
-            panel.addView(Button(activity).apply { this.text = text; isAllCaps = false; setOnClickListener { dialog.dismiss(); callback() } })
+            panel.addView(Ui.row(activity, text) { dialog.dismiss(); callback() })
         }
+        action("Download folder · ${DownloadFolder.label(activity)}") { DownloadFolder.choose(activity) }
+        group("Browser")
         action("Set as default browser") { defaultBrowser() }
         action("Filter lists") { FilterUi(activity).show() }
         action("Clear browsing data") { PrivacyUi(activity).show() }
         action("Reset site permissions") { activity.sitePermissions.clearForSite() }
-        action("Download folder · ${DownloadFolder.label(activity)}") { DownloadFolder.choose(activity) }
+        group("Backup")
         action("Export backup") { activity.backup.export() }
         action("Restore backup") { activity.backup.import() }
         action("About") { about() }
-        dialog.show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        page.action("Cancel") { dialog.dismiss() }
+        page.action("Save") save@{
             val search = SearchEngines.urls.getOrNull(engine.selectedItemPosition) ?: custom.text.toString().trim()
             val limit = speed.text.toString().toIntOrNull()
-            if (!SearchEngines.valid(search) || limit == null || limit !in 0..1_000_000) { activity.notice("Enter a valid search URL and speed limit"); return@setOnClickListener }
+            if (!SearchEngines.valid(search) || limit == null || limit !in 0..1_000_000) { activity.notice("Enter a valid search URL and speed limit"); return@save }
             val recreate = store.text("theme", "system") != themes[theme.selectedItemPosition] || store.flag("darkContent", true) != darkContent.isChecked || options.indices.any { i -> options[i].first in listOf("media", "english") && store.flag(options[i].first, options[i].third) != boxes[i].isChecked }
             val editor = store.prefs.edit().putString("theme", themes[theme.selectedItemPosition]).putString("search", search)
                 .putBoolean("darkContent", darkContent.isChecked)
                 .putInt("threads", threads.selectedItemPosition + 1).putInt("simultaneous", simultaneous.selectedItemPosition).putInt("speed", limit)
             options.forEachIndexed { index, option -> editor.putBoolean(option.first, boxes[index].isChecked) }
-            if (!editor.commit()) { activity.notice("Settings could not be saved"); return@setOnClickListener }
+            if (!editor.commit()) { activity.notice("Settings could not be saved"); return@save }
             Downloads.schedule()
             activity.persist()
             dialog.dismiss()
             if (recreate) activity.recreate()
         }
+        page.show()
     }
 
     private fun about() {
