@@ -1,0 +1,117 @@
+# Remmium: build specification and AI instructions
+
+You are building **Remmium**, a lightweight Android browser on the system WebView, in this repo (`Remmium`). Build it fully and autonomously. **Use as few tokens as possible to develop fast, without dropping or weakening any feature.**
+
+## 0. Work rules
+
+- **Resume first.** If `docs/PROGRESS.md` exists, read it and `docs/CONTEXT.md`, then continue from "Next". Do not restart or redesign.
+- Don't ask questions unless blocked (missing SDK, license acceptance, credentials, destructive action). Otherwise choose the simplest option and log it in `docs/DECISIONS.md`.
+- Save tokens: search before reading, read only needed files, edit with patches, never reprint whole files, run Gradle with `-q`, show only error lines, keep replies under 10 lines.
+- Keep files small (about 300 lines max), one responsibility each. No speculative abstractions.
+- **I am the tester.** Don't write tests, test servers or test scripts, and don't try to test features. Only compile, and fix build errors.
+- After each task: build, update docs, commit, push. Never commit a broken build.
+- No GitHub Actions or other CI. Build locally.
+
+## 1. Handoff docs (mandatory, so any AI can continue)
+
+Create in the first commit and keep current:
+
+- `AGENTS.md`: "Read SPEC.md, docs/PROGRESS.md and docs/CONTEXT.md before working", plus build commands. `CLAUDE.md` contains only a pointer to it.
+- `docs/CONTEXT.md`: architecture, module map (file to purpose), gotchas. Max 150 lines.
+- `docs/PROGRESS.md`: milestone checklist, **Now**, **Next** (exact next step), known bugs.
+- `docs/DECISIONS.md`: one line per decision with its reason.
+- `docs/TESTING.md`: real-phone checklist. Each item is `untested`, `pass` or `fail`.
+
+**Update docs often, not just at the end:** PROGRESS before and after every task and after any significant step or bug fix; CONTEXT, DECISIONS and TESTING as soon as something changes. Assume the session can stop at any moment. Keep updates short.
+
+## 2. Environment and stack
+
+- Windows, macOS or Linux (detect it), VS Code, JDK 21, Python 3.12. **No emulator.** I test on a real phone.
+- First check for the Android SDK. If missing, set up the command-line tools and ask me to accept the licenses.
+- Kotlin, Android Views with ViewBinding, coroutines, androidx.webkit, OkHttp, SQLite (SQLiteOpenHelper). ZXing for QR. Add other dependencies only if clearly needed, and log why.
+- `minSdk 26` (Android 8.0). `compileSdk` and `targetSdk` = latest stable. Look up current stable versions of Android, AGP, Gradle, Kotlin and libraries; don't rely on memory.
+- **No native `.so` libraries** (no FFmpeg), so one universal APK runs on every CPU architecture, 32 or 64 bit. Verify the APK has no `lib/` folder.
+- WebView versions vary: guard every newer feature with `WebViewFeature.isFeatureSupported` and provide a fallback.
+- Release build uses R8 and resource shrinking. Target APK under 8 MB. Keep keystores out of git.
+
+## 3. UI
+
+- Light, dark and follow-system themes.
+- Top: very thin URL bar (about 28–32dp) with progress line, security icon, and reload/stop. It also searches.
+- Bottom: small bar with Back, Forward, Home, Tabs (with count), Menu. Menu is a grid sheet in the style of Via browser.
+- Start page: search box and editable shortcuts.
+- Bookmarks with folders, add to start page.
+
+## 4. Browser features
+
+- Tabs, restored after restart. History.
+- Incognito mode with private tabs: no history, restore, suggestions or saved form data. Set `IME_FLAG_NO_PERSONALIZED_LEARNING` on the URL bar **and** on web page inputs (override `onCreateInputConnection`). Isolate cookies and storage with WebView multi-profile where supported; otherwise clear them safely without wiping the normal session, and document the limit.
+- Clear browsing data by type and time range where WebView allows it.
+- Search engine choice, including custom URL.
+- Default browser support; open links and searches from other apps.
+- Setting "Allow links to open other apps", **off by default**. When off, block `intent://` and custom schemes and show a short notice.
+- Fullscreen video, file uploads, and camera, microphone and location prompts (per site, default deny until allowed).
+- Popup and redirect blocker that still allows user-initiated navigation.
+- HTTPS-first with fallback prompt. Never silently proceed past SSL errors.
+- Per-site switches: ad blocking off, dark content off, desktop mode.
+- Find in page, desktop mode, share, copy link, QR scanner (show the result before opening it).
+- Setting "Request sites in English", on by default: use en-US for `Accept-Language` and `navigator.languages`. No page translation. Sites that pick language by location may ignore this.
+- Dark web content: algorithmic darkening or force-dark where supported, else CSS injection. Don't darken sites that are already dark.
+- Backup and restore as one versioned file: bookmarks, shortcuts, settings, filter URLs, blocked elements. Validate on import. No cookies or history.
+
+## 5. Ad blocking
+
+- Parse Adblock Plus/EasyList syntax: domain and path rules, exceptions, common options (third-party, resource type, domain=), cosmetic rules. Skip unsupported rules safely.
+- Default lists: EasyList and EasyPrivacy. User can add, toggle, update and remove filter URLs, including GitHub `.txt` links (convert `blob` URLs to raw).
+- Fast indexed matching off the main thread, cached compiled form, periodic updates, keep the last good copy on failure.
+- Intercept both page and service worker requests. Show a blocked count.
+- Manual element blocker like Brave: "Block element" mode, tap to highlight, widen or narrow selection, preview, confirm. Saved per site, with a list to undo.
+
+## 6. Media grabber (most important, do it well)
+
+On/off setting. When on:
+
+- Show a **very small** download icon only on the video currently playing. It follows scroll, resize, rotation and fullscreen, and hides when playback stops. Keep a touch area of at least 32dp.
+- Inject a document-start script into all frames, including cross-origin iframes, using `addDocumentStartJavaScript` and `addWebMessageListener`. Watch `play`/`playing`, new video elements, shadow DOM, `fetch`/XHR and MediaSource.
+- Combine with native request sniffing in `shouldInterceptRequest` to detect HLS (`.m3u8`), DASH (`.mpd`), progressive MP4/WebM and audio, including URLs without extensions (probe the content type).
+- MSE `blob:` URLs: map to the underlying manifest or media requests of that frame. Real Blob objects: stream out in chunks. If neither works, say so clearly.
+- Reuse cookies, Referer, Origin, User-Agent and other captured headers. Never log them or include them in backups.
+- Filter out ads, tiny clips and individual segments. Match media to the correct player.
+- Tapping the icon opens a sheet: thumbnail, editable file name, **every available resolution** with codec and size, audio track picker, subtitles if present. Exact size when known, otherwise an estimate from bitrate and duration marked `≈`, else "unknown".
+- Page scripts are untrusted: validate every message, and never start a download without a tap in the native sheet.
+- HLS: master and media playlists, byte ranges, fMP4, AES-128 with an openly served key, discontinuities. DASH: SegmentTemplate, SegmentList, SegmentBase, separate audio and video.
+- Merge to MP4/WebM with Android or Media3 APIs without re-encoding. If merging fails, keep the usable source files and say why.
+- Live streams: offer "Record" with a Stop button.
+- **Out of scope:** DRM (Widevine, SAMPLE-AES) and YouTube downloading. Detect these and show "not supported". Never try to bypass DRM.
+
+## 7. Download manager
+
+- Multi-threaded Range downloads (1–16 threads, default 4), falling back to one thread. Parallel segments for HLS/DASH.
+- Setting for simultaneous downloads (1–10, default 3) with a queue.
+- Global speed limiter (off by default).
+- Pause, resume, retry with backoff, cancel. State survives app restart. Verify the file hasn't changed before resuming. Refresh expired links from the source page.
+- Background downloading with progress notifications. Use user-initiated data transfer jobs on Android 14+ and a foreground service below that. Request notification permission on 13+.
+- MediaStore on Android 10+, legacy storage permission on 8–9. Sanitize file names, check free space.
+- Also handles normal file downloads with cookies and headers.
+- Downloads screen: open, share, rename, delete.
+
+## 8. Build and APK delivery
+
+- Build locally with the Gradle wrapper. After every milestone, copy the installable APK to `dist/Remmium-<version>-<debug|release>.apk` (ignored by git) and tell me its path.
+- Sign the release APK with a local keystore kept out of git; tell me to back it up.
+- A successful build is not proof a feature works. Keep device behaviour `untested` in `docs/TESTING.md` until I report it. When I report a bug, log it, fix it and give me a new APK.
+
+## 9. Milestones (in order)
+
+1. Toolchain check, project skeleton, docs, installable APK.
+2. Browser shell: UI, themes, tabs, navigation.
+3. Media detection, overlay and quality sheet.
+4. Download manager, then HLS/DASH download and merge.
+5. Ad blocking, element blocker, popup blocker.
+6. Incognito, permissions, history, bookmarks, start page.
+7. Remaining settings, QR, dark content, backup.
+8. Hardening: edge cases, APK size, README, release build.
+
+After each milestone, give me the APK path and a short list of what to test, then continue without waiting.
+
+**Done** means every item above is implemented, the release APK builds and is in `dist/`, docs are current, and anything unfinished or untested is listed honestly.
