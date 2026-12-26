@@ -1,7 +1,7 @@
 # Progress
 
 - [x] 1. Toolchain, skeleton, docs, APK
-- [ ] 2. Browser shell
+- [x] 2. Browser shell
 - [ ] 3. Media detection and selection
 - [ ] 4. Downloads and stream merging
 - [ ] 5. Ad and element blocking
@@ -10,10 +10,10 @@
 - [ ] 8. Release
 
 ## Now
-Milestone 1 compiled successfully; debug APK copied to dist.
+Milestone 2 browser shell compiled: tabs, URL bar, navigation, fullscreen, themes, menus and intents.
 
 ## Next
-Milestone 2: implement browser shell, tabs, address bar and themes.
+Milestone 3: media detection, player overlay and quality selection.
 
 ## Known bugs
 All device behaviour untested.
