@@ -189,6 +189,25 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
 
     fun cookies(url: String): String = if (privateTab && activity.privacy.restrictedMode) "" else activity.privacy.cookies(this).getCookie(url).orEmpty()
     fun requestHeaders(target: String): Map<String, String> = synchronized(capturedHeaders) { capturedHeaders[target].orEmpty() }
+    fun downloadHeaders(target: String, sourcePage: String, captured: Map<String, String> = emptyMap(), agent: String = ""): Map<String, String> {
+        val exact = requestHeaders(target)
+        val headers = LinkedHashMap<String, String>()
+        (captured.entries + exact.entries).forEach { (name, value) -> headers[name.lowercase(java.util.Locale.ROOT)] = value }
+        fun fallback(name: String, value: String) { if (value.isNotBlank()) headers.putIfAbsent(name, value) }
+        fallback("user-agent", agent.ifBlank { web.settings.userAgentString })
+        fallback("cookie", cookies(target))
+        val page = Uri.parse(sourcePage)
+        val destination = Uri.parse(target)
+        if (sourcePage != target && page.scheme in listOf("http", "https") && !page.host.isNullOrBlank()) {
+            val origin = "${page.scheme}://${page.encodedAuthority}"
+            val sameOrigin = page.scheme == destination.scheme && page.encodedAuthority == destination.encodedAuthority
+            // Prefer WebView's actual referrer and origin; respect an explicit downgrade.
+            if (!(page.scheme == "https" && destination.scheme == "http"))
+                fallback("referer", if (sameOrigin) sourcePage.substringBefore('#') else "$origin/")
+            if (captured.isEmpty() && exact.isEmpty()) fallback("origin", origin)
+        }
+        return headers
+    }
     fun siteFlag(host: String, key: String) = activity.privacy.siteFlag(host, key, privateTab)
     fun setSiteFlag(host: String, key: String, value: Boolean) = activity.privacy.setSiteFlag(host, key, value, privateTab)
 

@@ -48,15 +48,12 @@ class DownloadsUi(private val activity: MainActivity) {
                 items += "Cancel" to { Downloads.cancel(record.id) }
             }
             "queued" -> items += "Cancel" to { Downloads.cancel(record.id) }
-            "paused", "failed", "canceled" -> {
-                items += "Resume / retry" to {
+            "paused", "failed", "canceled", "expired" -> {
+                items += (if (record.state == "paused") "Resume" else "Retry") to {
                     val completeBlob = java.io.File(DownloadStorage.folder(activity, record.id), "blob").let { it.isFile && record.total > 0 && it.length() == record.total }
                     if (record.spec.resource.kind == MediaKind.BLOB && !completeBlob) refresh(record, parent) else Downloads.resume(record.id)
                 }
-                items += "Delete" to { confirmDelete(record) }
-            }
-            "expired" -> {
-                items += "Refresh link from source page" to { refresh(record, parent) }
+                if (record.state in listOf("failed", "expired")) items += "Refresh link from page" to { refresh(record, parent) }
                 items += "Delete" to { confirmDelete(record) }
             }
             "completed" -> {
@@ -66,7 +63,7 @@ class DownloadsUi(private val activity: MainActivity) {
                 items += "Delete" to { confirmDelete(record) }
             }
         }
-        AlertDialog.Builder(activity).setTitle(record.spec.name).setItems(items.map { it.first }.toTypedArray()) { _, i ->
+        AlertDialog.Builder(activity).setTitle(if (record.reason.isBlank()) record.spec.name else "${record.spec.name}\n${record.reason}").setItems(items.map { it.first }.toTypedArray()) { _, i ->
             runCatching { items[i].second() }.onFailure { activity.notice("Download action failed") }
         }.show()
     }

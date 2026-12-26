@@ -49,7 +49,7 @@ object Downloads {
             File(directory, "blob").writeBytes(bytes)
             db.progress(id, bytes.size.toLong(), bytes.size.toLong()); db.state(id, "queued"); schedule()
         } catch (e: Exception) {
-            if (DownloadFolder.storageFull(e)) pauseForStorage(id, if (e is SpaceUnavailable) e.message.orEmpty() else "Storage filled up. Free space and retry.")
+            if (DownloadFolder.storageFull(e)) pauseWithNotice(id, if (e is SpaceUnavailable) e.message.orEmpty() else "Storage filled up. Free space and retry.")
             else db.state(id, "failed", "Image could not be saved")
         }
     }
@@ -85,7 +85,7 @@ object Downloads {
                     "blobError" -> error("Blob unavailable")
                 }
             } catch (e: Exception) {
-                if (DownloadFolder.storageFull(e)) pauseForStorage(id, if (e is SpaceUnavailable) e.message.orEmpty() else "Storage filled up. Free space and retry.")
+                if (DownloadFolder.storageFull(e)) pauseWithNotice(id, if (e is SpaceUnavailable) e.message.orEmpty() else "Storage filled up. Free space and retry.")
                 else db.state(id, "failed", "Blob could not be read from source page")
                 detector.endBlob(token)
             }
@@ -97,6 +97,7 @@ object Downloads {
     }
 
     fun schedule() {
+        if (DownloadNetwork.offline(context)) pauseOfflineQueue()
         if (db.queued().isEmpty()) return
         if (Build.VERSION.SDK_INT >= 34) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
@@ -138,17 +139,25 @@ object Downloads {
         }
     }
 
-    fun interrupt() {
+    fun interrupt(offline: Boolean = ::context.isInitialized && DownloadNetwork.offline(context)) {
         active.forEach { (id, job) ->
-            if (db.get(id)?.state in listOf("running", "stopping")) db.state(id, "queued")
+            val record = db.get(id)
+            if (record?.state in listOf("running", "stopping")) {
+                if (offline && record?.spec?.resource?.kind != MediaKind.BLOB) pauseWithNotice(id, OfflineTransfer().message.orEmpty())
+                else db.state(id, "queued")
+            }
             job.cancel()
         }
         active.clear()
+        if (offline) pauseOfflineQueue()
+    }
+    private fun pauseOfflineQueue() {
+        db.queued().filter { it.spec.resource.kind != MediaKind.BLOB }.forEach { pauseWithNotice(it.id, OfflineTransfer().message.orEmpty()) }
     }
 
     fun pause(id: Long) { db.state(id, "paused") }
-    fun pauseForStorage(id: Long, reason: String) {
-        db.state(id, "paused", reason)
+    fun pauseWithNotice(id: Long, reason: String) {
+        if (!db.pauseIfActive(id, reason)) return
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             android.widget.Toast.makeText(context, reason, android.widget.Toast.LENGTH_LONG).show()
             runCatching {

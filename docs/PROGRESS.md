@@ -10,18 +10,18 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.1.0 (versionCode 9) compiled in debug and signed release variants. The original 1.0.0 release certificate matches; applicationId com.remmium and SQLite schemas are unchanged. Both APKs have no native libraries.
+Remmium 1.1.1 (versionCode 10) compiled in debug and signed release variants. The reported progressive Range failure now falls back to a normal GET with the same captured headers and cleaned parts; actual HTTP errors, HTML rejection and offline/storage pause paths are implemented. The release certificate matches 1.1.0; applicationId and SQLite schemas are unchanged. No native libraries in either APK.
 
-- dist/Remmium-1.1.0-release.apk — 527,191 bytes
-- dist/Remmium-1.1.0-debug.apk — 3,478,307 bytes
+- dist/Remmium-1.1.1-release.apk — 533,531 bytes
+- dist/Remmium-1.1.1-debug.apk — 3,506,116 bytes
 
 ## Next
-Install the 1.1.0 signed release over 1.0.0 on the phone and follow the 1.1.0 checklist in TESTING.md. Log reported bugs, fix, compile and deliver the next upgrade.
+Install the signed 1.1.1 release over 1.1.0 and verify the reported video and fallback/error/pause checklist in TESTING.md on-device.
 
 ## Known bugs
 All device behaviour untested. No emulator, test scripts or automated feature tests were used.
 Pre-document-start WebViews inject into the main document on page finish; WebViews without web messaging cannot offer the frame overlay.
-Blob transfers require the source frame to remain open until chunk extraction finishes. Expired links require selecting refreshed media from the source page.
+Blob transfers require the source frame to remain open until chunk extraction finishes. Refresh link from page requires selecting refreshed media from the source page; inaccessible WebView headers can only be supplemented from the URL-scoped cookie manager and source-page context.
 Platform muxer support depends on source codecs and containers; failed merges retain source files. Complex DASH periods/discontinuities and live timelines require phone verification.
 Advanced filter syntax outside the supported ABP subset is skipped; cross-frame cosmetic and element selection are limited to the main document.
 Private profile deletion can be deferred until process restart by WebView; cookies/storage are cleared on session end. Providers without multi-profile use a separate private window where a WebView directory suffix is supported. On the oldest providers, restricted incognito disables cookies, JavaScript and DOM storage, retains both tab sets, and restores normal cookie acceptance when switching. WebView cookie/cache/storage clearing is all-time; history supports time ranges.

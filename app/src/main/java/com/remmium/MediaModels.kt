@@ -41,12 +41,13 @@ object MediaHttp {
             chain.proceed(safe.build())
         } else chain.proceed(request)
     }.build()
+    val transferClient = client.newBuilder().retryOnConnectionFailure(false).build()
     fun request(url: String, headers: Map<String, String>): Request.Builder {
         val builder = Request.Builder().url(url)
         val parsed = builder.build().url
         builder.tag(RequestOrigin::class.java, RequestOrigin(parsed.host, parsed.port, parsed.scheme))
         headers.forEach { (key, value) ->
-            if (key.lowercase() !in setOf("host", "content-length", "connection", "range", "accept-encoding")) runCatching { builder.header(key, value) }
+            if (key.lowercase() !in setOf("host", "content-length", "connection", "range", "if-range", "if-match", "if-none-match", "if-modified-since", "if-unmodified-since", "accept-encoding")) runCatching { builder.header(key, value) }
         }
         return builder
     }
@@ -64,8 +65,7 @@ object MediaHttp {
     }
     fun text(resource: MediaResource): String {
         client.newCall(request(resource.url, resource.headers).build()).execute().use { response ->
-            if (response.code in listOf(401, 403, 410)) throw ExpiredLink()
-            check(response.isSuccessful) { "HTTP ${response.code}" }
+            TransferResponse.verify(response)
             val body = response.body ?: error("Empty response")
             val source = body.source()
             check(!source.request(8_388_609)) { "Manifest is too large" }

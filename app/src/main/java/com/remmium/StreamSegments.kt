@@ -77,8 +77,7 @@ object StreamSegments {
         val builder = MediaHttp.request(segment.resource.url, segment.resource.headers)
         segment.range?.let { builder.header("Range", "bytes=${it.start}-${it.end}").header("Accept-Encoding", "identity") }
         MediaHttp.client.newCall(builder.build()).execute().use { response ->
-            if (response.code in listOf(401, 403, 410)) throw ExpiredLink()
-            check(response.isSuccessful) { "Segment HTTP ${response.code}" }
+            TransferResponse.verify(response)
             val range = segment.range
             if (range != null) check(response.code == 206 && response.header("Content-Range").orEmpty().startsWith("bytes ${range.start}-${range.end}/")) { "Server ignored segment byte range" }
             val body = response.body ?: error("Empty segment")

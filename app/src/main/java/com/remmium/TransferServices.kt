@@ -23,7 +23,7 @@ class TransferJobService : JobService() {
         return true
     }
     override fun onStopJob(params: JobParameters): Boolean {
-        Downloads.interrupt()
+        Downloads.interrupt(DownloadNetwork.offline(this) || android.os.Build.VERSION.SDK_INT >= 31 && params.stopReason == JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY)
         task?.cancel()
         return Downloads.db.queued().isNotEmpty()
     }

@@ -9,11 +9,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class TransferSpec(val name: String, val resource: MediaResource, val representation: String = "",
-    val audio: MediaTrack? = null, val subtitle: MediaTrack? = null, val live: Boolean = false, val page: String = "") {
+    val audio: MediaTrack? = null, val subtitle: MediaTrack? = null, val live: Boolean = false, val page: String = "", val mediaDownload: Boolean = false) {
     fun json(): String = JSONObject().put("name", name).put("url", resource.url).put("kind", resource.kind.name)
         .put("headers", JSONObject(resource.headers)).put("size", resource.size).put("mime", resource.mime)
         .put("representation", representation).put("audio", track(audio)).put("subtitle", track(subtitle))
-        .put("live", live).put("page", page).toString()
+        .put("live", live).put("page", page).put("mediaDownload", mediaDownload).toString()
 
     companion object {
         private fun track(value: MediaTrack?) = value?.let { JSONObject().put("label", it.label).put("id", it.id).put("url", it.url).put("codec", it.codec).put("group", it.group).put("headers", JSONObject(it.headers)) }
@@ -26,10 +26,10 @@ data class TransferSpec(val name: String, val resource: MediaResource, val repre
             val h = j.getJSONObject("headers")
             val headers = h.keys().asSequence().associateWith { h.getString(it) }
             val resource = MediaResource(j.getString("url"), MediaKind.valueOf(j.getString("kind")), headers, j.optLong("size", -1), j.optString("mime"))
-            return TransferSpec(j.getString("name"), resource, j.optString("representation"), readTrack(j.optJSONObject("audio")), readTrack(j.optJSONObject("subtitle")), j.optBoolean("live"), j.optString("page"))
+            return TransferSpec(j.getString("name"), resource, j.optString("representation"), readTrack(j.optJSONObject("audio")), readTrack(j.optJSONObject("subtitle")), j.optBoolean("live"), j.optString("page"), j.optBoolean("mediaDownload"))
         }
         fun from(selection: MediaSelection, privateTab: Boolean = false) = TransferSpec(selection.name, selection.quality.resource.copy(size = selection.quality.size.takeIf { it > 0 } ?: selection.quality.resource.size), selection.quality.representation,
-            selection.audio, selection.subtitle, selection.live, if (privateTab) "" else selection.player.page)
+            selection.audio, selection.subtitle, selection.live, if (privateTab) "" else selection.player.page, true)
     }
 }
 
@@ -60,8 +60,11 @@ class DownloadDb(context: Context) : SQLiteOpenHelper(context, "downloads.db", n
     fun recover() {
         writableDatabase.execSQL("UPDATE downloads SET state='queued' WHERE state IN ('running','stopping')")
         writableDatabase.execSQL("UPDATE downloads SET state='failed', reason='Blob source page closed' WHERE state='receiving'")
+        writableDatabase.execSQL("UPDATE downloads SET state='failed', reason='Previous request failed. Retry to see the HTTP response.' WHERE state='expired' AND reason='Link expired. Refresh from source page.'")
     }
     fun state(id: Long, state: String, reason: String = "") = update(id, ContentValues().apply { put("state", state); put("reason", reason) })
+    fun pauseIfActive(id: Long, reason: String) = writableDatabase.update("downloads", ContentValues().apply { put("state", "paused"); put("reason", reason) },
+        "id=? AND state IN ('running','stopping','queued','receiving')", arrayOf(id.toString())) == 1
     fun claim(id: Long) = writableDatabase.update("downloads", ContentValues().apply { put("state", "running"); put("reason", "") }, "id=? AND state='queued'", arrayOf(id.toString())) == 1
     fun progress(id: Long, done: Long, total: Long) = update(id, ContentValues().apply { put("done", done); put("total", total) })
     fun validator(id: Long, value: String) = update(id, ContentValues().apply { put("validator", value) })

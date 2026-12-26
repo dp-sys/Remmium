@@ -9,7 +9,7 @@ object DashIndex {
         require(depth < 4 && index.end - index.start < 4_194_304)
         val bytes = MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers)
             .header("Range", "bytes=${index.start}-${index.end}").header("Accept-Encoding", "identity").build()).execute().use { response ->
-            if (response.code in listOf(401, 403, 410)) throw ExpiredLink()
+            TransferResponse.verify(response)
             check(response.code == 206 && response.header("Content-Range").orEmpty().startsWith("bytes ${index.start}-${index.end}/"))
             val source = response.body!!.source()
             check(!source.request(4_194_305))

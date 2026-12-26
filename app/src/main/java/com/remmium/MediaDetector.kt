@@ -154,7 +154,7 @@ class MediaDetector(private val tab: BrowserTab) {
 
     private fun remember(resource: MediaResource, referer: String, frame: String, player: Int, explicit: Boolean = false) = synchronized(seen) {
         val previous = seen[resource.url]
-        val combined = resource.copy(headers = previous?.resource?.headers.orEmpty() + resource.headers,
+        val combined = resource.copy(headers = if (resource.headers.isEmpty()) previous?.resource?.headers.orEmpty() else resource.headers,
             size = resource.size.takeIf { it > 0 } ?: previous?.resource?.size ?: -1,
             mime = resource.mime.ifBlank { previous?.resource?.mime.orEmpty() }, label = resource.label.ifBlank { previous?.resource?.label.orEmpty() })
         seen[resource.url] = Seen(combined, referer.ifBlank { previous?.referer.orEmpty() },
@@ -181,15 +181,9 @@ class MediaDetector(private val tab: BrowserTab) {
 
     fun headers(resource: MediaResource, player: PlayingMedia): Map<String, String> {
         val captured = synchronized(seen) { seen[resource.url]?.resource?.headers.orEmpty() }
-        val headers = (resource.headers + tab.requestHeaders(resource.url) + captured).toMutableMap()
-        fun add(name: String, value: String) {
-            if (value.isNotBlank() && headers.keys.none { it.equals(name, true) }) headers[name] = value
-        }
-        add("Referer", player.page)
-        add("Origin", Uri.parse(player.page).let { "${it.scheme}://${it.encodedAuthority}" })
-        add("User-Agent", tab.web.settings.userAgentString)
-        add("Cookie", tab.cookies(resource.url))
-        return headers
+        val headers = LinkedHashMap<String, String>()
+        (resource.headers.entries + captured.entries).forEach { (name, value) -> headers[name.lowercase(java.util.Locale.ROOT)] = value }
+        return tab.downloadHeaders(resource.url, player.page, headers, tab.web.settings.userAgentString)
     }
 
     fun selectLast() {

@@ -15,3 +15,4 @@
 - Filter defaults migrate once to EasyList, AdGuard filters 2/11 and uBlock Origin filters; preserve custom list toggles, deduplicate normalized URLs and compile caches on IO.
 - Unlimited simultaneous downloads uses value 0; storage preflight accounts for temporary files and destination space where providers expose it, while ENOSPC pauses transfers for resume.
 - Keep the com.remmium applicationId, database schema and original signed-release certificate for 1.1.0 (versionCode 9).
+- For progressive media, a Range/probe/part failure cancels sibling requests and removes parts before a single normal GET. Both use identical captured WebView credentials; HTML media responses and final HTTP errors are reported explicitly. Offline and storage-full errors pause without fallback/retry.

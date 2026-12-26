@@ -19,11 +19,7 @@ fun MainActivity.downloadFile(tab: BrowserTab, url: String, agent: String, dispo
     val field = EditText(this).apply { setText(guessed) }
     AlertDialog.Builder(this).setTitle("Download file").setView(field).setNegativeButton("Cancel", null).setPositiveButton("Download") { _, _ ->
         withDownloadPermission {
-            val headers = tab.requestHeaders(url).toMutableMap().apply {
-                if (keys.none { it.equals("User-Agent", true) }) put("User-Agent", agent)
-                if (keys.none { it.equals("Referer", true) }) put("Referer", tab.url)
-                if (keys.none { it.equals("Cookie", true) }) put("Cookie", tab.cookies(url))
-            }
+            val headers = tab.downloadHeaders(url, tab.url, agent = agent)
             val refresh = refreshDownload?.takeIf { id -> Downloads.db.get(id)?.let { it.spec.resource.kind == MediaKind.FILE && AdBlocker.host(it.spec.page) == AdBlocker.host(tab.url) } == true }
             Downloads.enqueue(TransferSpec(field.text.toString(), MediaResource(url, MediaKind.FILE, headers, size, mime), page = if (tab.privateTab) "" else tab.url), refresh)
             refreshDownload = null; notice("Download queued")

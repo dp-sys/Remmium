@@ -86,10 +86,10 @@ On/off setting. When on:
 
 ## 7. Download manager
 
-- Multi-threaded Range downloads (1–16 threads, default 4), falling back to one thread. Parallel segments for HLS/DASH.
+- Multi-threaded Range downloads (1–16 threads, default 4). If the probe or any part fails, stop all Range workers, remove partial parts and retry with a normal single-thread GET. Preserve the captured WebView User-Agent, cookies, Referer and Origin for both attempts; strip credentials on cross-origin redirects. Reject HTML error responses for media. Parallel segments for HLS/DASH.
 - Setting for simultaneous downloads (0 = Unlimited, or 1–10, default 3) with a queue. Raising the limit starts queued downloads.
 - Global speed limiter (off by default).
-- Pause, resume, retry with backoff, cancel. State survives app restart. Verify the file hasn't changed before resuming. Refresh expired links from the source page.
+- Pause, resume, retry with backoff for transient stream failures, cancel. State survives app restart. Verify the file hasn't changed before resuming. After the progressive single-thread fallback fails, show its actual HTTP status/error with Retry and Refresh link from page. Label expiry only when the server explicitly indicates it. Pause instead of retrying if offline or out of storage.
 - Background downloading with progress notifications. Use user-initiated data transfer jobs on Android 14+ and a foreground service below that. Request notification permission on 13+.
 - Default download folder is Downloads; user can change it via the system folder picker. MediaStore on Android 10+, legacy storage permission on 8–9, and SAF for a custom destination. Sanitize file names, preflight free space once and show required/available if insufficient; pause with a notice on storage-full errors.
 - Also handles normal file downloads with cookies and headers.

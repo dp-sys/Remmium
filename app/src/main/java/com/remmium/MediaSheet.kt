@@ -40,10 +40,13 @@ class MediaSheet(private val activity: MainActivity, private val detector: Media
                 val parsed = sources.map { resource -> async {
                     runCatching {
                         val resolved = if (resource.kind == MediaKind.FILE && resource.size <= 0) {
-                            MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers).head().build()).execute().use {
-                                val mime = it.header("Content-Type").orEmpty()
-                                resource.copy(kind = MediaHttp.classify(resource.url, mime) ?: resource.kind, size = it.header("Content-Length")?.toLongOrNull() ?: -1, mime = mime)
-                            }
+                            runCatching {
+                                MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers).head().build()).execute().use {
+                                    val mime = it.header("Content-Type").orEmpty()
+                                    if (it.isSuccessful && !TransferResponse.html(mime)) resource.copy(kind = MediaHttp.classify(resource.url, mime) ?: resource.kind, size = it.header("Content-Length")?.toLongOrNull() ?: -1, mime = mime)
+                                    else resource
+                                }
+                            }.getOrDefault(resource)
                         } else resource
                         ManifestReader.catalog(resolved, player.duration)
                     }.getOrNull()

@@ -13,6 +13,7 @@ object Transfers {
         while (true) {
             try {
                 control.check()
+                if (spec.resource.kind != MediaKind.BLOB) DownloadNetwork.requireConnection(context)
                 if (spec.resource.kind == MediaKind.BLOB) control.preflight(directory, File(directory, "blob").length(), 0)
                 else if (spec.resource.kind != MediaKind.FILE) control.preflight(directory, spec.resource.size, 3)
                 val output = when (spec.resource.kind) {
@@ -47,7 +48,7 @@ object Transfers {
                 directory.deleteRecursively()
                 return
             } catch (e: ExpiredLink) {
-                if (control.state() in listOf("running", "stopping")) db.state(record.id, "expired", "Link expired. Refresh from source page.")
+                if (control.state() in listOf("running", "stopping")) db.state(record.id, "expired", "${e.message} · Link expired. Refresh from page.")
                 return
             } catch (e: CancellationException) {
                 if (control.state() in listOf("running", "stopping")) db.state(record.id, "queued")
@@ -55,13 +56,22 @@ object Transfers {
             } catch (e: Exception) {
                 if (control.state() !in listOf("running", "stopping")) return
                 if (DownloadFolder.storageFull(e)) {
-                    Downloads.pauseForStorage(record.id, if (e is SpaceUnavailable) e.message.orEmpty() else "Storage filled up. Free space and resume.")
+                    Downloads.pauseWithNotice(record.id, if (e is SpaceUnavailable) e.message.orEmpty() else "Storage filled up. Free space and resume.")
                     return
                 }
+                if (spec.resource.kind != MediaKind.BLOB && DownloadNetwork.disconnected(context, e)) {
+                    Downloads.pauseWithNotice(record.id, OfflineTransfer().message.orEmpty()); return
+                }
                 attempt++
-                if (attempt >= 3) {
+                val permanentHttp = e is HttpTransferFailure && e.code in 400..499 && e.code !in listOf(408, 429)
+                if (spec.resource.kind == MediaKind.FILE || permanentHttp || attempt >= 3) {
                     val reason = when {
+                        e is HttpTransferFailure || e is InvalidMediaResponse -> e.message.orEmpty()
                         e.message?.contains("DRM") == true || e.message?.contains("SAMPLE-AES") == true -> "DRM or SAMPLE-AES is not supported"
+                        e is java.net.SocketTimeoutException -> "Connection timed out"
+                        e is java.net.UnknownHostException -> "Host could not be resolved"
+                        e is java.net.ConnectException -> "Connection could not be established"
+                        e is javax.net.ssl.SSLException -> "Secure connection failed"
                         e.message?.contains("space") == true -> "Insufficient free space"
                         else -> "Transfer failed (${e.javaClass.simpleName})"
                     }

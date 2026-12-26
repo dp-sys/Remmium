@@ -1,82 +1,146 @@
 package com.remmium
 
 import kotlinx.coroutines.*
+import okhttp3.Call
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 object FileTransfer {
-    private data class Remote(val size: Long, val validator: String, val ranges: Boolean, val mime: String = "")
+    private data class Remote(val size: Long, val validator: String, val mime: String)
 
-    private fun verify(response: okhttp3.Response) {
-        if (response.code in listOf(401, 403, 410)) throw ExpiredLink()
-        check(response.isSuccessful) { "HTTP ${response.code}" }
-    }
-
-    private fun inspect(resource: MediaResource): Remote {
-        MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers).header("Range", "bytes=0-0").header("Accept-Encoding", "identity").build()).execute().use { response ->
-            if (response.code == 416 && response.header("Content-Range") == "bytes */0") return Remote(0, "", false)
-            verify(response)
-            val total = response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
-                ?: response.header("Content-Length")?.toLongOrNull() ?: -1
+    private fun inspect(resource: MediaResource, media: Boolean): Remote {
+        MediaHttp.transferClient.newCall(MediaHttp.request(resource.url, resource.headers).header("Range", "bytes=0-0").header("Accept-Encoding", "identity").build()).execute().use { response ->
+            if (response.code == 200 || response.code == 416) throw RangeUnavailable()
+            TransferResponse.verify(response, detectExpiry = false)
+            if (media) TransferResponse.validateMedia(response, true)
+            val size = Regex("bytes 0-0/(\\d+)", RegexOption.IGNORE_CASE).matchEntire(response.header("Content-Range").orEmpty())?.groupValues?.get(1)?.toLongOrNull()
+            if (response.code != 206 || size == null || size <= 0) throw RangeUnavailable()
             val tag = response.header("ETag")?.takeUnless { it.startsWith("W/") } ?: response.header("Last-Modified").orEmpty()
-            return Remote(total, tag, response.code == 206 && total > 0, response.header("Content-Type").orEmpty())
+            return Remote(size, tag, response.header("Content-Type").orEmpty())
         }
     }
 
-    suspend fun download(resource: MediaResource, directory: File, control: TransferControl): File = coroutineScope {
-        val remote = inspect(resource)
-        control.detectedMime = remote.mime
-        control.preflight(directory, remote.size.takeIf { it >= 0 } ?: resource.size, if (remote.ranges) 2 else 1)
+    suspend fun download(resource: MediaResource, directory: File, control: TransferControl): File {
+        val media = control.record.spec.mediaDownload || MediaHttp.classify(resource.url, resource.mime) == MediaKind.FILE ||
+            MediaHttp.classify(control.record.spec.name, resource.mime) == MediaKind.FILE || resource.mime.startsWith("image/")
         val output = File(directory, "output")
-        val validator = "${remote.size}|${remote.validator}"
-        val same = remote.validator.isNotBlank() && control.db.get(control.record.id)?.validator == validator
-        if (!same) directory.listFiles()?.filter { it.name.startsWith("part-") || it.name == "output" }?.forEach { it.delete() }
-        control.db.validator(control.record.id, validator)
-        if (!remote.ranges || remote.size <= 0) {
-            control.initial(0, remote.size)
-            single(resource, output, control)
-        } else {
-            val count = minOf(control.threads.toLong(), ((remote.size + 262143) / 262144).coerceAtLeast(1)).toInt()
-            val partSize = (remote.size + count - 1) / count
-            val parts = (0 until count).map { index ->
-                val start = index * partSize
-                val end = minOf(remote.size - 1, start + partSize - 1)
-                val file = File(directory, "part-${start}-${end}")
-                if (file.length() > end - start + 1) file.delete()
-                Triple(start, end, file)
-            }
-            control.initial(parts.sumOf { it.third.length() }, remote.size)
-            try {
-                supervisorScope { parts.map { (start, end, file) ->
-                    async(Dispatchers.IO) {
-                        if (file.length() == end - start + 1) return@async
-                        val from = start + file.length()
-                        val builder = MediaHttp.request(resource.url, resource.headers).header("Range", "bytes=$from-$end").header("Accept-Encoding", "identity")
-                        if (remote.validator.isNotBlank()) builder.header("If-Range", remote.validator)
-                        MediaHttp.client.newCall(builder.build()).execute().use { response ->
-                            if (response.code == 200 || response.code == 416) throw RangeUnavailable()
-                            verify(response)
-                            check(response.code == 206 && response.header("Content-Range") == "bytes $from-$end/${remote.size}") { "Unexpected byte range" }
-                            FileOutputStream(file, true).use { stream -> control.copy(response.body!!.byteStream(), stream) }
-                        }
-                        check(file.length() == end - start + 1) { "Incomplete byte range" }
-                    }
-                }.awaitAll() }
-                output.outputStream().use { stream -> parts.forEach { (_, _, part) -> part.inputStream().use { it.copyTo(stream) } } }
-            } catch (error: RangeUnavailable) {
-                control.initial(0, remote.size)
-                single(resource, output, control)
-            }
+        DownloadNetwork.requireConnection(control.context)
+        try {
+            val remote = inspect(resource, media)
+            control.detectedMime = remote.mime
+            control.preflight(directory, remote.size, 2)
+            ranged(resource, remote, directory, output, control, media)
+        } catch (error: Exception) {
+            if (error is CancellationException || DownloadFolder.storageFull(error)) throw error
+            if (DownloadNetwork.disconnected(control.context, error)) throw OfflineTransfer()
+            if (control.state() !in listOf("running", "stopping")) throw CancellationException("Transfer paused or canceled")
+            // All Range workers have finished before stale partial files are removed.
+            clearParts(directory)
+            control.db.validator(control.record.id, "")
+            control.initial(0, -1)
+            single(resource, directory, output, control, media)
         }
         control.finish()
-        output
+        return output
     }
 
-    private fun single(resource: MediaResource, file: File, control: TransferControl) {
-        MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers).build()).execute().use { response ->
-            verify(response)
-            file.outputStream().use { stream -> control.copy(response.body!!.byteStream(), stream) }
-            check(response.body!!.contentLength() < 0 || response.body!!.contentLength() == file.length()) { "Incomplete download" }
+    private fun clearParts(directory: File) {
+        directory.listFiles()?.filter { it.name.startsWith("part-") || it.name == "output" }?.forEach {
+            check(it.delete() || !it.exists()) { "Cannot remove partial download" }
         }
+    }
+
+    private suspend fun ranged(resource: MediaResource, remote: Remote, directory: File, output: File, control: TransferControl, media: Boolean) = coroutineScope {
+        val validator = "${remote.size}|${remote.validator}"
+        val same = remote.validator.isNotBlank() && control.db.get(control.record.id)?.validator == validator
+        if (!same) clearParts(directory)
+        control.db.validator(control.record.id, validator)
+        val count = minOf(control.threads.toLong(), (remote.size - 1) / 262144 + 1).toInt()
+        val partSize = (remote.size - 1) / count + 1
+        val parts = (0 until count).mapNotNull { index ->
+            val start = index * partSize
+            if (start >= remote.size) return@mapNotNull null
+            val end = start + minOf(partSize, remote.size - start) - 1
+            val file = File(directory, "part-${start}-${end}")
+            if (file.length() > end - start + 1) check(file.delete())
+            Triple(start, end, file)
+        }
+        val filenames = parts.map { it.third.name }.toSet()
+        directory.listFiles()?.filter { it.name.startsWith("part-") && it.name !in filenames }?.forEach { check(it.delete()) }
+        control.initial(parts.sumOf { it.third.length() }, remote.size)
+        val first = AtomicReference<Exception?>()
+        val pause = AtomicReference<Exception?>()
+        val calls = ConcurrentHashMap.newKeySet<Call>()
+        parts.map { (start, end, file) ->
+            async(Dispatchers.IO) {
+                if (file.length() == end - start + 1 || first.get() != null) return@async
+                val from = start + file.length()
+                val builder = MediaHttp.request(resource.url, resource.headers).header("Range", "bytes=$from-$end").header("Accept-Encoding", "identity")
+                if (remote.validator.isNotBlank()) builder.header("If-Range", remote.validator)
+                val call = MediaHttp.transferClient.newCall(builder.build())
+                calls.add(call)
+                try {
+                    if (first.get() != null) return@async
+                    call.execute().use { response ->
+                        TransferResponse.verify(response, detectExpiry = false)
+                        if (response.code != 206 || response.header("Content-Range") != "bytes $from-$end/${remote.size}") throw RangeUnavailable()
+                        if (media) TransferResponse.validateMedia(response, from == 0L)
+                        FileOutputStream(file, true).use { stream -> control.copy(response.body!!.byteStream(), stream) }
+                    }
+                    check(file.length() == end - start + 1) { "Incomplete byte range" }
+                } catch (error: Exception) {
+                    if (error is CancellationException || DownloadFolder.storageFull(error) || DownloadNetwork.disconnected(control.context, error))
+                        pause.compareAndSet(null, error)
+                    if (first.compareAndSet(null, error)) calls.forEach { it.cancel() }
+                } finally { calls.remove(call) }
+            }
+        }.awaitAll()
+        pause.get()?.let { throw it }
+        first.get()?.let { throw it }
+        output.outputStream().use { stream ->
+            val buffer = ByteArray(65536)
+            parts.forEach { (_, _, part) -> part.inputStream().use { input ->
+                while (true) {
+                    control.check()
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    stream.write(buffer, 0, read)
+                }
+            } }
+        }
+        check(output.length() == remote.size) { "Incomplete range download" }
+        if (media && output.inputStream().use { TransferResponse.htmlPrefix(it.readNBytesCompat(2048)) })
+            throw InvalidMediaResponse("Server returned an HTML page instead of media.")
+    }
+
+    private fun single(resource: MediaResource, directory: File, file: File, control: TransferControl, media: Boolean) {
+        DownloadNetwork.requireConnection(control.context)
+        MediaHttp.transferClient.newCall(MediaHttp.request(resource.url, resource.headers).build()).execute().use { response ->
+            TransferResponse.verify(response)
+            if (media) TransferResponse.validateMedia(response, true)
+            val body = response.body ?: throw InvalidMediaResponse("Empty HTTP ${response.code} response.")
+            val length = body.contentLength()
+            if (response.code == 206 && (length <= 0 || response.header("Content-Range") != "bytes 0-${length - 1}/$length"))
+                throw InvalidMediaResponse("HTTP 206: incomplete response to normal download.")
+            control.detectedMime = response.header("Content-Type").orEmpty()
+            control.preflight(directory, length.takeIf { it >= 0 } ?: resource.size, 1)
+            control.initial(0, length)
+            file.outputStream().use { stream -> control.copy(body.byteStream(), stream) }
+            if (length >= 0 && length != file.length()) throw InvalidMediaResponse("HTTP ${response.code}: incomplete download (expected $length bytes, received ${file.length()}).")
+            if (media && file.length() == 0L) throw InvalidMediaResponse("HTTP ${response.code}: empty media response.")
+        }
+    }
+
+    private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+        val bytes = ByteArray(limit)
+        var offset = 0
+        while (offset < limit) {
+            val read = read(bytes, offset, limit - offset)
+            if (read <= 0) break
+            offset += read
+        }
+        return bytes.copyOf(offset)
     }
 }

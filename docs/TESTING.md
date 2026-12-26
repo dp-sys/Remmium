@@ -66,3 +66,10 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Normal/Incognito mode switch, counts, new tabs and links retain mode, close last/all, private cookies cleared without affecting normal login and no private history after restart — untested
 - Direct Share url qr button: disabled on home, black/white QR in both themes, URL displayed, long URL notice — untested
 - Choose a custom SAF folder and reset to Downloads; file open/share/rename/delete; insufficient-space required/available warning, storage-full pause/resume — untested
+
+## 1.1.1 reported download fix
+- Play and download the reported example: https://file-examples.com/storage/fe094505d16b2fa44a337cd/2017/04/file_example_MP4_1920_18MG.mp4 — untested
+- If a Range probe/part fails, verify normal single-thread restart, cleared partial parts and no intermediate error — untested
+- Verify playback-dependent cookies/Referer/Origin/User-Agent; cross-origin redirects do not send source credentials — untested
+- Reject an HTML response on a video URL, and show actual final HTTP status (e.g. 403 Forbidden) with Retry and Refresh link from page; expiry only when explicitly indicated — untested
+- Disconnect internet or fill storage during transfer; verify paused state and manual resume, with no repeated attempts — untested

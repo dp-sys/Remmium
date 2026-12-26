@@ -9,7 +9,6 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.sync.Semaphore
 
-class ExpiredLink : Exception("Link expired; reopen source page")
 class RangeUnavailable : Exception("Server does not accept byte ranges")
 
 object SpeedLimit {
@@ -91,8 +90,7 @@ class TransferControl(val context: Context, val db: DownloadDb, val record: Down
     }
     fun key(resource: MediaResource): ByteArray = keys.computeIfAbsent(resource.url) {
         MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers).build()).execute().use { response ->
-            if (response.code in listOf(401, 403, 410)) throw ExpiredLink()
-            check(response.isSuccessful)
+            TransferResponse.verify(response)
             val source = response.body!!.source()
             check(!source.request(17)) { "Invalid AES-128 key" }
             source.readByteArray().also { check(it.size == 16) }
