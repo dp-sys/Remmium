@@ -13,6 +13,8 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - Downloads.kt, TransferServices.kt, DownloadsUi.kt: user-initiated jobs, foreground service, queue, progress and actions.
 - TransferControl.kt, FileTransfer.kt, DownloadStorage.kt: throttling, validated Range transfers and MediaStore or legacy export.
 - HlsSegments.kt, DashSegments.kt, StreamSegments.kt, StreamMuxer.kt, Transfers.kt: playlist expansion, parallel segment transfer, AES-128 and platform remuxing.
+- AdRules.kt, RuleCache.kt, AdBlocker.kt, FilterUi.kt: ABP subset, indexed matching, compiled cache, periodic updates and service-worker interception.
+- ElementPicker.kt, assets/element-picker.js: native manual selection controls and per-site CSS rules.
 - res/layout/activity_main.xml: browser shell.
 - app/src/main/assets: web page scripts.
 

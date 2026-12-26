@@ -13,6 +13,9 @@ import android.view.inputmethod.InputMethodManager
 import android.webkit.WebChromeClient
 import android.widget.*
 import com.remmium.databinding.ActivityMainBinding
+import androidx.webkit.ServiceWorkerClientCompat
+import androidx.webkit.ServiceWorkerControllerCompat
+import androidx.webkit.WebViewFeature
 
 class MainActivity : Activity() {
     lateinit var binding: ActivityMainBinding
@@ -24,11 +27,13 @@ class MainActivity : Activity() {
     private var fullDownload: View? = null
     var refreshDownload: Long? = null
     private var pendingDownload: (() -> Unit)? = null
+    lateinit var elementPicker: ElementPicker
     val dp get() = resources.displayMetrics.density
 
     override fun onCreate(savedInstanceState: Bundle?) {
         store = BrowserStore(this)
         Downloads.init(this)
+        AdBlocker.init(this)
         val dark = when (store.text("theme", "system")) {
             "dark" -> true
             "light" -> false
@@ -38,6 +43,16 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        elementPicker = ElementPicker(this)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE) && WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) {
+            ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(object : ServiceWorkerClientCompat() {
+                override fun shouldInterceptRequest(request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+                    if (!AdBlocker.blocked(request, "")) return null
+                    if (::current.isInitialized) current.recordBlocked()
+                    return AdBlocker.empty()
+                }
+            })
+        }
         binding.root.setOnApplyWindowInsetsListener { v, insets ->
             v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             insets
@@ -54,6 +69,7 @@ class MainActivity : Activity() {
         binding.tabs.setOnClickListener { showTabs() }
         binding.menu.setOnClickListener { menu() }
         binding.security.setOnClickListener { notice(if (current.url.startsWith("https:")) "HTTPS connection" else "Connection is not encrypted") }
+        binding.blocked.setOnClickListener { FilterUi(this).show() }
         val saved = store.restore()
         if (saved.isEmpty()) newTab() else {
             saved.forEach { newTab(it) }
@@ -79,6 +95,7 @@ class MainActivity : Activity() {
     }
 
     fun select(tab: BrowserTab) {
+        elementPicker.close()
         binding.webContainer.removeAllViews()
         current = tab
         binding.webContainer.addView(tab.web)
@@ -90,8 +107,8 @@ class MainActivity : Activity() {
         val index = tabs.indexOf(tab)
         tabs.remove(tab)
         binding.webContainer.removeView(tab.web)
-        tab.media.destroy()
-        tab.web.destroy()
+        elementPicker.close()
+        tab.destroy()
         if (tabs.isEmpty()) newTab() else if (current === tab) select(tabs[index.coerceAtMost(tabs.lastIndex)])
         refresh(current)
         persist()
@@ -114,6 +131,8 @@ class MainActivity : Activity() {
         binding.reload.text = if (tab.progress == 100) "↻" else "×"
         binding.security.text = if (tab.url.startsWith("https:")) "▣" else "ⓘ"
         binding.tabs.text = tabs.size.toString()
+        binding.blocked.text = tab.blocked.get().toString()
+        binding.blocked.visibility = if (tab.blocked.get() > 0) View.VISIBLE else View.GONE
         binding.back.alpha = if (tab.web.canGoBack()) 1f else .4f
         binding.forward.alpha = if (tab.web.canGoForward()) 1f else .4f
     }
@@ -204,6 +223,8 @@ class MainActivity : Activity() {
 
     fun menu() {
         val actions = listOf<Pair<String, () -> Unit>>(
+            "Block element" to { elementPicker.start() }, "Blocked elements" to { elementPicker.manage() },
+            "Filters" to { FilterUi(this).show() }, "Site options" to { siteOptions() },
             "Downloads" to { DownloadsUi(this).show() },
             "Media" to { current.media.selectLast() },
             "New tab" to { newTab() }, "Find" to { findPage() }, "Desktop" to { current.toggleDesktop() },
@@ -212,6 +233,17 @@ class MainActivity : Activity() {
             "Theme" to { chooseTheme() }
         )
         grid("Menu", actions)
+    }
+    private fun siteOptions() {
+        val host = AdBlocker.host(current.url)
+        if (host.isBlank()) { notice("Open a web page first"); return }
+        val keys = arrayOf("adOff", "darkOff", "desktop")
+        val values = keys.map { store.flag("site:$host:$it") }.toBooleanArray()
+        AlertDialog.Builder(this).setTitle(host).setMultiChoiceItems(arrayOf("Disable ad blocking", "Disable dark content", "Desktop mode"), values) { _, index, checked -> values[index] = checked }
+            .setPositiveButton("Save") { _, _ ->
+                keys.forEachIndexed { i, key -> store.put("site:$host:$key", values[i]) }
+                if (current.desktop != values[2]) current.toggleDesktop() else current.web.reload()
+            }.setNegativeButton("Cancel", null).show()
     }
     fun downloadMedia(detector: MediaDetector, selection: MediaSelection) {
         withDownloadPermission {
