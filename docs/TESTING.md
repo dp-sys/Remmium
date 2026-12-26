@@ -92,3 +92,8 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - 1.1.3: user reports pause then Resume prompts for original link selection — fail
 - Upgrade to 1.1.4, resume the existing paused temporary-URL download and verify it attempts the saved URL directly, including WebView fallback — untested
 - Pause/resume a Range-capable download; verify validated parts are retained, and Retry attempts the saved link after failure. Explicit Refresh can still recover an original URL — untested
+
+## 1.1.5 themes and About
+- 1.1.4: user reports light content in dark browser theme and vice versa — fail
+- Switch Light, Dark and Follow system with system theme both light and dark; reload and open new tabs, including incognito. Confirm ordinary light pages are darkened only in dark mode, authored dark sites remain readable, and the global/per-site opt-outs work — untested
+- Settings > About shows Mariappan and 1.1.5, and the GitHub URL opens in a tab in the current mode — untested

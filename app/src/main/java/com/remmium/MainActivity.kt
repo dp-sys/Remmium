@@ -45,10 +45,24 @@ open class MainActivity : Activity() {
         private set
     val dp get() = resources.displayMetrics.density
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        val night = when (BrowserStore(newBase).text("theme", "system")) {
+            "dark" -> Configuration.UI_MODE_NIGHT_YES
+            "light" -> Configuration.UI_MODE_NIGHT_NO
+            else -> return
+        }
+        applyOverrideConfiguration(Configuration().apply { uiMode = night })
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val retained = lastNonConfigurationInstance as? RetainedIncognito
         otherModeCount = retained?.otherCount ?: 0
         store = BrowserStore(this)
+        // The previous off-by-default switch prevented dark content from following the theme.
+        if (!store.flag("darkThemeMigrated")) {
+            store.prefs.edit().putBoolean("darkContent", true).putBoolean("darkThemeMigrated", true).apply()
+        }
         BrowserContent.configureLocale(store.flag("english", true))
         Downloads.init(this, !privateWindow)
         AdBlocker.init(this, !privateWindow)

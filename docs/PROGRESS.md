@@ -10,13 +10,13 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.1.4 (versionCode 13) compiled in debug and signed release variants. Resume directly requeues the saved file transfer and Retry attempts the retained URL. Explicit Refresh still supports original-link recovery. Signature matches 1.1.3; applicationId and SQLite schemas are unchanged. No native libraries.
+Remmium 1.1.5 (versionCode 14) compiled in debug and signed release variants. Browser and WebView night mode are aligned, darkening defaults to enabled in dark mode, and Settings > About shows Mariappan, the clickable GitHub URL and installed version. Signature matches 1.1.4; applicationId and SQLite schemas are unchanged. No native libraries.
 
-- dist/Remmium-1.1.4-release.apk — 697,935 bytes
-- dist/Remmium-1.1.4-debug.apk — 3,387,092 bytes
+- dist/Remmium-1.1.5-release.apk — 699,131 bytes
+- dist/Remmium-1.1.5-debug.apk — 3,388,608 bytes
 
 ## Next
-Install signed 1.1.4 over 1.1.3 and resume the existing paused download. Verify the 1.1.4 checklist and remaining 1.1.3 checks in TESTING.md. Device testing belongs to the user.
+Install signed 1.1.5 over 1.1.4. Verify the light/dark/system theme and About checks, then remaining download checks in TESTING.md. Device testing belongs to the user.
 
 ## Known bugs
 User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.
@@ -26,7 +26,7 @@ Progressive Resume/Retry attempts the retained URL; old temporary-only records m
 Platform muxer support depends on source codecs and containers; failed merges retain source files. Complex DASH periods/discontinuities and live timelines require phone verification.
 Advanced filter syntax outside the supported ABP subset is skipped; cross-frame cosmetic and element selection are limited to the main document.
 Private profile deletion can be deferred until process restart by WebView; cookies/storage are cleared on session end. Providers without multi-profile use a separate private window where a WebView directory suffix is supported. On the oldest providers, restricted incognito disables cookies, JavaScript and DOM storage, retains both tab sets, and restores normal cookie acceptance when switching. WebView cookie/cache/storage clearing is all-time; history supports time ranges.
-English uses process locale, explicit navigation headers and document-start language hints; individual sites or the WebView network stack may select their own language. CSS darkening is a fallback and varies by site.
+English uses process locale, explicit navigation headers and document-start language hints; individual sites or the WebView network stack may select their own language. The reported inverse-theme bug is addressed in 1.1.5; device verification is pending. The upgrade enables darkening once to migrate the old default, and subsequent opt-outs are retained. Author-defined themes may be independent of browser preference. CSS darkening is a fallback and varies by site.
 Extensionless media is detected from playback sources, response MIME or request probes; inaccessible manifests or opaque/unmapped MediaSource requests can be unavailable. Sizes are estimates when exact lengths are unavailable.
 Private downloads are explicit persistent transfers and may retain request credentials until completion or deletion; completed records scrub credentials. Private source pages are not stored for refresh.
 Image context menus support network images and small base64 data images; opaque blob-image URLs can be copied/shared as addresses but opening/saving them can require the original frame and is unavailable in the context menu. Media video blob extraction remains supported.

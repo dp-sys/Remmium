@@ -47,7 +47,7 @@ class SettingsUi(private val activity: MainActivity) {
         }
         val options = listOf(
             Triple("media", "Media grabber", true), Triple("english", "Request sites in English", true),
-            Triple("external", "Allow links to open other apps", false), Triple("darkContent", "Dark web content", false),
+            Triple("external", "Allow links to open other apps", false), Triple("darkContent", "Darken web content in dark theme", true),
             Triple("adblock", "Ad blocking", true), Triple("redirectBlock", "Block popups and automatic redirects", true)
         )
         val boxes = options.map { (key, text, default) -> CheckBox(activity).apply { this.text = text; isChecked = store.flag(key, default); panel.addView(this) } }
@@ -69,6 +69,7 @@ class SettingsUi(private val activity: MainActivity) {
         action("Download folder · ${DownloadFolder.label(activity)}") { DownloadFolder.choose(activity) }
         action("Export backup") { activity.backup.export() }
         action("Restore backup") { activity.backup.import() }
+        action("About") { about() }
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val search = SearchEngines.urls.getOrNull(engine.selectedItemPosition) ?: custom.text.toString().trim()
@@ -84,6 +85,21 @@ class SettingsUi(private val activity: MainActivity) {
             dialog.dismiss()
             if (recreate) activity.recreate()
         }
+    }
+
+    private fun about() {
+        val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty()
+        val url = "https://github.com/dp-sys"
+        val message = android.text.SpannableString("Developer: Mariappan\nVersion: $version\n\n$url")
+        val dialog = AlertDialog.Builder(activity).setTitle("About Remmium").setMessage(message).setPositiveButton("Close", null).create()
+        message.setSpan(object : android.text.style.ClickableSpan() {
+            override fun onClick(widget: android.view.View) {
+                dialog.dismiss()
+                activity.newTab(url)
+            }
+        }, message.length - url.length, message.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        dialog.show()
+        dialog.findViewById<TextView>(android.R.id.message)?.movementMethod = android.text.method.LinkMovementMethod.getInstance()
     }
 
     private fun defaultBrowser() {

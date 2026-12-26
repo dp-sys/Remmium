@@ -38,7 +38,7 @@ object BackupCodec {
         val root = JSONObject().put("version", 2)
         if (BackupPart.SETTINGS in parts) {
             val settings = JSONObject(mapOf("theme" to "system", "search" to SearchEngines.urls.first(), "media" to true, "english" to true, "external" to false,
-                "darkContent" to false, "adblock" to true, "redirectBlock" to true, "threads" to 4, "simultaneous" to 3, "speed" to 0))
+                "darkContent" to true, "adblock" to true, "redirectBlock" to true, "threads" to 4, "simultaneous" to 3, "speed" to 0))
             prefs.forEach { (key, value) -> if (setting(key) && value != null) settings.put(key, validateSetting(key, value)) }
             settings.put("appIcon", LauncherIcons.selected(activity))
             root.put("settings", settings)

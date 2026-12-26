@@ -22,3 +22,5 @@
 - HTTP 403 after the normal GET can use credentialed streaming fetch in the matching live WebView frame, with 32 KiB chunks acknowledged after writing. No browser-origin or cookie-security restrictions are disabled.
 - Recover old temporary-only originals from a unique same-site matching file link on the source page when possible; otherwise require the user to reselect the original link. Exit saves normal tabs and closes the browser task.
 - Resume requeues the saved file transfer unchanged and Retry attempts its retained URL; reserve temporary-link recovery and reselection for explicit Refresh link from page.
+- Enable dark web content by default with a one-time upgrade of the old off-by-default switch, and gate both rendering paths on the browser theme. Explicit light/dark activity configuration and isLightTheme keep authored preferences aligned. Use CSS on older providers since legacy force-dark is deprecated for target SDK 33+. [WebView darkening](https://developer.android.com/develop/ui/views/layout/webapps/dark-theme)
+- About reads the installed package version and opens the developer GitHub URL in a browser tab of the current mode.

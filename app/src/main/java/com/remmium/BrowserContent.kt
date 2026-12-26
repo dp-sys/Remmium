@@ -22,21 +22,26 @@ class BrowserContent(private val tab: BrowserTab) {
         }
     }
 
-    private fun wantsDark(url: String) = activity.store.flag("darkContent") && !tab.siteFlag(AdBlocker.host(url), "darkOff")
+    private val algorithmic = WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)
+
+    private fun wantsDark(url: String) = activity.darkTheme && activity.store.flag("darkContent", true) && !tab.siteFlag(AdBlocker.host(url), "darkOff")
 
     fun beforeNavigation(url: String) {
         val desired = wantsDark(url)
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING))
-            WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, desired && activity.darkTheme)
+        if (algorithmic)
+            WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, desired)
         else if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK) && android.os.Build.VERSION.SDK_INT < 33)
-            WebSettingsCompat.setForceDark(settings, if (desired && activity.darkTheme) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF)
+            // Legacy force dark is deprecated for our target SDK; use the CSS fallback.
+            WebSettingsCompat.setForceDark(settings, WebSettingsCompat.FORCE_DARK_OFF)
     }
 
     fun finished() {
         if (englishFallback) tab.web.evaluateJavascript(englishScript, null)
         beforeNavigation(tab.url)
-        val algorithmic = WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING) && activity.darkTheme
-        if (wantsDark(tab.url) && !algorithmic) tab.web.evaluateJavascript(darkScript, null)
+        if (!algorithmic) {
+            val script = if (wantsDark(tab.url)) darkScript else "if(window.__remmiumDarkStop)window.__remmiumDarkStop();"
+            tab.web.evaluateJavascript(script, null)
+        }
     }
 
     companion object {
