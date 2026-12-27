@@ -219,16 +219,16 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
 
     fun loadDeferred(): Boolean {
         val target = deferredUrl ?: return false
-        if (!privateTab && saveStateAllowed) {
+        if (!privateTab && saveStateAllowed && activity.tabStates.exists(id)) {
             lastGesture = SystemClock.elapsedRealtime()
             applyDesktop(siteFlag(AdBlocker.host(target), "desktop"))
             content.beforeNavigation(target)
             origins.begin(target, "")
-            val restored = activity.tabStates.restore(this)
-            if (restored != null) {
+            val item = activity.tabStates.restore(this)?.currentItem
+            if (item != null) {
                 deferredUrl = null
-                url = restored.currentItem.url
-                title = restored.currentItem.title ?: url
+                url = item.url ?: target
+                title = item.title ?: url
                 activity.refresh(this)
                 activity.persist()
                 return true

@@ -84,7 +84,8 @@ class PrivateSession(private val activity: MainActivity, retained: State? = null
         if (downloadSession.isNotBlank()) { Downloads.endPrivateSession(downloadSession); downloadSession = "" }
         siteFlags.clear(); elementRules.clear()
         if (activity.privateWindow) (activity as? PrivateActivity)?.clearPrivateData()
-        profile?.let {
+        val previousProfile = profile ?: name?.let { runCatching { ProfileStore.getInstance().getProfile(it) }.getOrNull() }
+        previousProfile?.let {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) WebStorageCompat.deleteBrowsingData(it.webStorage) {}
             else { it.cookieManager.removeAllCookies(null); it.webStorage.deleteAllData() }
             it.geolocationPermissions.clearAll()

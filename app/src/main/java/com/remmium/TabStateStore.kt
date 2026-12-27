@@ -10,6 +10,10 @@ import java.io.File
 internal class TabStateStore(context: Context) {
     private val directory = File(context.noBackupFilesDir, "tab-states")
     private fun file(id: String) = AtomicFile(File(directory, id))
+    fun exists(id: String): Boolean {
+        val target = file(id).baseFile
+        return target.exists() || File(target.path + ".bak").exists()
+    }
 
     fun save(tab: BrowserTab) {
         if (tab.privateTab || tab.awaitingReload || !tab.saveStateAllowed) return
@@ -36,7 +40,7 @@ internal class TabStateStore(context: Context) {
         if (tab.privateTab || !tab.saveStateAllowed) return null
         val web = tab.liveWeb ?: return null
         val target = file(tab.id)
-        if (!target.baseFile.exists() && !File(target.baseFile.path + ".bak").exists()) return null
+        if (!exists(tab.id)) return null
         val restored = runCatching {
             val bytes = target.readFully()
             val parcel = Parcel.obtain()
