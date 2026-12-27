@@ -21,6 +21,7 @@ open class MainActivity : Activity() {
     open val privateWindow = false
     lateinit var binding: ActivityMainBinding
     lateinit var store: BrowserStore
+    internal val tabStates by lazy { TabStateStore(this) }
     val tabs = mutableListOf<BrowserTab>()
     lateinit var current: BrowserTab
     private var lastNormal: BrowserTab? = null
@@ -144,6 +145,7 @@ open class MainActivity : Activity() {
         val saved = if (privateWindow) emptyList() else store.restore()
         val selected = store.selected
         val freshStart = !privateWindow && retained == null && savedInstanceState == null && !intent.hasExtra("otherModeCount")
+        if (freshStart) saved.filter { !it.visitedPage && it.url == "about:blank" }.forEach { tabStates.delete(it.id) }
         fun restoreTabs(entries: List<SavedTab>, privateMode: Boolean, selectedIndex: Int): BrowserTab? {
             val restored = entries.map { entry -> BrowserTab(this, privateMode, entry.id).also { tabs.add(it); it.deferLoad(entry.url, entry.title); it.visitedPage = entry.visitedPage } }
             return restored.getOrNull(selectedIndex.coerceIn(0, (restored.size - 1).coerceAtLeast(0)))
@@ -200,6 +202,7 @@ open class MainActivity : Activity() {
         }
         if (::current.isInitialized && current in tabs) {
             if (fullView != null) exitFullscreen()
+            if (current !== tab) tabStates.save(current)
             if (current !== tab && privacy.restrictedMode && current.privateTab) current.liveWeb?.stopLoading()
             current.liveWeb?.onPause()
         }
@@ -274,6 +277,7 @@ open class MainActivity : Activity() {
         val index = modeTabs.indexOf(tab)
         val next = modeTabs.getOrNull(index + 1) ?: modeTabs.getOrNull(index - 1)
         if (wasCurrent && fullView != null) exitFullscreen()
+        if (!tab.privateTab) tabStates.delete(tab.id)
         tabs.remove(tab)
         tab.liveWeb?.let { binding.webContainer.removeView(it) }
         elementPicker.close()
@@ -327,6 +331,7 @@ open class MainActivity : Activity() {
 
     override fun onPause() {
         foreground = false
+        if (::current.isInitialized) tabStates.save(current)
         cancelSuggestions(binding.address)
         cancelSuggestions(binding.startSearch)
         if (!privateWindow) updates.suspendChecks()
@@ -357,6 +362,7 @@ open class MainActivity : Activity() {
         return TaskTabs.PrivateTabs(privateTabs.map { it.url }, privateTabs.indexOf(lastIncognito).coerceAtLeast(0), current.privateTab, privacy.retainedState())
     }
     override fun onSaveInstanceState(outState: Bundle) {
+        if (::current.isInitialized) tabStates.save(current)
         persist()
         outState.putInt("otherModeCount", otherModeCount)
         retainingIncognito = privateSnapshot()?.let { TaskTabs.save(this, outState, it) } == true
@@ -380,6 +386,12 @@ open class MainActivity : Activity() {
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(null)
         library.close()
         super.onDestroy()
+    }
+
+    fun clearTabStates() {
+        if (privateWindow) return
+        tabs.forEach { it.clearSavedState() }
+        tabStates.clear()
     }
 
     fun updateSuggestions() {

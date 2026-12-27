@@ -17,6 +17,8 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
     @Volatile var url = "about:blank"
     var title = "New tab"
     var visitedPage = false
+    var saveStateAllowed = true
+        private set
     private var deferredUrl: String? = null
     private var deferredSource = ""
     private var deferredHttpsFirst = false
@@ -83,6 +85,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
         }
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                if (this@BrowserTab.url != url) saveStateAllowed = true
                 media.pageStarted()
                 downloadBridge.pageStarted()
                 origins.started(url)
@@ -106,6 +109,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
                 secure = url.startsWith("https:") && !loadFailed && view.certificate != null
                 title = if (url == "about:blank") "New tab" else view.title?.ifBlank { url } ?: url
                 activity.refresh(this@BrowserTab)
+                activity.tabStates.save(this@BrowserTab)
                 activity.persist()
                 if (!privateTab && url.startsWith("http")) {
                     activity.library.add("history", title, url)
@@ -208,11 +212,27 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
 
     fun loadDeferred(): Boolean {
         val target = deferredUrl ?: return false
+        if (!privateTab && saveStateAllowed) {
+            lastGesture = SystemClock.elapsedRealtime()
+            applyDesktop(siteFlag(AdBlocker.host(target), "desktop"))
+            content.beforeNavigation(target)
+            origins.begin(target, "")
+            val restored = activity.tabStates.restore(this)
+            if (restored != null) {
+                deferredUrl = null
+                url = restored.currentItem.url
+                title = restored.currentItem.title ?: url
+                activity.refresh(this)
+                activity.persist()
+                return true
+            }
+        }
         go(target, httpsFirst = deferredHttpsFirst, sourcePage = deferredSource)
         return true
     }
 
     fun go(target: String, httpsFirst: Boolean = true, sourcePage: String = origins.page, preserveOrigin: Boolean = false) {
+        if (target != url) saveStateAllowed = true
         deferredUrl = null
         lastGesture = SystemClock.elapsedRealtime()
         val parsed = Uri.parse(target)
@@ -234,6 +254,13 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
     fun mediaContentChanged() = content.mediaChanged()
     fun downloadFrameRank(spec: TransferSpec) = if (liveWeb == null) 0 else downloadBridge.match(spec)?.second ?: 0
     fun sniff(request: WebResourceRequest) { if (::media.isInitialized && liveWeb != null) media.sniff(request) }
+
+    fun clearSavedState() {
+        if (privateTab) return
+        saveStateAllowed = false
+        visitedPage = url != "about:blank"
+        liveWeb?.clearHistory()
+    }
 
     fun applyDefaultZoom(percent: Int, previous: Int? = null) {
         val web = liveWeb ?: return

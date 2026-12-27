@@ -21,6 +21,7 @@ class PrivacyUi(private val activity: MainActivity) {
             val now = System.currentTimeMillis()
             val start = when (spinner.selectedItemPosition) { 0 -> now - 3_600_000; 1 -> now - 86_400_000; 2 -> now - 604_800_000; else -> 0L }
             if (boxes[0].isChecked) activity.library.clearHistory(start)
+            if (boxes.any { it.isChecked } || allWeb.isChecked) activity.clearTabStates()
             if (allWeb.isChecked && androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DELETE_BROWSING_DATA))
                 androidx.webkit.WebStorageCompat.deleteBrowsingData(WebStorage.getInstance()) {}
             if (boxes[1].isChecked) CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush() }
