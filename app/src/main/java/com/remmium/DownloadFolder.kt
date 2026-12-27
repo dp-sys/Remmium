@@ -74,9 +74,9 @@ object DownloadFolder {
         if (available != null && available < needed) throw SpaceUnavailable("Insufficient space in $where. Required ${Formatter.formatFileSize(context, needed)}, available ${Formatter.formatFileSize(context, available)}.")
     }
 
-    fun preflight(context: Context, directory: File, bytes: Long, workingCopies: Int, tree: Uri?) {
+    fun preflight(context: Context, directory: File, bytes: Long, workingCopies: Int, tree: Uri?, verifiedBytes: Long? = null) {
         val size = bytes.coerceIn(0, Long.MAX_VALUE / 8)
-        val existing = if (workingCopies > 0) directory.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+        val existing = verifiedBytes ?: if (workingCopies > 0) directory.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
         val working = (size * workingCopies - existing).coerceAtLeast(0)
         val target = destinationPath(context, tree)
         if (target != null && sameVolume(context, directory, target)) requireSpace(context, "download storage", working + size + RESERVE, available(directory))

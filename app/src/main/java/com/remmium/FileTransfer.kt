@@ -3,9 +3,11 @@ package com.remmium
 import kotlinx.coroutines.*
 import okhttp3.Call
 import java.io.File
-import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 object FileTransfer {
     private data class Remote(val size: Long, val validator: String, val mime: String)
@@ -32,7 +34,6 @@ object FileTransfer {
         try {
             val remote = inspect(session, media)
             control.detectedMime = remote.mime
-            control.preflight(directory, remote.size, 2)
             ranged(session, remote, directory, output, control, media)
         } catch (error: Exception) {
             if (error is CancellationException || error is RegionRestricted || DownloadFolder.storageFull(error)) throw error
@@ -64,6 +65,7 @@ object FileTransfer {
     }
 
     private fun clearParts(directory: File) {
+        RangeProgress.delete(directory)
         directory.listFiles()?.filter { it.name.startsWith("part-") || it.name == "output" }?.forEach {
             check(it.delete() || !it.exists()) { "Cannot remove partial download" }
         }
@@ -74,62 +76,71 @@ object FileTransfer {
         val same = remote.validator.isNotBlank() && control.db.get(control.record.id)?.validator == validator
         if (!same) clearParts(directory)
         control.db.validator(control.record.id, validator)
-        val count = minOf(control.threads.toLong(), (remote.size - 1) / 262144 + 1).toInt()
-        val partSize = (remote.size - 1) / count + 1
-        val parts = (0 until count).mapNotNull { index ->
-            val start = index * partSize
-            if (start >= remote.size) return@mapNotNull null
-            val end = start + minOf(partSize, remote.size - start) - 1
-            val file = File(directory, "part-${start}-${end}")
-            if (file.length() > end - start + 1) check(file.delete())
-            Triple(start, end, file)
-        }
-        val filenames = parts.map { it.third.name }.toSet()
-        directory.listFiles()?.filter { it.name.startsWith("part-") && it.name !in filenames }?.forEach { check(it.delete()) }
-        control.initial(parts.sumOf { it.third.length() }, remote.size)
+        val progress = RangeProgress.open(directory, remote.size, control.threads)
+        progress.migrateLegacy(control)
+        control.preflight(directory, remote.size, 1, progress.received)
+        control.initial(progress.received, remote.size)
         val first = AtomicReference<Exception?>()
         val pause = AtomicReference<Exception?>()
         val calls = ConcurrentHashMap.newKeySet<Call>()
-        parts.map { (start, end, file) ->
+        val slots = Semaphore(control.threads)
+        progress.ranges.map { range ->
             async(Dispatchers.IO) {
-                if (file.length() == end - start + 1 || first.get() != null) return@async
-                val from = start + file.length()
-                val builder = session.request("range $start").header("Range", "bytes=$from-$end").header("Accept-Encoding", "identity")
-                if (remote.validator.isNotBlank()) builder.header("If-Range", remote.validator)
-                val call = session.client.newCall(builder.build())
-                calls.add(call)
-                try {
-                    if (first.get() != null) return@async
-                    call.execute().use { response ->
-                        TransferResponse.verify(response, detectExpiry = false)
-                        if (response.code != 206 || response.header("Content-Range") != "bytes $from-$end/${remote.size}") throw RangeUnavailable()
-                        if (media) TransferResponse.validateMedia(response, from == 0L)
-                        FileOutputStream(file, true).use { stream -> control.copy(response.body!!.byteStream(), stream) }
-                    }
-                    check(file.length() == end - start + 1) { "Incomplete byte range" }
-                } catch (error: Exception) {
-                    if (error is CancellationException || DownloadFolder.storageFull(error) || DownloadNetwork.disconnected(control.context, error))
-                        pause.compareAndSet(null, error)
-                    if (first.compareAndSet(null, error)) calls.forEach { it.cancel() }
-                } finally { calls.remove(call) }
+                slots.withPermit {
+                    if (range.done == range.length || first.get() != null) return@withPermit
+                    val start = range.start
+                    val end = range.end
+                    val from = start + range.done
+                    val builder = session.request("range $start").header("Range", "bytes=$from-$end").header("Accept-Encoding", "identity")
+                    if (remote.validator.isNotBlank()) builder.header("If-Range", remote.validator)
+                    val call = session.client.newCall(builder.build())
+                    calls.add(call)
+                    try {
+                        if (first.get() != null) return@withPermit
+                        call.execute().use { response ->
+                            TransferResponse.verify(response, detectExpiry = false)
+                            if (response.code != 206 || response.header("Content-Range") != "bytes $from-$end/${remote.size}") throw RangeUnavailable()
+                            if (media) TransferResponse.validateMedia(response, from == 0L)
+                            copyRange(response.body!!.byteStream(), progress, range, control)
+                        }
+                        check(range.done == range.length) { "Incomplete byte range" }
+                    } catch (error: Exception) {
+                        if (error is CancellationException || DownloadFolder.storageFull(error) || DownloadNetwork.disconnected(control.context, error))
+                            pause.compareAndSet(null, error)
+                        if (first.compareAndSet(null, error)) calls.forEach { it.cancel() }
+                    } finally { calls.remove(call) }
+                }
             }
         }.awaitAll()
         pause.get()?.let { throw it }
         first.get()?.let { throw it }
-        output.outputStream().use { stream ->
-            val buffer = ByteArray(65536)
-            parts.forEach { (_, _, part) -> part.inputStream().use { input ->
-                while (true) {
-                    control.check()
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    stream.write(buffer, 0, read)
-                }
-            } }
-        }
-        check(output.length() == remote.size) { "Incomplete range download" }
+        check(progress.ranges.all { it.done == it.length } && output.length() == remote.size) { "Incomplete range download" }
         if (media && output.inputStream().use { TransferResponse.htmlPrefix(it.readNBytesCompat(2048)) })
             throw InvalidMediaResponse("Server returned an HTML page instead of media.")
+    }
+
+    private fun copyRange(input: java.io.InputStream, progress: RangeProgress, range: RangeProgress.Range, control: TransferControl) {
+        RandomAccessFile(progress.output, "rw").use { file ->
+            var done = range.done
+            var complete = false
+            file.seek(range.start + done)
+            val buffer = ByteArray(32768)
+            try {
+                while (done < range.length) {
+                    control.check()
+                    val read = input.read(buffer, 0, minOf(buffer.size.toLong(), range.length - done).toInt())
+                    if (read < 0) throw RangeUnavailable()
+                    file.write(buffer, 0, read)
+                    done += read
+                    if (done < range.length && done - range.done >= 1_048_576) progress.checkpoint(range, file, done)
+                    control.count(read)
+                }
+                if (input.read() != -1) throw RangeUnavailable()
+                complete = true
+            } finally {
+                if (complete || done < range.length) progress.checkpoint(range, file, done)
+            }
+        }
     }
 
     private fun single(session: FileTransferSession, resource: MediaResource, directory: File, file: File, control: TransferControl, media: Boolean) {

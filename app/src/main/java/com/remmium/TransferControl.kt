@@ -84,10 +84,10 @@ class TransferControl(val context: Context, val db: DownloadDb, val record: Down
     }
 
     fun finish() = db.progress(record.id, transferred.get(), total)
-    fun preflight(directory: java.io.File, bytes: Long, workingCopies: Int) {
+    fun preflight(directory: java.io.File, bytes: Long, workingCopies: Int, verifiedBytes: Long? = null) {
         if (spaceChecked) return
         destination = DownloadFolder.destination(context)
-        DownloadFolder.preflight(context, directory, bytes, workingCopies, destination)
+        DownloadFolder.preflight(context, directory, bytes, workingCopies, destination, verifiedBytes)
         spaceChecked = true
     }
     val streamRequests by lazy { StreamRequests(this) }
