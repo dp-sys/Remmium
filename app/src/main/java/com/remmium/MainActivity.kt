@@ -30,6 +30,7 @@ open class MainActivity : Activity() {
     private data class RetainedTask(val privateTabs: TaskTabs.PrivateTabs?, val otherCount: Int)
     private var retainingIncognito = false
     private var foreground = false
+    private var updateAppOpened = true
     internal val isForeground get() = foreground
     internal val incognitoLock by lazy { IncognitoLock(this) }
     internal val updates by lazy { AppUpdater(this) }
@@ -303,6 +304,10 @@ open class MainActivity : Activity() {
     }
 
     override fun onPause() { foreground = false; if (!privateWindow) updates.suspendChecks(); incognitoLock.background(); persist(); super.onPause() }
+    override fun onStart() {
+        super.onStart()
+        updateAppOpened = true
+    }
     override fun onResume() {
         super.onResume()
         foreground = true
@@ -313,7 +318,9 @@ open class MainActivity : Activity() {
         }
         if (::store.isInitialized && !privateWindow) {
             Downloads.schedule()
-            updates.resume()
+            val opened = updateAppOpened
+            updateAppOpened = false
+            updates.resume(opened)
         }
     }
     private fun privateSnapshot(): TaskTabs.PrivateTabs? {

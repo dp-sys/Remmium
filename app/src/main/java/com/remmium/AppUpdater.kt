@@ -11,44 +11,27 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import kotlinx.coroutines.*
 import okhttp3.Call
-import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZonedDateTime
-import java.time.temporal.TemporalAdjusters
 
 internal enum class UpdateFrequency(val key: String, val label: String) {
-    DAILY("daily", "Daily (10 AM and 10 PM)"),
+    DAILY("daily", "Daily"),
     WEEKLY("weekly", "Once a week"),
     MONTHLY("monthly", "Once a month");
 
-    fun lastDue(now: ZonedDateTime): Long {
-        val day = now.toLocalDate()
-        fun at(date: java.time.LocalDate, hour: Int) = date.atTime(hour, 0).atZone(now.zone)
-        val due = when (this) {
-            DAILY -> when {
-                now.hour >= 22 -> at(day, 22)
-                now.hour >= 10 -> at(day, 10)
-                else -> at(day.minusDays(1), 22)
-            }
-            WEEKLY -> at(day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)), 10)
-                .let { if (it > now) it.minusWeeks(1) else it }
-            MONTHLY -> at(day.withDayOfMonth(1), 10).let { if (it > now) it.minusMonths(1) else it }
-        }
-        return due.toInstant().toEpochMilli()
-    }
-
-    fun nextDue(now: ZonedDateTime): Long {
-        val last = java.time.Instant.ofEpochMilli(lastDue(now)).atZone(now.zone)
+    fun due(lastCheck: Long, now: ZonedDateTime = ZonedDateTime.now()): Boolean {
+        if (this == DAILY || lastCheck <= 0) return true
+        val last = Instant.ofEpochMilli(lastCheck).atZone(now.zone)
         val next = when (this) {
-            DAILY -> if (last.hour == 10) last.withHour(22) else last.plusDays(1).withHour(10)
+            DAILY -> last
             WEEKLY -> last.plusWeeks(1)
             MONTHLY -> last.plusMonths(1)
         }
-        return next.toInstant().toEpochMilli()
+        return last > now || now >= next
     }
 
     companion object {
@@ -59,13 +42,12 @@ internal enum class UpdateFrequency(val key: String, val label: String) {
 
 internal class AppUpdater(private val activity: MainActivity) {
     private val prefs = activity.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
-    private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val tick = Runnable { schedule() }
     private var checkCall: Call? = null
     private var checkJob: Job? = null
     private var downloadCall: Call? = null
     private var popup: AlertDialog? = null
+    private var pendingAnnouncement: AppRelease? = null
     private var openRequested = false
     private var waitingForStorage: AppRelease? = null
     var changed: (() -> Unit)? = null
@@ -89,10 +71,9 @@ internal class AppUpdater(private val activity: MainActivity) {
     fun frequency(value: UpdateFrequency) {
         if (activity.privateWindow || activity.hasPrivateSelection()) return
         activity.store.put(UpdateFrequency.KEY, value.key)
-        schedule()
     }
 
-    fun resume() {
+    fun resume(appOpened: Boolean = false) {
         if (!allowed()) { suspendChecks(); return }
         if (openRequested) {
             openRequested = false
@@ -104,22 +85,15 @@ internal class AppUpdater(private val activity: MainActivity) {
             if (activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) startDownload(release)
             else activity.notice("Storage permission is required to save the update")
         }
-        available?.let { announce(it) }
-        schedule()
+        pendingAnnouncement?.let { announce(it) }
+        if (appOpened) {
+            if (frequency.due(prefs.getLong("lastCheck", 0))) check()
+            else available?.let { announce(it) }
+        }
         changed?.invoke()
     }
 
-    private fun schedule() {
-        handler.removeCallbacks(tick)
-        if (!allowed()) return
-        val now = ZonedDateTime.now()
-        val due = frequency.lastDue(now)
-        if (!checking && !downloading && prefs.getLong("lastCheck", 0) < due) check()
-        handler.postDelayed(tick, (frequency.nextDue(now) - now.toInstant().toEpochMilli()).coerceIn(1_000L, 60_000L))
-    }
-
     fun suspendChecks() {
-        handler.removeCallbacks(tick)
         checkCall?.cancel()
         checkCall = null
         checkJob?.cancel()
@@ -160,17 +134,24 @@ internal class AppUpdater(private val activity: MainActivity) {
     }
 
     private fun announce(release: AppRelease) {
-        if (!allowed() || prefs.getString("announced", "") == release.tag) return
+        if (!allowed()) return
+        pendingAnnouncement = null
+        if (prefs.getString("ignoredDay", "") == LocalDate.now().toString() ||
+            prefs.getString("announced", "") == release.tag) return
         if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             !prefs.getBoolean("notificationAsked", false)) {
             prefs.edit().putBoolean("notificationAsked", true).apply()
+            pendingAnnouncement = release
             activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_PERMISSION)
             return
         }
         notify(release)
         val dialog = BrowserAlert(activity).setTitle("Update available")
             .setMessage("Remmium ${release.tag} is ready to download.")
-            .setNegativeButton("Later", null)
+            .setNegativeButton("Ignore today") { _, _ ->
+                prefs.edit().putString("ignoredDay", LocalDate.now().toString()).remove("announced").apply()
+                activity.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+            }
             .setPositiveButton("Update") { _, _ -> if (allowed() && changed == null) UpdateUi(activity).show() }.create()
         popup = dialog
         dialog.setOnDismissListener { if (popup === dialog) popup = null }
@@ -256,7 +237,7 @@ internal class AppUpdater(private val activity: MainActivity) {
 
     fun permissionResult(requestCode: Int) {
         if (requestCode == STORAGE_PERMISSION && allowed()) resume()
-        if (requestCode == NOTIFICATION_PERMISSION && allowed()) available?.let { announce(it) }
+        if (requestCode == NOTIFICATION_PERMISSION && allowed()) pendingAnnouncement?.let { announce(it) }
     }
 
     fun close() {

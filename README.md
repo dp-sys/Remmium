@@ -31,9 +31,9 @@ Updates install over the existing signed version and retain settings, bookmarks,
 
 ## App updates
 
-Open **Settings → About → Update** to check the installed version against the latest GitHub release. Automatic checks default to daily at 10 AM and 10 PM, with weekly (Monday at 10 AM) and monthly (first day at 10 AM) options. Checks run while Remmium is open in normal browsing, with missed times caught up when it is next opened. Incognito browsing suspends checks and update popups.
+Open **Settings → About → Update** to check the installed version against the latest GitHub release. Choose **Daily** (default, every app open), **Once a week** or **Once a month**. Automatic checks run on app open in normal browsing when due. Incognito suspends checks and update popups.
 
-When a newer release is available, Remmium shows an update notification (if permitted) and a popup. Tap **Update** to open the update settings, then **Update now** to download the signed APK to Downloads and launch Android's installer. If permission to install apps is unavailable, the APK remains in Downloads and Remmium explains how to allow installation.
+When a newer release is available, Remmium shows an update notification (if permitted) and a popup. Choose **Ignore today** to suppress automatic alerts until tomorrow. Manual **Check for update** remains available. Tap **Update** to open the update settings, then **Update now** to download the signed APK to Downloads and launch Android's installer. If permission to install apps is unavailable, the APK remains in Downloads and Remmium explains how to allow installation.
 
 ## Browsing and tabs
 

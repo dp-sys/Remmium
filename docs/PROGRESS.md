@@ -10,14 +10,14 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.2.4 (versionCode 23) adds Settings → About → Update, scheduled and manual GitHub release checks, update notifications and popups, plus signed APK download to public Downloads and installation. Checks are foreground-only in normal browsing, with missed local-time slots caught up on return. The signed release build succeeded with the same signing certificate as 1.2.3 and contains no native libraries. No new dependencies or background updater service.
+Remmium 1.2.5 (versionCode 24) checks for updates on normal app opens only. Daily checks each open, weekly/monthly check when due. Ignore today suppresses automatic update alerts until the next local calendar day, while manual checks remain available. The updater timer has been removed. The signed release build succeeded with the same signing certificate as 1.2.4.
 
-- dist/Remmium-1.2.4-release.apk — 774,578 bytes
+- dist/Remmium-1.2.5-release.apk — 773,970 bytes
 
-Documentation and the manual verification checklist are current. Device behavior remains untested.
+Documentation is current. Device behavior remains untested.
 
 ## Next
-Install signed 1.2.4 over the installed version. Publish a newer signed release to verify version detection and the complete install flow, then follow the 1.2.4 and remaining prior checklists in TESTING.md. Device testing belongs to the user.
+Install signed 1.2.5 over the installed version. Publish a newer signed release to verify the 1.2.5 checklist in TESTING.md. Device testing belongs to the user.
 
 ## Known bugs
 User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.

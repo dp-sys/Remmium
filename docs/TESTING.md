@@ -152,8 +152,8 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Play a video whose controls overlap the download icon. Drag the icon left and right to expose the controls, tap the moved icon to open the media sheet, and verify dragging never opens the sheet. Check paused and switched videos, embedded/iframe players, scroll and rotation — untested
 - Enter native fullscreen after dragging the inline icon, drag again and return to inline playback. Verify position follows the player and normal controls remain clickable, including in incognito — untested
 
-## 1.2.4 app updates
-- Verify About → Update shows the installed version and daily 10 AM/10 PM default. Change weekly/monthly, reopen the app and restore a Settings backup — untested
-- Verify manual and scheduled checks compare numeric GitHub tags, show the available version and notify once with a popup whose Update action opens the Update page — untested
-- Check that leaving the app or entering incognito cancels checks and suppresses update popups, including the separate private window. Missed scheduled checks catch up in normal foreground browsing — untested
+## 1.2.5 app updates
+- Verify About → Update shows the installed version and exactly Daily, Once a week and Once a month. Daily checks on each normal app open, weekly/monthly check when due, and changing tabs or waiting in the app triggers no timer — untested
+- Verify version detection, the Update popup action and Ignore today. Reopening the app on the ignored date produces no automatic notification or popup, manual Check for update still works, and the next local calendar day permits alerts again — untested
+- Check that leaving the app or entering incognito cancels checks and suppresses update popups, including the separate private window — untested
 - With a newer signed release available, download it to public Downloads and verify the installer opens. Deny install permission and confirm the APK remains saved with an explanation. Test the Android 8–9 storage permission path — untested

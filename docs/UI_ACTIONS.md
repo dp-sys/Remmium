@@ -31,4 +31,4 @@ Checked the original action lists and changed call sites against this inventory.
 
 1.2.3 lets the user drag the download icon horizontally on played media, including fullscreen. A tap still opens Download media; a drag only moves the icon.
 
-1.2.4 adds Settings → About → Update with Auto check for update & notify (Daily, Once a week, Once a month), Check for update and Update now. The new-version popup's Update action and notification open the update page. Android installation permission can be granted explicitly after the APK is saved.
+Settings → About → Update has Auto check for update & notify (Daily, Once a week, Once a month), Check for update and Update now. The 1.2.5 new-version popup has Update (opens the update page) and Ignore today (suppresses automatic alerts until tomorrow). Android installation permission can be granted explicitly after the APK is saved.
