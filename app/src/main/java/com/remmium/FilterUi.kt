@@ -9,6 +9,11 @@ class FilterUi(private val activity: MainActivity) {
         val panel = page.body
         val dialog = page.dialog
         val values = AdBlocker.lists().toMutableList()
+        panel.addView(Switch(activity).apply {
+            text = "Auto update on launch"; isChecked = AdBlocker.autoUpdate()
+            minHeight = activity.dips(48); setPadding(activity.dips(16), 0, activity.dips(16), 0)
+            setOnCheckedChangeListener { _, checked -> AdBlocker.setAutoUpdate(checked) }
+        })
         if (values.isEmpty()) panel.addView(Ui.empty(activity, "No filter lists", R.drawable.ic_filter))
         values.forEachIndexed { index, filter ->
             val row = LinearLayout(activity).apply { gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(activity.dips(16), activity.dips(8), activity.dips(8), activity.dips(8)) }
@@ -27,7 +32,7 @@ class FilterUi(private val activity: MainActivity) {
         }
         page.action("Add") {
             val input = Ui.field(activity, "Filter list URL").apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI }
-            AlertDialog.Builder(activity).setTitle("Add filter URL").setView(Ui.fieldPanel(activity, input)).setNegativeButton("Cancel", null).setPositiveButton("Add") { _, _ ->
+            BrowserAlert(activity).setTitle("Add filter URL").setView(Ui.fieldPanel(activity, input)).setNegativeButton("Cancel", null).setPositiveButton("Add") { _, _ ->
                 runCatching {
                     val url = AdBlocker.normalize(input.text.toString())
                     require(values.none { it.url == url })

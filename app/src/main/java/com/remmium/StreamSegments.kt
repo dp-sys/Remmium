@@ -17,7 +17,7 @@ data class SegmentPlan(val segments: List<Segment>, val live: Boolean, val exten
 object StreamSegments {
     fun hash(value: String) = MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).take(12).joinToString("") { "%02x".format(it.toInt() and 255) }
 
-    suspend fun collect(plan: () -> SegmentPlan, directory: File, control: TransferControl, name: String): List<File> {
+    suspend fun collect(plan: suspend () -> SegmentPlan, directory: File, control: TransferControl, name: String): List<File> {
         val parts = File(directory, name).apply { mkdirs() }
         val order = File(parts, "order")
         val seen = linkedMapOf<String, String>()
@@ -71,34 +71,21 @@ object StreamSegments {
         }
     }
 
-    private fun download(segment: Segment, file: File, control: TransferControl) {
+    private suspend fun download(segment: Segment, file: File, control: TransferControl) {
         if (file.exists()) return
         val temp = File(file.parentFile, file.name + ".tmp")
-        val builder = MediaHttp.request(segment.resource.url, segment.resource.headers)
-        segment.range?.let { builder.header("Range", "bytes=${it.start}-${it.end}").header("Accept-Encoding", "identity") }
-        MediaHttp.client.newCall(builder.build()).execute().use { response ->
-            TransferResponse.verify(response)
-            val range = segment.range
-            if (range != null) check(response.code == 206 && response.header("Content-Range").orEmpty().startsWith("bytes ${range.start}-${range.end}/")) { "Server ignored segment byte range" }
-            val body = response.body ?: error("Empty segment")
-            temp.outputStream().use { output ->
-                val key = segment.key
-                if (key != null) {
-                    val secret = control.key(key.resource)
-                    val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
-                    cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(secret, "AES"), IvParameterSpec(key.iv))
-                    val buffer = ByteArray(32768)
-                    val input = body.byteStream()
-                    while (true) {
-                        control.check()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        cipher.update(buffer, 0, read)?.let { output.write(it) }
-                        control.count(read)
-                    }
-                    output.write(cipher.doFinal())
-                } else control.copy(body.byteStream(), output)
+        val cipher = segment.key?.let { key ->
+            Cipher.getInstance("AES/CBC/PKCS5Padding").apply {
+                init(Cipher.DECRYPT_MODE, SecretKeySpec(control.key(key.resource), "AES"), IvParameterSpec(key.iv))
             }
+        }
+        temp.outputStream().use { output ->
+            control.streamRequests.copy(segment.resource, segment.range) { bytes, count ->
+                if (cipher == null) output.write(bytes, 0, count)
+                else cipher.update(bytes, 0, count)?.let { output.write(it) }
+                control.count(count)
+            }
+            if (cipher != null) output.write(cipher.doFinal())
         }
         check(temp.length() > 0 && temp.renameTo(file)) { "Cannot save segment" }
     }

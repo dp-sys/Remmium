@@ -52,6 +52,23 @@ class SettingsUi(private val activity: MainActivity) {
         iconButton.setTextColor(activity.uiColor(R.attr.uiText))
         panel.addView(iconButton)
         iconButton.setOnClickListener { LauncherIcons.show(activity) { iconButton.text = "App icon · Icon $it"; activity.libraryUi.renderShortcuts() } }
+        label("Menu rows")
+        val menuRows = spinner((1..3).map { it.toString() }, store.prefs.getInt("menuRows", 2) - 1)
+        label("Menu cols")
+        val menuCols = spinner((3..5).map { it.toString() }, store.prefs.getInt("menuCols", 5) - 3)
+        val oldZoom = store.prefs.getInt("zoom", 100).coerceIn(50, 150)
+        val zoomLabel = Ui.text(activity, "Default zoom · $oldZoom%", 14f, activity.uiColor(R.attr.uiSecondary)).apply { setPadding(activity.dips(12), activity.dips(10), activity.dips(12), 0) }
+        panel.addView(zoomLabel)
+        val zoomRow = LinearLayout(activity).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+        val zoom = SeekBar(activity).apply { max = 100; progress = oldZoom - 50; contentDescription = "Default zoom" }
+        zoom.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) { zoomLabel.text = "Default zoom · ${progress + 50}%" }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        zoomRow.addView(zoom, LinearLayout.LayoutParams(0, -2, 1f))
+        zoomRow.addView(Ui.iconButton(activity, R.drawable.ic_reload, "Reset default zoom to 100%") { zoom.progress = 50 })
+        panel.addView(zoomRow)
         group("General")
         label("Search engine")
         val current = store.text("search", SearchEngines.urls.first())
@@ -86,6 +103,8 @@ class SettingsUi(private val activity: MainActivity) {
             panel.addView(Ui.row(activity, text) { dialog.dismiss(); callback() })
         }
         action("Download folder · ${DownloadFolder.label(activity)}") { DownloadFolder.choose(activity) }
+        group("Incognito privacy")
+        action("Incognito lock · ${if (activity.incognitoLock.enabled) "On" else "Off"}") { activity.incognitoLock.configure() }
         group("Browser")
         action("Set as default browser") { defaultBrowser() }
         action("Filter lists") { FilterUi(activity).show() }
@@ -103,6 +122,7 @@ class SettingsUi(private val activity: MainActivity) {
             val recreate = store.text("theme", "system") != themes[theme.selectedItemPosition] || store.flag("darkContent", true) != darkContent.isChecked || options.indices.any { i -> options[i].first in listOf("media", "english") && store.flag(options[i].first, options[i].third) != boxes[i].isChecked }
             val editor = store.prefs.edit().putString("theme", themes[theme.selectedItemPosition]).putString("search", search)
                 .putBoolean("darkContent", darkContent.isChecked)
+                .putInt("menuRows", menuRows.selectedItemPosition + 1).putInt("menuCols", menuCols.selectedItemPosition + 3).putInt("zoom", zoom.progress + 50)
                 .putInt("threads", threads.selectedItemPosition + 1).putInt("simultaneous", simultaneous.selectedItemPosition).putInt("speed", limit)
             options.forEachIndexed { index, option -> editor.putBoolean(option.first, boxes[index].isChecked) }
             if (!editor.commit()) { activity.notice("Settings could not be saved"); return@save }
@@ -110,6 +130,7 @@ class SettingsUi(private val activity: MainActivity) {
             activity.persist()
             dialog.dismiss()
             if (recreate) activity.recreate()
+            else if (oldZoom != zoom.progress + 50) activity.tabs.forEach { it.applyDefaultZoom(zoom.progress + 50, oldZoom) }
         }
         page.show()
     }
@@ -118,7 +139,7 @@ class SettingsUi(private val activity: MainActivity) {
         val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty()
         val url = "https://github.com/dp-sys"
         val message = android.text.SpannableString("Developer: Mariappan\nVersion: $version\n\n$url")
-        val dialog = AlertDialog.Builder(activity).setTitle("About Remmium").setMessage(message).setPositiveButton("Close", null).create()
+        val dialog = BrowserAlert(activity).setTitle("About Remmium").setMessage(message).setPositiveButton("Close", null).create()
         message.setSpan(object : android.text.style.ClickableSpan() {
             override fun onClick(widget: android.view.View) {
                 dialog.dismiss()

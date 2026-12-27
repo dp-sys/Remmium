@@ -9,7 +9,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 
 /** A download's cookies are isolated from unrelated transfers and matched to each redirect URL. */
-class DownloadCookies(original: HttpUrl, captured: String) : CookieJar {
+class DownloadCookies(original: HttpUrl, captured: String, private val shared: DownloadCookies? = null) : CookieJar {
     private val values = mutableListOf<Cookie>()
     init {
         captured.split(';').forEach { pair ->
@@ -21,10 +21,13 @@ class DownloadCookies(original: HttpUrl, captured: String) : CookieJar {
             values.removeAll { it.name == cookie.name && it.domain == cookie.domain && it.path == cookie.path }
             if (cookie.expiresAt > System.currentTimeMillis()) values.add(cookie)
         }
+        // Share only actual response cookies, whose original domain/path attributes are known.
+        shared?.saveFromResponse(url, cookies)
     }
     @Synchronized override fun loadForRequest(url: HttpUrl): List<Cookie> {
         values.removeAll { it.expiresAt <= System.currentTimeMillis() }
-        return values.filter { it.matches(url) }
+        val inherited = shared?.loadForRequest(url).orEmpty()
+        return values.filter { cookie -> cookie.matches(url) && inherited.none { it.name == cookie.name } } + inherited
     }
 }
 
@@ -46,16 +49,18 @@ data class TransferTrace(val id: Long, val phase: String) {
     }
 }
 
-class FileTransferSession(spec: TransferSpec, private val id: Long) {
+class FileTransferSession(spec: TransferSpec, private val id: Long, sharedCookies: DownloadCookies? = null) {
     val original = spec.resource.originalUrl.toHttpUrl()
     private val headers = spec.resource.headers.toMutableMap().apply {
         val page = spec.page.toHttpUrlOrNull()?.takeIf { it != original && it.username.isEmpty() && it.password.isEmpty() }
-        if (page != null && !(page.isHttps && !original.isHttps)) {
-            keys.removeAll { it.equals("referer", true) }
-            put("referer", page.newBuilder().fragment(null).build().toString())
+        if (page != null && keys.none { it.equals("referer", true) } && !(page.isHttps && !original.isHttps)) {
+            val sameOrigin = page.scheme == original.scheme && page.host == original.host && page.port == original.port
+            val referrer = if (sameOrigin) page.newBuilder().fragment(null).build() else page.newBuilder().encodedPath("/").query(null).fragment(null).build()
+            put("referer", referrer.toString())
         }
     }
-    val cookies = DownloadCookies(original, headers.entries.firstOrNull { it.key.equals("cookie", true) }?.value.orEmpty())
+    private val capturedCookies = headers.entries.firstOrNull { it.key.equals("cookie", true) }?.value.orEmpty()
+    val cookies = DownloadCookies(original, capturedCookies, sharedCookies)
     val client = MediaHttp.transferClient.newBuilder().cookieJar(cookies).build()
     fun request(phase: String): Request.Builder = MediaHttp.request(original.toString(), headers)
         .tag(DownloadCookies::class.java, cookies).tag(TransferTrace::class.java, TransferTrace(id, phase))

@@ -15,6 +15,9 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         .also { activity.privacy.bind(it, privateTab) }
     @Volatile var url = "about:blank"
     var title = "New tab"
+    private var deferredUrl: String? = null
+    val awaitingReload get() = deferredUrl != null
+    var rendererRecoveries = 0
     var progress = 100
     var desktop = false
     var secure = false
@@ -54,6 +57,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             useWideViewPort = true
             loadWithOverviewMode = true
         }
+        applyDefaultZoom(activity.store.prefs.getInt("zoom", 100))
         activity.privacy.cookies(this).setAcceptThirdPartyCookies(web, false)
         downloadBridge.install()
         media.install()
@@ -70,6 +74,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                 secure = false; loadFailed = false
                 blocked.set(0)
                 this@BrowserTab.url = url
+                title = if (url == "about:blank") "New tab" else url
                 content.beforeNavigation(url)
                 activity.refresh(this@BrowserTab)
             }
@@ -143,8 +148,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                 activity.notice("Secure connection failed. SSL error blocked.")
             }
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                activity.notice("WebView renderer closed; reopening tab is available")
-                if (this@BrowserTab in activity.tabs) activity.close(this@BrowserTab)
+                activity.recoverRenderer(this@BrowserTab, detail.didCrash())
                 return true
             }
         }
@@ -177,7 +181,20 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         }
     }
 
+    fun deferLoad(target: String, savedTitle: String = if (target == "about:blank") "New tab" else target) {
+        url = target
+        title = savedTitle
+        deferredUrl = target
+    }
+
+    fun loadDeferred(): Boolean {
+        val target = deferredUrl ?: return false
+        go(target, httpsFirst = false)
+        return true
+    }
+
     fun go(target: String, httpsFirst: Boolean = true, sourcePage: String = origins.page, preserveOrigin: Boolean = false) {
+        deferredUrl = null
         lastGesture = SystemClock.elapsedRealtime()
         val parsed = Uri.parse(target)
         if (parsed.scheme !in listOf("https", "http", "about") && !(target.startsWith("data:image/") && target.length <= 160_000)) {
@@ -191,6 +208,17 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         content.beforeNavigation(url)
         web.loadUrl(url, if (activity.store.flag("english", true)) mapOf("Accept-Language" to "en-US,en;q=0.9") else emptyMap())
         activity.refresh(this)
+    }
+
+    fun fullscreenContent(value: Boolean) = content.fullscreen(value)
+    fun mediaContentChanged() = content.mediaChanged()
+    fun downloadFrameRank(spec: TransferSpec) = downloadBridge.match(spec)?.second ?: 0
+
+    fun applyDefaultZoom(percent: Int, previous: Int? = null) {
+        val zoom = percent.coerceIn(50, 150)
+        // WebView's explicit initial scale is in device pixels; 0 restores its normal viewport fitting.
+        web.setInitialScale(if (zoom == 100) 0 else (zoom * activity.dp + .5f).toInt())
+        if (previous != null && url != "about:blank" && previous != zoom) runCatching { web.zoomBy(zoom.toFloat() / previous.coerceIn(50, 150)) }
     }
 
     fun toggleDesktop() {
@@ -221,7 +249,6 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             // Prefer WebView's actual referrer and origin; respect an explicit downgrade.
             if (!(page.scheme == "https" && destination.scheme == "http"))
                 fallback("referer", if (sameOrigin) sourcePage.substringBefore('#') else "$origin/")
-            if (captured.isEmpty() && exact.isEmpty()) fallback("origin", origin)
         }
         return headers
     }
@@ -229,8 +256,6 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         val result = downloadHeaders(source.url, source.page, captured, agent).toMutableMap()
         // A redirect or subsequent page request may have updated the original host's cookies.
         cookies(source.url).takeIf { it.isNotBlank() }?.let { result["cookie"] = it }
-        if (source.page.startsWith("http") && source.page != source.url && !(source.page.startsWith("https:") && source.url.startsWith("http:")))
-            result["referer"] = source.page.substringBefore('#')
         return result
     }
     fun siteFlag(host: String, key: String) = activity.privacy.siteFlag(host, key, privateTab)

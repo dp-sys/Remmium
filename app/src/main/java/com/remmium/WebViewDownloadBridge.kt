@@ -28,9 +28,8 @@ class WebViewDownloadBridge(private val tab: BrowserTab) {
             if (raw.length > 100_000) return@addWebMessageListener
             val data = runCatching { JSONObject(raw) }.getOrNull() ?: return@addWebMessageListener
             val id = data.optString("frame").takeIf { it.matches(Regex("[a-z0-9]{1,30}")) } ?: return@addWebMessageListener
-            val page = data.optString("page")
-            val actual = originOf(page) ?: return@addWebMessageListener
-            if (actual != originOf(origin.toString())) return@addWebMessageListener
+            val page = FrameSource.page(data.optString("page"), origin) ?: return@addWebMessageListener
+            val actual = FrameSource.origin(page) ?: return@addWebMessageListener
             when (data.optString("type")) {
                 "ready" -> {
                     frames[id] = Frame(id, page, actual, reply)
@@ -38,7 +37,7 @@ class WebViewDownloadBridge(private val tab: BrowserTab) {
                 }
                 "link" -> {
                     val link = data.optString("url")
-                    if (originOf(link) != null && android.os.SystemClock.elapsedRealtime() - tab.web.lastTouch in 0..2500)
+                    if (FrameSource.origin(link) != null && android.os.SystemClock.elapsedRealtime() - tab.web.lastTouch in 0..2500)
                         tab.origins.hint(link, page)
                 }
                 "gone" -> forget(id)
@@ -57,31 +56,48 @@ class WebViewDownloadBridge(private val tab: BrowserTab) {
     }
 
     fun pageStarted() { frames.keys.toList().forEach { forget(it) } }
-    fun pageFinished() { if (fallback) tab.web.evaluateJavascript(script, null) }
+    fun pageFinished() {
+        if (fallback) tab.web.evaluateJavascript(script, null)
+        else tab.web.evaluateJavascript("if(window.__remmiumDownloadReady)window.__remmiumDownloadReady();", null)
+    }
     fun destroy() { pageStarted(); WebViewTransfers.unregister(this) }
 
     fun match(spec: TransferSpec): Pair<Frame, Int>? {
         if (tab.privateTab != spec.privateDownload || tab.activity.isDestroyed || tab.activity.privacy.restrictedMode && tab.privateTab) return null
-        val page = spec.page.ifBlank { spec.resource.headers.entries.firstOrNull { it.key.equals("referer", true) }?.value.orEmpty() }
-        val source = originOf(page)
-        val original = originOf(spec.resource.originalUrl)
+        val referrer = spec.resource.headers.entries.firstOrNull { it.key.equals("referer", true) }?.value.orEmpty()
+        val page = spec.framePage.ifBlank { spec.page.ifBlank { referrer } }
+        val source = FrameSource.origin(page)
+        val frameOrigin = FrameSource.origin(spec.framePage)
+        val original = FrameSource.origin(spec.resource.originalUrl)
         return frames.values.mapNotNull { frame ->
             val rank = when {
-                page.isNotBlank() && frame.page.substringBefore('#') == page.substringBefore('#') -> 30
+                spec.frameId.isNotBlank() && frame.id == spec.frameId && (frameOrigin == null || frame.origin == frameOrigin) -> 100
+                page.isNotBlank() && frame.page.substringBefore('#') == page.substringBefore('#') -> 50
+                referrer.isNotBlank() && frame.page.substringBefore('#') == referrer.substringBefore('#') -> 40
                 source != null && frame.origin == source -> 20
-                original != null && frame.origin == original -> 10
+                FrameSource.origin(referrer) == frame.origin -> 15
+                original != null && (source == null || source == original) && frame.origin == original -> 10
                 else -> return@mapNotNull null
             }
-            frame to (rank + if (tab.activity.current === tab) 1 else 0)
+            frame to (rank + (if (spec.topPage.isNotBlank() && tab.url == spec.topPage) 3 else 0) + if (tab.activity.current === tab) 1 else 0)
         }.maxByOrNull { it.second }
     }
 
-    fun start(frame: Frame, spec: TransferSpec): Session {
+    fun requestContext(frame: Frame, resource: MediaResource): MediaResource {
+        val target = resource.originalUrl
+        return resource.copy(headers = tab.originalDownloadHeaders(DownloadOrigin(target, frame.page), resource.headers, tab.web.settings.userAgentString))
+    }
+
+    fun start(frame: Frame, spec: TransferSpec, range: ByteRange? = null): Session {
         val id = UUID.randomUUID().toString()
         val session = Session(id, frame, Channel(2), this)
         sessions[id] = session
-        val referrer = spec.page.ifBlank { spec.resource.headers.entries.firstOrNull { it.key.equals("referer", true) }?.value.orEmpty() }.ifBlank { frame.page }
-        try { post(frame, JSONObject().put("type", "start").put("id", id).put("url", spec.resource.originalUrl).put("referrer", referrer)) }
+        val headers = spec.resource.headers
+        val referrer = headers.entries.firstOrNull { it.key.equals("referer", true) }?.value.orEmpty().ifBlank { frame.page }
+        val allowed = headers.filterKeys { it.lowercase() in setOf("accept", "accept-language", "authorization") }
+        val command = JSONObject().put("type", "start").put("id", id).put("url", spec.resource.originalUrl).put("referrer", referrer).put("headers", JSONObject(allowed))
+        range?.let { command.put("range", "bytes=${it.start}-${it.end}") }
+        try { post(frame, command) }
         catch (e: Exception) { close(id); throw e }
         return session
     }
@@ -98,9 +114,5 @@ class WebViewDownloadBridge(private val tab: BrowserTab) {
             session.messages.close(InvalidMediaResponse("WebView source page closed. Refresh link from page."))
             close(session.id)
         }
-    }
-    private fun originOf(value: String): String? = Uri.parse(value).let {
-        if (it.scheme !in listOf("https", "http") || it.host.isNullOrBlank() || it.userInfo != null) null
-        else "${it.scheme}://${it.host}:${if (it.port >= 0) it.port else if (it.scheme == "https") 443 else 80}"
     }
 }

@@ -17,6 +17,7 @@ fun MainActivity.navigate(value: String) {
     (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(binding.address.windowToken, 0)
     binding.address.clearFocus()
     binding.startSearch.clearFocus()
+    binding.startSearch.setText("")
     current.go(target)
 }
 
@@ -37,6 +38,6 @@ fun MainActivity.external(url: String) {
 
 fun MainActivity.offerHttp(tab: BrowserTab, url: String) {
     if (tab !== current) return
-    AlertDialog.Builder(this).setTitle("HTTPS unavailable").setMessage("Open the unencrypted HTTP page?")
+    BrowserAlert(this).setTitle("HTTPS unavailable").setMessage("Open the unencrypted HTTP page?")
         .setNegativeButton("Cancel", null).setPositiveButton("Open HTTP") { _, _ -> tab.go(url, false) }.show()
 }

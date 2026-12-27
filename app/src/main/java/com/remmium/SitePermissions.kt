@@ -22,7 +22,7 @@ class SitePermissions(private val activity: MainActivity) {
 
     fun media(tab: BrowserTab, request: PermissionRequest) {
         val recognized = request.resources.filter { it == PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
-        if (recognized.isEmpty() || activity.current !== tab || !request.origin.toString().startsWith("https://")) { request.deny(); return }
+        if (recognized.isEmpty() || activity.current !== tab || tab.privateTab && activity.incognitoLock.locked || !request.origin.toString().startsWith("https://")) { request.deny(); return }
         activeRequest?.deny()
         activeRequest = request
         val origin = request.origin.toString()
@@ -55,7 +55,7 @@ class SitePermissions(private val activity: MainActivity) {
     }
 
     fun location(tab: BrowserTab, origin: String, callback: GeolocationPermissions.Callback) {
-        if (activity.current !== tab || !origin.startsWith("https://")) { callback.invoke(origin, false, false); return }
+        if (activity.current !== tab || tab.privateTab && activity.incognitoLock.locked || !origin.startsWith("https://")) { callback.invoke(origin, false, false); return }
         ask(tab, origin, "location", listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) { allowed ->
             callback.invoke(origin, allowed, false)
         }
@@ -68,7 +68,7 @@ class SitePermissions(private val activity: MainActivity) {
             "allow" -> runtime(permissions, result)
             else -> {
                 dialog?.dismiss()
-                dialog = AlertDialog.Builder(activity).setTitle("Site permission")
+                dialog = BrowserAlert(activity).setTitle("Site permission")
                     .setMessage("$origin wants to use your $kind.")
                     .setNegativeButton("Block") { _, _ -> save(tab, origin, kind, "deny"); result(false) }
                     .setPositiveButton("Allow") { _, _ -> save(tab, origin, kind, "allow"); runtime(permissions, result) }

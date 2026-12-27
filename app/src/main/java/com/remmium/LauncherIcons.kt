@@ -69,7 +69,7 @@ object LauncherIcons {
             button.id
         }
         choices.check(ids[selected(activity) - 1])
-        AlertDialog.Builder(activity).setTitle("App icon").setView(ScrollView(activity).apply { addView(choices) })
+        BrowserAlert(activity).setTitle("App icon").setView(ScrollView(activity).apply { addView(choices) })
             .setNegativeButton("Cancel", null).setPositiveButton("Apply") { _, _ ->
                 val choice = ids.indexOf(choices.checkedRadioButtonId) + 1
                 activity.persist()

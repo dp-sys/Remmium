@@ -113,3 +113,37 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Full-screen Downloads live progress and every state-dependent action, Bookmarks folders/entries, History Clear, Filters toggle/remove/add/update, Blocked elements undo and empty screens — untested
 - Context menu link/image actions, media quality/audio/subtitles/download/record/cancel, element picker controls, Find previous/next/close, QR scan result and QR preview with black-on-white margin — untested
 - Large fonts, narrow landscape, keyboard, system Back, rotation and cutout insets for pages, sheets, dialog forms and scanner — untested
+
+## 1.1.8 video colors and compact navigation
+- 1.1.7: user reports negative-looking fullscreen video and missing embedded media overlay on some sites — fail
+- Dark theme with inline/fullscreen video, cross-origin and inherited-origin iframes, hidden video rendered into canvas/WebGL, pause/resume and exit fullscreen; verify normal video colors and dark page restoration — untested
+- Play different videos and confirm only the latest gets its icon; check Media menu fallback on a page with network media but no player event, DRM/YouTube restrictions and no automatic icon on unplayed media — untested
+- Check 28dp-minimum address bar, 34dp bottom bar, reduced menu tiles, unchanged actions, normal/purple incognito icon color and opening/closing/swipe transitions — untested
+- Search from homepage, go back/home/new tab and verify empty center search. Tap tab count, long press for new same-mode tab, swipe left/right and verify adjacent same-mode selection/animation — untested
+- Pencil menu order: move via drag/arrows, Save, restart, swipe pages, cancel edits, export/restore Settings and ensure all actions plus Exit/Close remain — untested
+
+## 1.1.9 insets and embedded downloads
+- 1.1.8: user supplied screenshots showing excess space below a website bottom navigation bar and reported embedded downloads returning HTTP 403 — fail
+- Compare websites with fixed bottom navigation and CSS safe-area padding; check gesture/three-button system navigation, landscape/cutouts, keyboard and fullscreen exit. No duplicate bottom area — untested
+- Play and download a permitted cross-origin embedded progressive video, HLS or DASH stream. Verify original/frame/top source context, actual captured Referer/Origin, URL-scoped cookies, manifest redirects and segment downloads. Region-restricted servers should show the actual restriction — untested
+- On a permitted stream where native GET receives 403, verify live-frame fallback handles manifest, segment and open AES-128 key, strict byte ranges, pause/resume and closed source page. Check `adb logcat -s RemmiumTransfer:I` for redacted statuses; no cookie values — untested
+- Retry a saved 1.1.8 transfer; verify existing settings and data survive and Refresh opens the containing page where available — untested
+
+## 1.2.0 sessions, downloads and browser settings
+- Upgrade over 1.1.9; old completed private records disappear without deleting saved files. Download in incognito, verify only current-session incomplete transfers are visible and completion removes the record; close/reopen private session cannot reveal prior downloads. Normal downloads remain intact — untested
+- Toggle Incognito in menu once to create, again to close all, including when normal tabs coexist. Switch modes and close individual/all tabs in the same sheet without reopening animation; check separate-window handoff — untested
+- Downloads: small filename, speed/size metrics, progress bars, inline Pause/Resume/Retry/Stop, pause and resume all visible tasks, unknown totals, offline/storage pause and existing action menu — untested
+- Media sheet loops an indeterminate indicator until validated qualities/tracks are ready; test success, unknown size, HTTP error, unsupported media, cancel, live and multiple-quality options — untested
+- Default menu order, larger pencil, 1–3 rows and 3–5 columns, custom order migration, settings backup/restore and retaining all actions plus Exit/Close — untested
+- Bookmark checkbox saves matching shortcut name and URL; address shows title/URL at rest and URL on focus, search/autocomplete still navigates. Set zoom 50, 100/reset, 150 on existing and new tabs — untested
+
+## 1.2.1 recent-apps tab recovery
+- Open multiple normal and incognito pages, select a private page, switch to other apps for an hour, then return via Recents. Verify both sets, order, selected mode and page remain available — untested
+- Enable Android's Don't keep activities option or let the background process be reclaimed; return via Recents and verify selected URLs restore, incognito downloads remain session-scoped and normal data stays intact — untested
+- Check WebView renderer termination, including fullscreen, with multiple tabs; pages should remain in their tab positions and reload when selected. Repeated renderer failures remain manually reloadable — untested
+- Explicitly close individual tabs, close all incognito tabs, Exit and dismiss the task from Recents; a new private session must start empty. Verify separate-process and restricted private-mode fallback — untested
+
+## 1.2.2 incognito lock and filter updates
+- Confirm lock is off by default. Enable using Android biometrics/credential, cancel or fail authentication, enter incognito, switch normal/private, background with private page/dialog/fullscreen and return via Recents. Verify content is concealed until authentication and normal/close-all actions remain available — untested
+- Check Android 8–10 screen-lock fallback, missing screen lock, activity/process restoration and separate private window; disabling requires confirmation and backup restoration does not change the device-local lock — untested
+- Verify filter auto-update is off on fresh and upgraded installs; existing caches keep working, missing lists initially download, manual Update works, enabling schedules refresh and disabling cancels it. Verify Settings backup preserves the filter preference — untested

@@ -30,8 +30,10 @@ object DashSegments {
         }.replace("\u0001", "$")
     }
 
-    fun plan(resource: MediaResource, representation: String, type: String): SegmentPlan {
-        val root = ManifestReader.document(MediaHttp.text(resource))
+    suspend fun plan(input: MediaResource, representation: String, type: String, requests: StreamRequests): SegmentPlan {
+        val manifest = requests.manifest(input)
+        val resource = manifest.resource
+        val root = ManifestReader.document(manifest.text)
         check(!ManifestReader.protectedDash(root)) { "DRM-protected DASH is not supported" }
         val live = root.attr("type") == "dynamic"
         val rootBase = base(resource.url, root)
@@ -106,7 +108,13 @@ object DashSegments {
                 val initialization = segmentBase?.children("Initialization")?.firstOrNull()
                 val initRange = initialization?.attr("range")?.let { range(it) }
                 val indexRange = segmentBase?.attr("indexRange")?.let { range(it) }
-                val indexed = if (initRange != null && indexRange != null) try { DashIndex.segments(resource.forUrl(repBase), indexRange) } catch (e: ExpiredLink) { throw e } catch (_: Exception) { emptyList() } else emptyList()
+                val indexed = if (initRange != null && indexRange != null) try {
+                    DashIndex.segments(resource.forUrl(repBase), indexRange, requests)
+                } catch (e: HttpTransferFailure) { throw e }
+                catch (e: InvalidMediaResponse) { if (e.message.orEmpty().startsWith("HTTP ")) throw e else emptyList() }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: OfflineTransfer) { throw e }
+                catch (_: Exception) { emptyList() } else emptyList()
                 if (indexed.isNotEmpty()) {
                     add("init", initialization?.attr("sourceURL").orEmpty(), initRange)
                     indexed.forEachIndexed { i, bytes -> add("sidx:$i:${bytes.start}", "", bytes) }

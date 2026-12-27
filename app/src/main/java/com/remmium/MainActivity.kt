@@ -27,8 +27,12 @@ open class MainActivity : Activity() {
     private var lastIncognito: BrowserTab? = null
     var otherModeCount = 0
         private set
-    private data class RetainedIncognito(val urls: List<String>, val selected: Int, val active: Boolean, val session: PrivateSession.State?, val otherCount: Int)
+    private data class RetainedTask(val privateTabs: TaskTabs.PrivateTabs?, val otherCount: Int)
     private var retainingIncognito = false
+    private var foreground = false
+    internal val isForeground get() = foreground
+    internal val incognitoLock by lazy { IncognitoLock(this) }
+    internal fun hasPrivateSelection() = ::current.isInitialized && current.privateTab
     private var fullView: View? = null
     private var fullCallback: WebChromeClient.CustomViewCallback? = null
     private var fullDownload: View? = null
@@ -56,8 +60,10 @@ open class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val retained = lastNonConfigurationInstance as? RetainedIncognito
-        otherModeCount = retained?.otherCount ?: 0
+        val retained = lastNonConfigurationInstance as? RetainedTask
+        val privateTabs = retained?.privateTabs ?: TaskTabs.restore(this, savedInstanceState)
+        if (privateTabs == null) TaskTabs.clear(this)
+        otherModeCount = retained?.otherCount ?: savedInstanceState?.getInt("otherModeCount") ?: 0
         store = BrowserStore(this)
         // The previous off-by-default switch prevented dark content from following the theme.
         if (!store.flag("darkThemeMigrated")) {
@@ -75,9 +81,14 @@ open class MainActivity : Activity() {
         darkTheme = dark
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
+        // The address and search boxes can contain private URLs or queries.
+        binding.address.isSaveEnabled = false
+        binding.startSearch.isSaveEnabled = false
         setContentView(binding.root)
         elementPicker = ElementPicker(this)
-        privacy = PrivateSession(this, retained?.session)
+        privacy = PrivateSession(this, privateTabs?.session)
+        if (!privateWindow && (!privacy.separateWindow || savedInstanceState == null && retained == null && !intent.hasExtra("otherModeCount")))
+            Downloads.endAbandonedPrivateSessions(privateTabs?.session?.downloadSession)
         sitePermissions = SitePermissions(this)
         library = LibraryDb(this)
         libraryUi = LibraryUi(this)
@@ -94,43 +105,38 @@ open class MainActivity : Activity() {
                 }
             })
         }
-        binding.root.setOnApplyWindowInsetsListener { v, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val safe = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime())
-                v.setPadding(safe.left, safe.top, safe.right, safe.bottom)
-            } else v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
-        }
+        Ui.insets(binding.root)
         window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         binding.address.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_GO) { navigate(binding.address.text.toString()); true } else false
         }
         binding.address.setOnItemClickListener { _, _, _, _ -> navigate(binding.address.text.toString()) }
+        binding.address.setOnFocusChangeListener { _, focused ->
+            if (::current.isInitialized) renderAddress(focused)
+        }
         binding.startSearch.setOnEditorActionListener { _, _, _ -> navigate(binding.startSearch.text.toString()); true }
-        binding.reload.setOnClickListener { if (current.progress < 100) current.web.stopLoading() else current.web.reload() }
+        binding.reload.setOnClickListener { if (current.progress < 100) current.web.stopLoading() else if (!current.loadDeferred()) current.web.reload() }
         binding.back.setOnClickListener { backPage() }
         binding.forward.setOnClickListener { if (current.web.canGoForward()) current.web.goForward() }
         binding.home.setOnClickListener { current.go("about:blank") }
         binding.tabs.setOnClickListener { showTabs() }
+        binding.tabs.setOnLongClickListener { newTab(); animateTabContent(1); true }
+        TabGestures.bind(binding.tabs) { direction -> switchAdjacentTab(direction) }
         binding.menu.setOnClickListener { menu() }
         binding.startQr.setOnClickListener { startActivityForResult(Intent(this, QrActivity::class.java), 940) }
         binding.security.setOnClickListener { notice((if (current.privateTab) "Incognito · " else "") + if (current.secure) "Verified HTTPS connection" else "Connection is not verified as secure") }
         binding.blocked.setOnClickListener { FilterUi(this).show() }
         val saved = if (privateWindow) emptyList() else store.restore()
         val selected = store.selected
-        if (privateWindow && !retained?.urls.isNullOrEmpty()) {
-            retained!!.urls.forEach { newTab(it, privateTab = true) }
-            select(tabs[retained.selected.coerceIn(tabs.indices)])
-        } else if (saved.isEmpty()) newTab(privateTab = privateWindow) else {
-            saved.forEach { newTab(it, privateTab = false) }
-            select(tabs[selected.coerceIn(tabs.indices)])
+        fun restoreTabs(urls: List<String>, privateMode: Boolean, selectedIndex: Int): BrowserTab? {
+            val restored = urls.map { url -> BrowserTab(this, privateMode).also { tabs.add(it); it.deferLoad(url); it.web.onPause() } }
+            return restored.getOrNull(selectedIndex.coerceIn(0, (restored.size - 1).coerceAtLeast(0)))
         }
-        if (!privateWindow && retained != null && retained.urls.isNotEmpty()) {
-            val restored = retained.urls.map { newTab(it, privateTab = true, background = true) }
-            lastIncognito = restored[retained.selected.coerceIn(restored.indices)]
-            if (retained.active) select(lastIncognito!!)
-        }
-        if (retained == null) handleIntent(intent, true)
+        if (!privateWindow) lastNormal = restoreTabs(saved.ifEmpty { listOf("about:blank") }, false, selected)
+        if (privateTabs != null) lastIncognito = restoreTabs(privateTabs.urls, true, privateTabs.selected)
+        val initial = if (privateWindow || privateTabs?.active == true) lastIncognito ?: lastNormal else lastNormal
+        if (initial != null) select(initial) else newTab(privateTab = privateWindow)
+        if (retained == null && savedInstanceState == null) handleIntent(intent, true)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { backPage() }
     }
 
@@ -142,8 +148,8 @@ open class MainActivity : Activity() {
             if (initial) current.go(url) else newTab(url, privateTab = true)
         }
         if (privateWindow && intent.getBooleanExtra("closeIncognito", false)) { closeAllIncognito(); return }
-        if (intent.getBooleanExtra("showTabSets", false)) showTabs()
-        if (intent.getBooleanExtra("downloads", false)) DownloadsUi(this).show()
+        if (intent.getBooleanExtra("showTabSets", false)) showTabs(!intent.getBooleanExtra("tabSheetNoAnimation", false))
+        if (intent.getBooleanExtra("downloads", false) && !(hasPrivateSelection() && incognitoLock.locked)) DownloadsUi(this).show()
         val target = intent.dataString ?: intent.getStringExtra(android.app.SearchManager.QUERY)
         if (!target.isNullOrBlank()) navigate(target)
     }
@@ -162,8 +168,10 @@ open class MainActivity : Activity() {
     fun modeCount(privateMode: Boolean) = if (privacy.separateWindow && privateMode || privateWindow && !privateMode) otherModeCount else tabs.count { it.privateTab == privateMode }
     fun lastTab(privateMode: Boolean) = (if (privateMode) lastIncognito else lastNormal)?.takeIf { it in tabs } ?: tabs.lastOrNull { it.privateTab == privateMode }
 
-    fun select(tab: BrowserTab) {
+    fun select(tab: BrowserTab, loadDeferred: Boolean = true) {
+        if (tab !in tabs) return
         elementPicker.close()
+        if (!::current.isInitialized || current !== tab) { binding.startSearch.clearFocus(); binding.startSearch.setText("") }
         if (::current.isInitialized && current in tabs) {
             if (fullView != null) exitFullscreen()
             if (current !== tab && privacy.restrictedMode && current.privateTab) current.web.stopLoading()
@@ -172,16 +180,66 @@ open class MainActivity : Activity() {
         binding.webContainer.removeAllViews()
         current = tab
         if (tab.privateTab) lastIncognito = tab else lastNormal = tab
+        incognitoLock.selected(tab.privateTab)
         privacy.selected(tab)
         binding.webContainer.addView(tab.web)
-        tab.web.onResume()
+        if (!tab.privateTab || !incognitoLock.locked) {
+            tab.web.onResume()
+            if (foreground && loadDeferred) tab.loadDeferred()
+        } else tab.web.onPause()
         binding.address.clearFocus()
         updateSuggestions()
         libraryUi.renderShortcuts()
         refresh(tab)
     }
 
-    fun close(tab: BrowserTab) {
+    fun recoverRenderer(tab: BrowserTab, crashed: Boolean) {
+        val index = tabs.indexOf(tab)
+        if (index < 0) return
+        val wasCurrent = current === tab
+        if (wasCurrent && fullView != null) exitFullscreen(rendererGone = true)
+        elementPicker.close(tab)
+        binding.webContainer.removeView(tab.web)
+        tab.destroy()
+        if (isFinishing || isDestroyed) { tabs.removeAt(index); return }
+        val replacement = BrowserTab(this, tab.privateTab)
+        replacement.deferLoad(tab.url, tab.title)
+        replacement.rendererRecoveries = tab.rendererRecoveries + if (crashed) 1 else 0
+        tabs[index] = replacement
+        if (lastNormal === tab) lastNormal = replacement
+        if (lastIncognito === tab) lastIncognito = replacement
+        if (wasCurrent) {
+            current = replacement
+            select(replacement, loadDeferred = false)
+            if (foreground && replacement.rendererRecoveries <= 1) binding.root.post {
+                if (foreground && !isDestroyed && current === replacement && (!replacement.privateTab || !incognitoLock.locked)) replacement.loadDeferred()
+            } else if (foreground) notice("Page renderer stopped. Tap Reload to reopen the page.")
+        } else {
+            replacement.web.onPause()
+            privacy.selected(current)
+        }
+        persist()
+    }
+
+    private fun switchAdjacentTab(direction: Int) {
+        val modeTabs = tabs.filter { it.privateTab == current.privateTab }
+        val next = modeTabs.getOrNull(modeTabs.indexOf(current) + direction) ?: return
+        select(next)
+        persist()
+        animateTabContent(direction)
+    }
+
+    private fun animateTabContent(direction: Int) {
+        val content = binding.content
+        content.animate().cancel()
+        content.translationX = 0f; content.alpha = 1f
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
+        content.translationX = dips(20).toFloat() * direction
+        content.alpha = .88f
+        content.animate().translationX(0f).alpha(1f).setDuration(170).start()
+    }
+
+    fun close(tab: BrowserTab, keepTabSheet: Boolean = false) {
         if (tab !in tabs) return
         val wasCurrent = current === tab
         if (wasCurrent && fullView != null) exitFullscreen()
@@ -193,18 +251,18 @@ open class MainActivity : Activity() {
         if (lastNormal === tab) lastNormal = null
         if (lastIncognito === tab) lastIncognito = null
         privacy.clearIfEnded()
-        if (tabs.none { it.privateTab }) sitePermissions.clearPrivate()
+        if (tabs.none { it.privateTab }) { TaskTabs.clear(this); sitePermissions.clearPrivate() }
         if (wasCurrent) {
             val next = lastTab(tab.privateTab) ?: if (tab.privateTab) lastTab(false) else null
             if (next != null) { current = next; select(next) }
-            else if (privateWindow) { privacy.returnNormal(true); return }
+            else if (privateWindow) { privacy.returnNormal(true, keepTabSheet); return }
             else newTab(privateTab = false)
         }
         refresh(current)
         persist()
     }
 
-    fun closeAllIncognito() {
+    fun closeAllIncognito(keepTabSheet: Boolean = false) {
         val privateTabs = tabs.filter { it.privateTab }
         if (privateTabs.isEmpty()) return
         if (current.privateTab && fullView != null) exitFullscreen()
@@ -212,13 +270,24 @@ open class MainActivity : Activity() {
         val previous = current
         privateTabs.forEach { binding.webContainer.removeView(it.web); it.destroy(); tabs.remove(it) }
         lastIncognito = null
-        privacy.clearIfEnded(); sitePermissions.clearPrivate()
-        if (privateWindow) { privacy.returnNormal(true); return }
+        privacy.clearIfEnded(); TaskTabs.clear(this); sitePermissions.clearPrivate()
+        if (privateWindow) { privacy.returnNormal(true, keepTabSheet); return }
         if (previous.privateTab) {
             val next = lastTab(false)
             if (next != null) { current = next; select(next) } else newTab(privateTab = false)
         }
         refresh(current); persist()
+    }
+
+    fun toggleIncognito() {
+        if (modeCount(true) == 0) privacy.open()
+        else if (privacy.separateWindow) privacy.closeWindow()
+        else closeAllIncognito()
+    }
+
+    internal fun leaveLockedIncognito() {
+        if (privateWindow) privacy.returnNormal(false)
+        else lastTab(false)?.let { select(it); persist() } ?: newTab(privateTab = false)
     }
 
     fun persist() {
@@ -227,18 +296,38 @@ open class MainActivity : Activity() {
         store.save(normal.map { it.url }, normal.indexOf(lastNormal ?: current).coerceAtLeast(0))
     }
 
-    override fun onPause() { persist(); super.onPause() }
-    override fun onResume() { super.onResume(); if (::store.isInitialized && !privateWindow) Downloads.schedule() }
+    override fun onPause() { foreground = false; incognitoLock.background(); persist(); super.onPause() }
+    override fun onResume() {
+        super.onResume()
+        foreground = true
+        retainingIncognito = false
+        if (::current.isInitialized) {
+            incognitoLock.selected(current.privateTab)
+            if (!current.privateTab || !incognitoLock.locked) { current.web.onResume(); current.loadDeferred() }
+        }
+        if (::store.isInitialized && !privateWindow) Downloads.schedule()
+    }
+    private fun privateSnapshot(): TaskTabs.PrivateTabs? {
+        val privateTabs = tabs.filter { it.privateTab }
+        if (privateTabs.isEmpty()) return null
+        return TaskTabs.PrivateTabs(privateTabs.map { it.url }, privateTabs.indexOf(lastIncognito).coerceAtLeast(0), current.privateTab, privacy.retainedState())
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        persist()
+        outState.putInt("otherModeCount", otherModeCount)
+        retainingIncognito = privateSnapshot()?.let { TaskTabs.save(this, outState, it) } == true
+        super.onSaveInstanceState(outState)
+    }
     override fun onRetainNonConfigurationInstance(): Any {
-        val privateTabs = if (privacy.restrictedMode) emptyList() else tabs.filter { it.privateTab }
-        retainingIncognito = privateTabs.isNotEmpty()
-        return RetainedIncognito(privateTabs.map { it.url }, privateTabs.indexOf(lastIncognito).coerceAtLeast(0), current.privateTab, privacy.retainedState().takeIf { retainingIncognito }, otherModeCount)
+        val snapshot = privateSnapshot()
+        retainingIncognito = snapshot != null
+        return RetainedTask(snapshot, otherModeCount)
     }
     override fun onDestroy() {
         elementPicker.close()
         binding.webContainer.removeAllViews()
         tabs.forEach { it.destroy() }; tabs.clear()
-        if (!retainingIncognito) privacy.clearIfEnded()
+        if (isFinishing || !retainingIncognito) { privacy.clearIfEnded(); TaskTabs.clear(this) }
         backup.close()
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE) && WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST))
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(null)
@@ -258,8 +347,10 @@ open class MainActivity : Activity() {
 
     fun refresh(tab: BrowserTab) {
         if (!::current.isInitialized || current !== tab) return
-        if (!binding.address.hasFocus()) binding.address.setText(if (tab.url == "about:blank") "" else tab.url)
-        binding.startPage.visibility = if (tab.url == "about:blank") View.VISIBLE else View.GONE
+        if (!binding.address.hasFocus()) renderAddress(false)
+        val home = tab.url == "about:blank"
+        if (home && binding.startPage.visibility != View.VISIBLE) binding.startSearch.setText("")
+        binding.startPage.visibility = if (home) View.VISIBLE else View.GONE
         binding.progress.progress = tab.progress
         binding.progress.alpha = if (tab.progress == 100) 0f else 1f
         binding.reload.setImageResource(if (tab.progress == 100) R.drawable.ic_reload else R.drawable.ic_close)
@@ -270,13 +361,21 @@ open class MainActivity : Activity() {
         val tabColor = uiColor(if (tab.privateTab) R.attr.uiIncognito else R.attr.uiText)
         binding.tabCount.setTextColor(tabColor)
         binding.tabCount.background = Ui.rounded(this, android.graphics.Color.TRANSPARENT, 6, tabColor)
-        binding.tabs.contentDescription = "${if (tab.privateTab) "Incognito" else "Normal"} tabs (${modeCount(tab.privateTab)})"
+        binding.tabs.contentDescription = "${if (tab.privateTab) "Incognito" else "Normal"} tabs (${modeCount(tab.privateTab)}). Long press for new tab, swipe to switch tabs."
         binding.startQr.visibility = if (tab.url == "about:blank") View.VISIBLE else View.GONE
         binding.address.hint = if (tab.privateTab) "Incognito · Search or enter URL" else "Search or enter URL"
         binding.blocked.text = tab.blocked.get().toString()
         binding.blocked.visibility = if (tab.blocked.get() > 0) View.VISIBLE else View.GONE
         binding.back.alpha = if (tab.web.canGoBack()) 1f else .4f
         binding.forward.alpha = if (tab.web.canGoForward()) 1f else .4f
+    }
+
+    private fun renderAddress(editing: Boolean) {
+        val url = current.url.takeUnless { it == "about:blank" }.orEmpty()
+        val title = current.title.takeIf { url.isNotBlank() && it.isNotBlank() && it != "New tab" && it != url }
+        val value = if (editing || title == null) url else "$title  ||  $url"
+        binding.address.setText(value, false)
+        if (editing) binding.address.selectAll() else binding.address.setSelection(0)
     }
 
     private fun backPage() {
@@ -288,9 +387,11 @@ open class MainActivity : Activity() {
     override fun onBackPressed() = backPage()
 
     fun fullscreen(view: View, callback: WebChromeClient.CustomViewCallback) {
+        if (hasPrivateSelection() && incognitoLock.locked) { callback.onCustomViewHidden(); return }
         fullView?.let { exitFullscreen() }
         fullView = view
         fullCallback = callback
+        current.fullscreenContent(true)
         current.media.fullscreen(true)
         binding.addressRow.visibility = View.GONE
         binding.progress.visibility = View.GONE
@@ -309,14 +410,15 @@ open class MainActivity : Activity() {
         } else window.decorView.systemUiVisibility = 5894
     }
     fun refreshMediaOverlay(tab: BrowserTab) {
+        tab.mediaContentChanged()
         if (::current.isInitialized && current === tab) fullDownload?.visibility = if (tab.media.hasPlayedVideo) View.VISIBLE else View.GONE
     }
-    fun exitFullscreen() {
-        if (::current.isInitialized) current.media.fullscreen(false)
+    fun exitFullscreen(rendererGone: Boolean = false) {
+        if (::current.isInitialized && !rendererGone) { current.media.fullscreen(false); current.fullscreenContent(false) }
         fullView?.let { binding.content.removeView(it) }
         fullDownload?.let { binding.content.removeView(it) }; fullDownload = null
         fullView = null
-        fullCallback?.onCustomViewHidden()
+        if (!rendererGone) fullCallback?.onCustomViewHidden()
         fullCallback = null
         binding.addressRow.visibility = View.VISIBLE
         binding.progress.visibility = View.VISIBLE
@@ -325,7 +427,10 @@ open class MainActivity : Activity() {
         window.decorView.systemUiVisibility = if (darkTheme) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
     }
 
-    fun showTabs() = TabSets(this).show()
+    fun showTabs(animate: Boolean = true) {
+        if (hasPrivateSelection() && incognitoLock.locked) incognitoLock.requestIfLocked()
+        else TabSets(this).show(animate = animate)
+    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -338,6 +443,7 @@ open class MainActivity : Activity() {
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (incognitoLock.result(requestCode, resultCode)) return
         sitePermissions.activityResult(requestCode, resultCode, data)
         backup.result(requestCode, resultCode, data)
         DownloadFolder.result(this, requestCode, resultCode, data)

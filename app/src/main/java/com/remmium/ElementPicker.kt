@@ -48,8 +48,8 @@ class ElementPicker(private val activity: MainActivity) {
             target.applyCosmetic()
         }
     }
-    fun close() {
-        tab?.web?.evaluateJavascript("window.__remmiumPicker?.close()", null)
+    fun close(rendererGone: BrowserTab? = null) {
+        tab?.takeUnless { it === rendererGone }?.web?.evaluateJavascript("window.__remmiumPicker?.close()", null)
         controls?.let { activity.binding.content.removeView(it) }
         tab = null; controls = null
     }

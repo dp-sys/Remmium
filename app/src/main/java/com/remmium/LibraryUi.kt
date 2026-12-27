@@ -46,7 +46,7 @@ class LibraryUi(private val activity: MainActivity) {
         page.action("Back") { page.leave() }
         page.action("Add") { dialog.dismiss(); edit("bookmark", folder = folder) }
         if (folder.isNotBlank()) panel.addView(Ui.row(activity, "Remove folder", destructive = true) {
-                AlertDialog.Builder(activity).setTitle("Remove folder?").setMessage("Bookmarks in this folder move to Bookmarks.")
+                BrowserAlert(activity).setTitle("Remove folder?").setMessage("Bookmarks in this folder move to Bookmarks.")
                     .setNegativeButton("Cancel", null).setPositiveButton("Remove") { _, _ -> db.removeFolder(folder); dialog.dismiss(); bookmarks() }.show().getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(activity.uiColor(R.attr.uiDelete))
         })
         if (records.isEmpty()) panel.addView(Ui.empty(activity, "No bookmarks", R.drawable.ic_bookmark))
@@ -67,7 +67,7 @@ class LibraryUi(private val activity: MainActivity) {
 
     private fun newFolder() {
         val input = Ui.field(activity, "Folder name")
-        AlertDialog.Builder(activity).setTitle("New bookmark folder").setView(Ui.fieldPanel(activity, input)).setNegativeButton("Cancel", null)
+        BrowserAlert(activity).setTitle("New bookmark folder").setView(Ui.fieldPanel(activity, input)).setNegativeButton("Cancel", null)
             .setPositiveButton("Create") { _, _ -> db.folder(input.text.toString()); bookmarks() }.show()
     }
 
@@ -82,12 +82,16 @@ class LibraryUi(private val activity: MainActivity) {
             setSelection(folders.indexOf(entry?.folder ?: folder).coerceAtLeast(0))
         }
         if (kind == "bookmark") panel.addView(selector)
-        AlertDialog.Builder(activity).setTitle(if (kind == "bookmark") "Bookmark" else "Start page shortcut").setView(Ui.scroll(activity, panel))
+        val addShortcut = CheckBox(activity).apply { text = "Add to shortcut" }
+        if (kind == "bookmark") panel.addView(addShortcut)
+        BrowserAlert(activity).setTitle(if (kind == "bookmark") "Bookmark" else "Start page shortcut").setView(Ui.scroll(activity, panel))
             .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
                 val value = url.text.toString().trim().let { if (it.contains("://")) it else "https://$it" }
                 val parsed = Uri.parse(value)
                 if (parsed.scheme !in listOf("https", "http") || parsed.host.isNullOrBlank()) { activity.notice("Invalid web URL"); return@setPositiveButton }
-                db.add(kind, title.text.toString().ifBlank { parsed.host.orEmpty() }, value, if (kind == "bookmark") folders[selector.selectedItemPosition] else "", entry?.id)
+                val savedTitle = title.text.toString().ifBlank { parsed.host.orEmpty() }
+                db.add(kind, savedTitle, value, if (kind == "bookmark") folders[selector.selectedItemPosition] else "", entry?.id)
+                if (kind == "bookmark" && addShortcut.isChecked) db.add("shortcut", savedTitle, value, id = db.entries("shortcut").firstOrNull { it.url == value }?.id)
                 renderShortcuts()
                 activity.notice("Saved")
             }.show()

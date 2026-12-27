@@ -5,16 +5,9 @@ import java.nio.ByteOrder
 
 object DashIndex {
     // ISO BMFF sidx stores referenced subsegments relative to the end of the box.
-    fun segments(resource: MediaResource, index: ByteRange, depth: Int = 0): List<ByteRange> {
+    suspend fun segments(resource: MediaResource, index: ByteRange, requests: StreamRequests, depth: Int = 0): List<ByteRange> {
         require(depth < 4 && index.end - index.start < 4_194_304)
-        val bytes = MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers)
-            .header("Range", "bytes=${index.start}-${index.end}").header("Accept-Encoding", "identity").build()).execute().use { response ->
-            TransferResponse.verify(response)
-            check(response.code == 206 && response.header("Content-Range").orEmpty().startsWith("bytes ${index.start}-${index.end}/"))
-            val source = response.body!!.source()
-            check(!source.request(4_194_305))
-            source.readByteArray()
-        }
+        val bytes = requests.bytes(resource, index, 4_194_304, "DASH index").first
         val data = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
         while (data.remaining() >= 8) {
             val start = data.position()
@@ -46,7 +39,7 @@ object DashIndex {
                 val last = Math.addExact(position, length - 1)
                 val range = ByteRange(position, last)
                 data.int; data.int
-                if (ref ushr 31 == 1) result.addAll(segments(resource, range, depth + 1)) else result.add(range)
+                if (ref ushr 31 == 1) result.addAll(segments(resource, range, requests, depth + 1)) else result.add(range)
                 position = Math.addExact(last, 1)
             }
             return result

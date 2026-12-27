@@ -27,21 +27,29 @@ object Downloads {
         if (::db.isInitialized) return
         context = value.applicationContext
         db = DownloadDb(context)
-        if (recover) db.recover()
+        if (recover) {
+            db.recover()
+            cleanupPrivateHistory()
+        }
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW))
     }
 
     fun enqueue(spec: TransferSpec, refresh: Long? = null): Long {
-        val id = if (refresh != null) {
-            db.replace(refresh, spec); refresh
+        val eligible = eligibleRefresh(refresh, spec)
+        val id = if (eligible != null) {
+            db.replace(eligible, spec); eligible
         } else db.insert(spec)
         schedule()
         return id
     }
 
-    fun inlineImage(name: String, bytes: ByteArray, mime: String) {
-        val spec = TransferSpec(name, MediaResource("about:blank", MediaKind.BLOB, size = bytes.size.toLong(), mime = mime))
+    private fun eligibleRefresh(refresh: Long?, spec: TransferSpec): Long? = refresh?.takeIf { id ->
+        db.get(id)?.let { it.spec.privateDownload == spec.privateDownload && (!spec.privateDownload || it.spec.privateSession == spec.privateSession) && it.state in listOf("failed", "expired", "paused", "canceled") } == true
+    }
+
+    fun inlineImage(name: String, bytes: ByteArray, mime: String, privateTab: Boolean = false, session: String = "") {
+        val spec = TransferSpec(name, MediaResource("about:blank", MediaKind.BLOB, size = bytes.size.toLong(), mime = mime), privateDownload = privateTab, privateSession = session)
         val id = db.insert(spec, "receiving")
         val directory = DownloadStorage.folder(context, id)
         try {
@@ -54,9 +62,10 @@ object Downloads {
         }
     }
 
-    fun blob(detector: MediaDetector, selection: MediaSelection, refresh: Long? = null, privateTab: Boolean = false) {
-        val spec = TransferSpec.from(selection, privateTab)
-        val id = if (refresh != null) { db.replace(refresh, spec, "receiving"); refresh } else db.insert(spec, "receiving")
+    fun blob(detector: MediaDetector, selection: MediaSelection, refresh: Long? = null, privateTab: Boolean = false, session: String = "") {
+        val spec = TransferSpec.from(selection, privateTab).copy(privateSession = session)
+        val eligible = eligibleRefresh(refresh, spec)
+        val id = if (eligible != null) { db.replace(eligible, spec, "receiving"); eligible } else db.insert(spec, "receiving")
         val token = UUID.randomUUID().toString()
         val file = File(DownloadStorage.folder(context, id), "blob")
         file.delete()
@@ -98,6 +107,7 @@ object Downloads {
 
     fun schedule() {
         if (DownloadNetwork.offline(context)) pauseOfflineQueue()
+        cleanupPrivateHistory()
         if (db.queued().isEmpty()) return
         if (Build.VERSION.SDK_INT >= 34) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
@@ -121,9 +131,10 @@ object Downloads {
         try {
             while (isActive) {
                 active.entries.removeAll { (id, job) ->
-                    if (job.isCompleted && db.stateOf(id) == "canceled") DownloadStorage.folder(context, id).deleteRecursively()
+                    if (job.isCompleted && db.stateOf(id) in listOf(null, "canceled")) DownloadStorage.folder(context, id).deleteRecursively()
                     job.isCompleted
                 }
+                cleanupPrivateHistory()
                 val limit = BrowserStore(context).prefs.getInt("simultaneous", 3).coerceIn(0, 10)
                 val slots = if (limit == 0) Int.MAX_VALUE else limit - active.size
                 if (slots > 0) db.queued().filterNot { active.containsKey(it.id) }.take(slots).forEach { record ->
@@ -150,12 +161,13 @@ object Downloads {
         }
         active.clear()
         if (offline) pauseOfflineQueue()
+        cleanupPrivateHistory()
     }
     private fun pauseOfflineQueue() {
         db.queued().filter { it.spec.resource.kind != MediaKind.BLOB }.forEach { pauseWithNotice(it.id, OfflineTransfer().message.orEmpty()) }
     }
 
-    fun pause(id: Long) { db.state(id, "paused") }
+    fun pause(id: Long) { db.pauseIfActive(id, "") }
     fun pauseWithNotice(id: Long, reason: String) {
         if (!db.pauseIfActive(id, reason)) return
         android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -168,7 +180,7 @@ object Downloads {
             }
         }
     }
-    fun resume(id: Long) { db.state(id, "queued"); schedule() }
+    fun resume(id: Long) { db.queueIfRetryable(id); schedule() }
     fun stop(id: Long) { if (db.get(id)?.state == "running") db.state(id, "stopping") }
     fun cancel(id: Long) {
         db.state(id, "canceled")
@@ -179,6 +191,22 @@ object Downloads {
         record.result.forEach { DownloadStorage.delete(context, it) }
         DownloadStorage.folder(context, record.id).deleteRecursively()
         db.delete(record.id)
+    }
+
+    fun endPrivateSession(session: String) {
+        if (!::db.isInitialized || session.isBlank()) return
+        db.closePrivateSessions(session)
+        cleanupPrivateHistory()
+    }
+
+    fun endAbandonedPrivateSessions(keep: String?) {
+        db.closePrivateSessions(except = keep)
+        cleanupPrivateHistory()
+    }
+
+    private fun cleanupPrivateHistory() {
+        db.all().filter { record -> record.spec.privateDownload && (record.state == "completed" || record.spec.privateSession.isBlank() && record.state in listOf("paused", "failed", "expired", "canceled")) && record.id !in active }
+            .forEach { record -> if (db.deletePrivateTerminal(record.id)) DownloadStorage.folder(context, record.id).deleteRecursively() }
     }
 
     fun notification(): Notification {

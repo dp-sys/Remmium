@@ -38,16 +38,19 @@ Create in the first commit and keep current:
 
 - Light, dark and follow-system themes with explicit white/charcoal colors, blue accent, purple incognito and red destructive actions. Rounded framework dialogs, shared icon rows and full-screen pages; no new UI dependencies. Settings has an About section showing developer Mariappan, a clickable https://github.com/dp-sys link and the installed release version.
 - App icon setting with the four supplied rounded-corner images only. Icon 1 is the default; chosen launcher icon survives restart. Use optimized icon-sized resources.
-- Top: compact URL bar with progress line, vector security icon, reload/stop and start-page QR scan. It also searches.
-- Bottom: vector Back, Forward, Home, Tabs (rounded count), Menu. Menu is a rounded bottom sheet with five columns, two rows per swipe page and page dots. Exit and Close are in its footer.
+- Top: compact 28dp-minimum address bar with progress line, title and URL at rest, URL-only editing, vector security icon, reload/stop and start-page QR scan. It also searches. Default page zoom is configurable from 50–150% with reset to 100%.
+- Apply safe-area and keyboard padding once at the native root. Dispatch zero for those handled inset types to WebView, including when they change; avoid site-specific layout fixes.
+- Bottom: 34dp bar with vector Back, Forward, Home, Tabs (rounded count), Menu. Long-press the tab count to open a new tab in the current mode; swipe it left/right to select adjacent tabs in that mode. Menu is a compact rounded bottom sheet with configurable 1–3 rows and 3–5 columns (default 2×5), animated pages and page dots. A pencil opens persistent menu ordering. Default first page: Bookmarks, Bookmark page, Add shortcut, Downloads, History, Share, Share url qr, Copy link, Find, Scan QR. Exit and Close are fixed in its footer.
 - Exit closes the browser while preserving normal tab restoration and background downloads.
-- Start page: selected Remmium icon, name, pill search field, editable four-column circular shortcuts, bounded normal-only favicon cache and colored-letter fallback. Settings, downloads, bookmark folders and entries, history, filters and blocked elements use full-screen pages, and tabs use a segmented rounded sheet. Preserve all labels, actions and settings.
-- Bookmarks with folders, add to start page.
+- Start page: selected Remmium icon, name, pill search field that clears after search and returning home, editable four-column circular shortcuts, bounded normal-only favicon cache and colored-letter fallback. Settings, downloads, bookmark folders and entries, history, filters and blocked elements use full-screen pages, and tabs use a segmented rounded sheet. Preserve all labels, actions and settings.
+- Bookmarks with folders, add to start page. Bookmark editor can also save a shortcut using the same name and URL.
 
 ## 4. Browser features
 
 - Tabs, restored after restart. History.
-- Incognito and normal tab sets coexist with a mode switch, separate counts, a clear indicator and Close all incognito tabs. New tabs/links keep the current mode. No incognito history, persistent restore, suggestions or saved form data. Set `IME_FLAG_NO_PERSONALIZED_LEARNING` on the URL bar **and** on web page inputs (override `onCreateInputConnection`). Isolate cookies and storage with WebView multi-profile where supported; otherwise clear them safely without wiping the normal session, and document the limit. Closing the last incognito tab clears the session.
+- Incognito and normal tab sets coexist with a mode switch, separate counts, a clear indicator and Close all incognito tabs. The tab sheet updates in place on mode changes and closing tabs. The menu Incognito button toggles the entire private session. New tabs/links keep the current mode. No incognito history, fresh-launch restore, suggestions or saved form data. Set `IME_FLAG_NO_PERSONALIZED_LEARNING` on the URL bar **and** on web page inputs (override `onCreateInputConnection`). Isolate cookies and storage with WebView multi-profile where supported; otherwise clear them safely without wiping the normal session, and document the limit. Closing the last incognito tab clears the session.
+- Keep both tab sets and their selected tabs when backgrounded, including recovery of the existing recent-apps task after Android reclaims the activity or WebView renderer. Encrypt private recovery state with an Android Keystore key and restrict restoration to Android's saved task state. Closing the private session invalidates its recovery key. Reclaimed pages reload from their saved URLs on selection.
+- Optional device-local incognito lock, off by default. Use platform Android authentication (biometric and device credential on API 30+, screen lock on older versions). Lock after leaving private mode or backgrounding the app, hide the private page, protect the recent-apps preview and require authentication to enable or disable the lock. Preserve normal access and explicit private-session closing. Exclude the lock setting from backups.
 - Clear browsing data by type and time range where WebView allows it.
 - Search engine choice, including custom URL.
 - Default browser support; open links and searches from other apps.
@@ -58,14 +61,14 @@ Create in the first commit and keep current:
 - Per-site switches: ad blocking off, dark content off, desktop mode.
 - Find in page, desktop mode, share, copy link, QR scanner (show the result before opening it). Long-press/right-click link and image context menus with new/background/incognito tabs, copy, share and download/save actions. Direct "Share url qr" menu item generates the current URL's black-on-white QR offline, disabled on the start page.
 - Setting "Request sites in English", on by default: use en-US for `Accept-Language` and `navigator.languages`. No page translation. Sites that pick language by location may ignore this.
-- Dark web content follows the selected browser theme by default, respecting authored themes, the global darkening toggle and the per-site opt-out. Show the dark web content checkbox only when Dark is selected. Apply page-level CSS darkening when JavaScript is available; use native algorithmic darkening when the page cannot be handled by the script. Never apply darkening in light theme or darken sites that are already dark.
+- Dark web content follows the selected browser theme by default, respecting authored themes, the global darkening toggle and the per-site opt-out. Show the dark web content checkbox only when Dark is selected. Recolor page text, backgrounds and borders without inverting rendered pixels; leave video, images, canvas and embedded content unfiltered. Suspend darkening during fullscreen; use native fallback only when page recoloring is unavailable and no video is active. Never apply darkening in light theme or darken sites that are already dark.
 - Selective versioned JSON backup: Settings, Bookmarks, Shortcuts, Filter list URLs, Blocked elements, History (unchecked by default). Disable export with no selections. Restore only included categories, including legacy backups. Never include incognito data or cookies.
 
 ## 5. Ad blocking
 
 - Parse Adblock Plus/EasyList syntax: domain and path rules, exceptions, common options (third-party, resource type, domain=), cosmetic rules. Skip unsupported rules safely.
 - Default lists: `https://easylist.to/easylist/easylist.txt`, `https://filters.adtidy.org/extension/ublock/filters/2.txt`, `https://filters.adtidy.org/extension/ublock/filters/11.txt`, `https://ublockorigin.github.io/uAssets/filters/filters.min.txt`. Migrate existing installs from EasyPrivacy, preserve custom lists and remove duplicates. User can add, toggle, update and remove filter URLs, including GitHub `.txt` links (convert `blob` URLs to raw).
-- Fast indexed matching off the main thread, cached compiled form, periodic updates, keep the last good copy on failure.
+- Fast indexed matching off the main thread, cached compiled form, manual updates and optional launch/periodic updates (off by default), keep the last good copy on failure. Download initial rules for new lists even when auto updates are disabled.
 - Intercept both page and service worker requests. Show a blocked count.
 - Manual element blocker like Brave: "Block element" mode, tap to highlight, widen or narrow selection, preview, confirm. Saved per site, with a list to undo.
 
@@ -75,11 +78,12 @@ On/off setting. When on:
 
 - Show a **very small** download icon only on the most recently played video, including while paused. Move it on playback of a different video and remove it if the video or page disappears. It follows scroll, resize, rotation, iframes and fullscreen. Keep a touch area of at least 32dp.
 - Inject a document-start script into all frames, including cross-origin iframes, using `addDocumentStartJavaScript` and `addWebMessageListener`. Watch `play`/`playing`, new video elements, shadow DOM, `fetch`/XHR and MediaSource.
+- Recover playback in inherited-origin embedded frames and monitor programmatic playback and real videos drawn into 2D/WebGL canvases. The manual Media action can offer detected request candidates if playback messages are unavailable; automatic icons still require confirmed video playback.
 - Combine with native request sniffing in `shouldInterceptRequest` to detect HLS (`.m3u8`), DASH (`.mpd`), progressive MP4/WebM and audio, including URLs without extensions (probe the content type).
 - MSE `blob:` URLs: map to the underlying manifest or media requests of that frame. Real Blob objects: stream out in chunks. If neither works, say so clearly.
 - Reuse cookies, Referer, Origin, User-Agent and other captured headers. Never log them or include them in backups.
 - Filter out ads, tiny clips and individual segments. Match media to the correct player.
-- Tapping the icon opens a sheet: thumbnail, editable file name, **every available resolution** with codec and size, audio track picker, subtitles if present. Exact size when known, otherwise an estimate from bitrate and duration marked `≈`, else "unknown".
+- Tapping the icon opens a loading-first sheet. Show thumbnail, editable file name, **every available resolution** with codec and size, audio track picker, subtitles if present after validating available options. Exact size when known, otherwise an estimate from bitrate and duration marked `≈`, else "unknown". Show an error when all options fail.
 - Page scripts are untrusted: validate every message, and never start a download without a tap in the native sheet.
 - HLS: master and media playlists, byte ranges, fMP4, AES-128 with an openly served key, discontinuities. DASH: SegmentTemplate, SegmentList, SegmentBase, separate audio and video.
 - Merge to MP4/WebM with Android or Media3 APIs without re-encoding. If merging fails, keep the usable source files and say why.
@@ -90,6 +94,7 @@ On/off setting. When on:
 
 - Multi-threaded Range downloads (1–16 threads, default 4). If the probe or any part fails, stop all Range workers, remove partial parts and retry with a normal single-thread GET. Preserve the captured WebView User-Agent, cookies, Referer and Origin for both attempts; strip credentials on cross-origin redirects. Reject HTML error responses for media. Parallel segments for HLS/DASH.
 - For progressive downloads, retain the original link and source page alongside the observed media URL. Every probe, part, retry and refresh starts at the original link with the source Referer and a scoped redirect-cookie jar. Log each redirect hop with query/token redaction and no credential values. Following a final HTTP 403, use the live source WebView fetch stream with bounded, acknowledged chunks.
+- Preserve the captured Referer and Origin and the actual embedded frame; retain its frame page and containing page for normal transfers. Resolve relative manifest URLs against the final response URL, refresh URL-scoped request headers from the matching live WebView, and allow the same bounded browser fallback for stream manifests, segments and open AES-128 keys on HTTP 403. Share only response cookies with their domain/path scope across stream requests. Explicit regional restriction errors are reported accurately.
 - Setting for simultaneous downloads (0 = Unlimited, or 1–10, default 3) with a queue. Raising the limit starts queued downloads.
 - Global speed limiter (off by default).
 - Pause, resume, retry with backoff for transient stream failures, cancel. State survives app restart. Verify the file hasn't changed before resuming. After the progressive single-thread fallback fails, show its actual HTTP status/error with Retry and Refresh link from page. Label expiry only when the server explicitly indicates it. Pause instead of retrying if offline or out of storage.
@@ -97,7 +102,7 @@ On/off setting. When on:
 - Background downloading with progress notifications. Use user-initiated data transfer jobs on Android 14+ and a foreground service below that. Request notification permission on 13+.
 - Default download folder is Downloads; user can change it via the system folder picker. MediaStore on Android 10+, legacy storage permission on 8–9, and SAF for a custom destination. Sanitize file names, preflight free space once and show required/available if insufficient; pause with a notice on storage-full errors.
 - Also handles normal file downloads with cookies and headers.
-- Downloads screen: open, share, rename, delete.
+- Downloads screen: live speed, downloaded/total size, progress bar, inline pause/resume/record-stop, pause all/resume all and existing open, share, rename, retry, refresh and delete actions. Private completed downloads retain the actual file without a download history record; incomplete private tasks are visible only to the originating session. Closing the session hides its records and removes terminal records; active explicit transfers may finish in the background without leaving history.
 
 ## 8. Build and APK delivery
 

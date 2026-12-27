@@ -1,13 +1,15 @@
 (() => {
   if (window.__remmiumDownload || !window.RemmiumDownload) return;
   window.__remmiumDownload = true;
-  const bridge = window.RemmiumDownload, frame = Math.random().toString(36).slice(2);
+  const bridge = window.RemmiumDownload, frame = window.__remmiumFrameId || (window.__remmiumFrameId = Math.random().toString(36).slice(2));
   const nativeFetch = window.fetch?.bind(window), requests = new Map(), acks = new Map();
   const send = (type, data = {}) => {
     try { bridge.postMessage(JSON.stringify({type, frame, page: location.href, ...data})); } catch (_) {}
   };
   const ready = () => send('ready');
   ready();
+  window.__remmiumDownloadReady = ready;
+  document.addEventListener('DOMContentLoaded', ready);
   window.addEventListener('pageshow', ready);
   document.addEventListener('click', event => {
     if (!event.isTrusted) return;
@@ -41,13 +43,28 @@
       const options = {method:'GET', credentials:'include', redirect:'follow', cache:'no-store', signal:controller.signal};
       try {
         const source = new URL(cmd.referrer);
-        if (source.origin === location.origin) options.referrer = source.href;
+        if (source.origin === self.origin) options.referrer = source.href;
       } catch (_) {}
+      const headers = new Headers();
+      for (const [name, value] of Object.entries(cmd.headers || {})) {
+        if (['accept','accept-language','authorization'].includes(name.toLowerCase()) && typeof value === 'string') headers.set(name, value);
+      }
+      if (typeof cmd.range === 'string' && /^bytes=\d+-\d+$/.test(cmd.range)) headers.set('Range', cmd.range);
+      options.headers = headers;
       const response = await nativeFetch(url.href, options);
       const mime = response.headers.get('content-type') || '';
       const encoding = response.headers.get('content-encoding') || '';
       const total = !encoding && response.type !== 'cors' ? Number(response.headers.get('content-length') || -1) : -1;
-      send('start', {id:cmd.id, status:response.status, statusText:response.statusText, url:response.url, mime, total:Number.isSafeInteger(total) ? total : -1, range:response.headers.get('content-range') || ''});
+      let region = false;
+      if ([403,451].includes(response.status) && response.body?.getReader) {
+        const errorReader = response.body.getReader();
+        try {
+          const part = await errorReader.read();
+          const prefix = part.value ? new TextDecoder().decode(part.value.subarray(0,4096)) : '';
+          region = /geo[-_ ]?block(?:ed|ing)?|geographic(?:al)? restriction|countryblocked|regionblocked|not (?:available|allowed) in (?:your|this) (?:country|region)/i.test(prefix);
+        } finally { await errorReader.cancel().catch(() => {}); }
+      }
+      send('start', {id:cmd.id, status:response.status, statusText:response.statusText, url:response.url, mime, total:Number.isSafeInteger(total) ? total : -1, range:response.headers.get('content-range') || '', region});
       if (!response.ok) return;
       if (!response.body?.getReader) { send('error', {id:cmd.id, reason:'Streaming response unavailable'}); return; }
       const reader = response.body.getReader();

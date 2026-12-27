@@ -3,8 +3,10 @@ package com.remmium
 import java.nio.ByteBuffer
 
 object HlsSegments {
-    fun plan(resource: MediaResource): SegmentPlan {
-        val text = MediaHttp.text(resource)
+    suspend fun plan(input: MediaResource, requests: StreamRequests): SegmentPlan {
+        val manifest = requests.manifest(input)
+        val resource = manifest.resource
+        val text = manifest.text
         require(text.trimStart().startsWith("#EXTM3U"))
         val segments = mutableListOf<Segment>()
         var sequence = 0L

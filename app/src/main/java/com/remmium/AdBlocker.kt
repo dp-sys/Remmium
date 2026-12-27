@@ -33,11 +33,23 @@ object AdBlocker {
         context = value.applicationContext
         store = BrowserStore(context)
         folder = File(context.filesDir, "filters").apply { mkdirs() }
-        scope.launch { lock.withLock { if (updates && store.prefs.getInt("filterDefaultsVersion", 0) < 2) save(lists()); rebuild() }; if (updates) update(false) }
-        if (!updates) return
+        scope.launch { lock.withLock { if (updates && store.prefs.getInt("filterDefaultsVersion", 0) < 2) save(lists()); rebuild() }; if (updates) update(false, missingOnly = !autoUpdate()) }
+        if (updates) scheduleUpdates()
+    }
+
+    fun autoUpdate() = store.flag("filterAutoUpdate", false)
+
+    fun setAutoUpdate(enabled: Boolean) {
+        store.put("filterAutoUpdate", enabled)
+        scheduleUpdates()
+        if (enabled) scope.launch { update(false) }
+    }
+
+    private fun scheduleUpdates() {
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        if (!autoUpdate()) { scheduler.cancel(813); return }
         val job = JobInfo.Builder(813, ComponentName(context, FilterUpdateJob::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(PERIOD).build()
-        val scheduler = context.getSystemService(JobScheduler::class.java)
         if (scheduler.getPendingJob(813) == null) scheduler.schedule(job)
     }
 
@@ -75,15 +87,15 @@ object AdBlocker {
 
     fun change(values: List<FilterList>) {
         save(values)
-        scope.launch { lock.withLock { rebuild() }; update(false) }
+        scope.launch { lock.withLock { rebuild() }; update(false, missingOnly = !autoUpdate()) }
     }
     fun requestUpdate(callback: (Int) -> Unit) {
         scope.launch { val count = update(true); withContext(Dispatchers.Main) { callback(count) } }
     }
-    suspend fun update(force: Boolean): Int = withContext(Dispatchers.IO) {
+    suspend fun update(force: Boolean, missingOnly: Boolean = false): Int = withContext(Dispatchers.IO) {
         lock.withLock {
             var succeeded = 0
-            val targets = lists().filter { it.enabled && (force || !cache(it.url).exists() || System.currentTimeMillis() - it.updated >= PERIOD) }
+            val targets = lists().filter { it.enabled && (force || !cache(it.url).exists() || !missingOnly && autoUpdate() && System.currentTimeMillis() - it.updated >= PERIOD) }
             targets.forEach { filter ->
                 val result = runCatching {
                     val response = MediaHttp.client.newCall(MediaHttp.request(filter.url, emptyMap()).build()).execute()
@@ -143,6 +155,7 @@ class FilterUpdateJob : JobService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     override fun onStartJob(params: JobParameters): Boolean {
         AdBlocker.init(this)
+        if (!AdBlocker.autoUpdate()) return false
         scope.launch { AdBlocker.update(false); jobFinished(params, false) }
         return true
     }

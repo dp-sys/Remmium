@@ -14,29 +14,37 @@ class MediaSheet(private val activity: MainActivity, private val detector: Media
 
     fun show(download: (MediaSelection) -> Unit) {
         val panel = Ui.column(activity, 16)
-        val thumbnail = ImageView(activity).apply { adjustViewBounds = true; maxHeight = activity.dips(140); scaleType = ImageView.ScaleType.FIT_CENTER; background = Ui.rounded(activity, activity.uiColor(R.attr.uiMuted)); clipToOutline = true }
-        panel.addView(thumbnail, LinearLayout.LayoutParams(-1, -2))
+        val loading = Ui.column(activity, 20).apply { gravity = android.view.Gravity.CENTER }
+        val loader = ProgressBar(activity).apply { isIndeterminate = true; contentDescription = "Loading media" }
+        val loadingText = Ui.text(activity, "Looking for available media…", 14f, activity.uiColor(R.attr.uiSecondary)).apply { gravity = android.view.Gravity.CENTER; setPadding(0, activity.dips(10), 0, 0) }
+        loading.addView(loader, LinearLayout.LayoutParams(activity.dips(44), activity.dips(44)))
+        loading.addView(loadingText)
+        panel.addView(loading)
+        val details = Ui.column(activity).apply { visibility = View.GONE }
+        panel.addView(details)
+        val thumbnail = ImageView(activity).apply { visibility = View.GONE; adjustViewBounds = true; maxHeight = activity.dips(140); scaleType = ImageView.ScaleType.FIT_CENTER; background = Ui.rounded(activity, activity.uiColor(R.attr.uiMuted)); clipToOutline = true }
+        details.addView(thumbnail, LinearLayout.LayoutParams(-1, -2))
         val name = Ui.field(activity, "File name").apply { setSingleLine(); setText(player.title.ifBlank { "Video" }) }
-        panel.addView(name)
-        val status = Ui.text(activity, "Looking for available media…", 14f, activity.uiColor(R.attr.uiSecondary))
-        panel.addView(status)
+        details.addView(name)
+        val status = Ui.text(activity, "", 14f, activity.uiColor(R.attr.uiSecondary))
+        details.addView(status)
         val qualities = Spinner(activity)
         val audio = Spinner(activity)
         val subtitles = Spinner(activity)
-        panel.addView(Ui.section(activity, "Resolution · codec · size")); panel.addView(qualities)
-        panel.addView(Ui.section(activity, "Audio track")); panel.addView(audio)
-        panel.addView(Ui.section(activity, "Subtitles")); panel.addView(subtitles)
+        details.addView(Ui.section(activity, "Resolution · codec · size")); details.addView(qualities)
+        details.addView(Ui.section(activity, "Audio track")); details.addView(audio)
+        details.addView(Ui.section(activity, "Subtitles")); details.addView(subtitles)
         listOf(qualities, audio, subtitles).forEach { it.minimumHeight = activity.dips(48) }
-        val dialog = AlertDialog.Builder(activity).setTitle("Download media")
+        val dialog = BrowserAlert(activity).setTitle("Download media")
             .setView(ScrollView(activity).apply { addView(panel) }).setNegativeButton("Cancel", null)
             .setPositiveButton("Download", null).create()
         dialog.setOnDismissListener { scope.cancel(); onDismiss() }
         Ui.showBottom(dialog)
         val action = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        action.isEnabled = false
+        action.isEnabled = false; action.visibility = View.GONE
         scope.launch {
-            val catalog = withContext(Dispatchers.IO) {
-                val parsed = sources.map { resource -> async {
+            val results = withContext(Dispatchers.IO) {
+                sources.map { resource -> async {
                     runCatching {
                         val resolved = if (resource.kind == MediaKind.FILE && resource.size <= 0 && resource.originalUrl == resource.url) {
                             runCatching {
@@ -48,23 +56,18 @@ class MediaSheet(private val activity: MainActivity, private val detector: Media
                             }.getOrDefault(resource)
                         } else resource
                         ManifestReader.catalog(resolved, player.duration)
-                    }.getOrNull()
-                } }.awaitAll().filterNotNull()
-                val variants = parsed.flatMap { it.qualities }.sortedByDescending { it.bitrate }.distinctBy { it.resource.url to it.representation }
-                MediaCatalog(variants, parsed.flatMap { it.audio }.distinct(), parsed.flatMap { it.subtitles }.distinct(),
-                    parsed.any { it.live }, parsed.firstNotNullOfOrNull { it.unsupported })
+                    }
+                } }.awaitAll()
             }
-            if (catalog.unsupported != null && catalog.qualities.isEmpty()) {
-                status.text = catalog.unsupported
+            val parsed = results.mapNotNull { it.getOrNull() }
+            val options = parsed.flatMap { catalog -> catalog.qualities.map { it to catalog } }.sortedByDescending { it.first.bitrate }.distinctBy { it.first.resource.url to it.first.representation }
+            if (options.isEmpty()) {
+                loader.visibility = View.GONE
+                val failure = results.firstNotNullOfOrNull { it.exceptionOrNull()?.takeIf { error -> error is HttpTransferFailure || error is InvalidMediaResponse }?.message }
+                loadingText.text = parsed.firstNotNullOfOrNull { it.unsupported } ?: failure ?: "No downloadable variants could be read."
                 return@launch
             }
-            if (catalog.qualities.isEmpty()) {
-                status.text = "No downloadable variants could be read."
-                return@launch
-            }
-            status.text = if (catalog.live) "Live stream · record until stopped" else "${catalog.qualities.size} available option(s)"
-            action.text = if (catalog.live) "Record" else "Download"
-            val qualityList = catalog.qualities
+            val qualityList = options.map { it.first }
             qualities.adapter = adapter(qualityList.map {
                 val label = if (it.label == "Original" && player.height > 0 && it.resource.url == player.src) "${player.height}p" else it.label
                 val estimate = if (it.bitrate > 0 && it.size > 0) "≈ " else ""
@@ -72,23 +75,36 @@ class MediaSheet(private val activity: MainActivity, private val detector: Media
             })
             var audioOptions = emptyList<MediaTrack>()
             var subtitleOptions = emptyList<MediaTrack>()
+            var selectedPosition = -1
+            fun tracks(position: Int) {
+                if (position == selectedPosition) return
+                selectedPosition = position
+                val selected = qualityList[position]
+                val catalog = options[position].second
+                status.text = if (catalog.live) "Live stream · record until stopped" else "${qualityList.size} available option(s)"
+                action.text = if (catalog.live) "Record" else "Download"
+                audioOptions = catalog.audio.filter { selected.audioGroup.isBlank() || it.group == selected.audioGroup }
+                subtitleOptions = catalog.subtitles.filter { selected.subtitleGroup.isBlank() || it.group == selected.subtitleGroup }
+                audio.adapter = adapter(listOf("Default") + audioOptions.map { it.label })
+                subtitles.adapter = adapter(listOf("None") + subtitleOptions.map { it.label })
+            }
+            tracks(0)
             qualities.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    val selected = qualityList[position]
-                    audioOptions = catalog.audio.filter { selected.audioGroup.isBlank() || it.group == selected.audioGroup }
-                    subtitleOptions = catalog.subtitles.filter { selected.subtitleGroup.isBlank() || it.group == selected.subtitleGroup }
-                    audio.adapter = adapter(listOf("Default") + audioOptions.map { it.label })
-                    subtitles.adapter = adapter(listOf("None") + subtitleOptions.map { it.label })
+                    tracks(position)
                 }
             }
-            action.isEnabled = true
+            loading.visibility = View.GONE; details.visibility = View.VISIBLE
+            action.visibility = View.VISIBLE; action.isEnabled = true
             action.setOnClickListener {
-                val quality = qualityList.getOrNull(qualities.selectedItemPosition) ?: return@setOnClickListener
-                val prepared = if (quality.resource.kind == MediaKind.BLOB) quality else quality.copy(resource = quality.resource.copy(headers = detector.headers(quality.resource, player)))
+                val position = qualities.selectedItemPosition
+                val quality = qualityList.getOrNull(position) ?: return@setOnClickListener
+                tracks(position)
+                val prepared = quality.copy(resource = detector.prepare(quality.resource, player))
                 fun prepare(track: MediaTrack?) = track?.let { if (it.url.isBlank()) it else it.copy(headers = detector.headers(quality.resource.forUrl(it.url), player)) }
                 val selection = MediaSelection(name.text.toString().ifBlank { "Video" }, prepared,
-                    prepare(audioOptions.getOrNull(audio.selectedItemPosition - 1) ?: audioOptions.firstOrNull()), prepare(subtitleOptions.getOrNull(subtitles.selectedItemPosition - 1)), catalog.live, player, detector.sourcePage(prepared.resource, player))
+                    prepare(audioOptions.getOrNull(audio.selectedItemPosition - 1) ?: audioOptions.firstOrNull()), prepare(subtitleOptions.getOrNull(subtitles.selectedItemPosition - 1)), options[position].second.live, player, detector.sourcePage(prepared.resource, player))
                 dialog.dismiss()
                 download(selection)
             }
@@ -112,7 +128,7 @@ class MediaSheet(private val activity: MainActivity, private val detector: Media
                     } else null
                 }.getOrNull()
             }
-            if (bitmap != null) thumbnail.setImageBitmap(bitmap)
+            if (bitmap != null) { thumbnail.setImageBitmap(bitmap); thumbnail.visibility = View.VISIBLE }
         }
     }
     private fun preview(bytes: ByteArray): android.graphics.Bitmap? {

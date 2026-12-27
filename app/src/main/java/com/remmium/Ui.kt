@@ -95,7 +95,7 @@ object Ui {
 
     fun actionDialog(activity: Activity, title: String, actions: List<Pair<String, () -> Unit>>, cancel: String? = null) {
         val panel = column(activity, 4)
-        val builder = AlertDialog.Builder(activity).setTitle(title).setView(scroll(activity, panel))
+        val builder = BrowserAlert(activity).setTitle(title).setView(scroll(activity, panel))
         if (cancel != null) builder.setNegativeButton(cancel, null)
         val dialog = builder.create()
         actions.forEach { (label, action) -> panel.addView(row(activity, label, destructive = label.startsWith("Delete") || label.startsWith("Remove")) { dialog.dismiss(); action() }) }
@@ -103,6 +103,7 @@ object Ui {
     }
 
     fun bottom(activity: Activity, content: View): Dialog = Dialog(activity).apply {
+        (activity as? MainActivity)?.incognitoLock?.track(this)
         requestWindowFeature(Window.FEATURE_NO_TITLE); setContentView(content)
         content.background = rounded(activity, activity.uiColor(R.attr.uiSurface), 26)
         content.clipToOutline = true
@@ -112,7 +113,8 @@ object Ui {
         setCanceledOnTouchOutside(true)
     }
 
-    fun showBottom(dialog: Dialog) {
+    fun showBottom(dialog: Dialog, animate: Boolean = true) {
+        dialog.window?.apply { setGravity(Gravity.BOTTOM); setWindowAnimations(if (animate) R.style.SheetWindowAnimation else 0) }
         dialog.show()
         dialog.window?.apply { setGravity(Gravity.BOTTOM); setLayout(-1, -2); setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }
     }
@@ -120,16 +122,26 @@ object Ui {
     fun insets(view: View) {
         view.setOnApplyWindowInsetsListener { v, value ->
             if (Build.VERSION.SDK_INT >= 30) {
-                val safe = value.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime())
+                val fixed = android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
+                val types = fixed or android.view.WindowInsets.Type.ime()
+                val safe = value.getInsets(types)
                 v.setPadding(safe.left, safe.top, safe.right, safe.bottom)
-            } else v.setPadding(value.systemWindowInsetLeft, value.systemWindowInsetTop, value.systemWindowInsetRight, value.systemWindowInsetBottom)
-            value
+                // Native padding already reserves these areas. Dispatch zeroes so the WebView
+                // can clear its CSS safe-area and keyboard insets on every layout change.
+                android.view.WindowInsets.Builder(value).setInsets(types, android.graphics.Insets.NONE)
+                    .setInsetsIgnoringVisibility(fixed, android.graphics.Insets.NONE).setDisplayCutout(null).build()
+            } else {
+                v.setPadding(value.systemWindowInsetLeft, value.systemWindowInsetTop, value.systemWindowInsetRight, value.systemWindowInsetBottom)
+                if (Build.VERSION.SDK_INT >= 29) android.view.WindowInsets.Builder(value).setSystemWindowInsets(android.graphics.Insets.NONE)
+                    .setStableInsets(android.graphics.Insets.NONE).setDisplayCutout(null).build()
+                else value.replaceSystemWindowInsets(0, 0, 0, 0).consumeStableInsets().let { if (Build.VERSION.SDK_INT >= 28) it.consumeDisplayCutout() else it }
+            }
         }
         view.requestApplyInsets()
     }
 
     fun iconFor(label: String): Int = when (label) {
-        "Incognito tab", "Open in incognito tab", "New incognito tab" -> R.drawable.ic_incognito
+        "Incognito", "Incognito tab", "Open in incognito tab", "New incognito tab" -> R.drawable.ic_incognito
         "Bookmarks" -> R.drawable.ic_bookmark
         "Bookmark page", "Add to start page" -> R.drawable.ic_add_bookmark
         "History" -> R.drawable.ic_history
@@ -137,7 +149,7 @@ object Ui {
         "Clear data", "Clear browsing data", "Clear", "Delete", "Remove", "Remove folder", "Close all incognito tabs" -> R.drawable.ic_trash
         "Block element", "Blocked elements" -> R.drawable.ic_block
         "Filters", "Filter lists" -> R.drawable.ic_filter
-        "Site options", "Reset site permissions" -> R.drawable.ic_sliders
+        "Site settings", "Site options", "Reset site permissions" -> R.drawable.ic_sliders
         "Downloads", "Download link", "Save image", "Export backup" -> R.drawable.ic_download
         "Media", "Open", "Resume", "Retry" -> R.drawable.ic_play
         "New tab", "Open in new tab", "Open image in new tab" -> R.drawable.ic_tab
@@ -166,13 +178,14 @@ class UiPage(private val activity: MainActivity, title: String, private val back
     private val root = Ui.column(activity).apply { setBackgroundColor(activity.uiColor(R.attr.uiBackground)) }
     private val bodyScroll = Ui.scroll(activity, body)
 
-    init {
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val header = LinearLayout(activity).apply {
+    val header = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL; minimumHeight = activity.dips(56)
             addView(Ui.iconButton(activity, R.drawable.ic_arrow_left, "Back") { leave() })
             addView(Ui.text(activity, title, 20f).apply { setTypeface(null, Typeface.BOLD); setPadding(activity.dips(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
-        }
+    }
+    init {
+        activity.incognitoLock.track(dialog)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         root.addView(header)
         root.addView(View(activity).apply { setBackgroundColor(activity.uiColor(R.attr.uiOutline)) }, LinearLayout.LayoutParams(-1, activity.dips(1)))
         root.addView(bodyScroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -183,6 +196,7 @@ class UiPage(private val activity: MainActivity, title: String, private val back
     }
 
     fun show() {
+        dialog.window?.setWindowAnimations(R.style.SoftWindowAnimation)
         dialog.show()
         dialog.window?.apply {
             setLayout(-1, -1); clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)

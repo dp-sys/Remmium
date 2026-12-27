@@ -85,23 +85,24 @@ object Transfers {
     private suspend fun stream(spec: TransferSpec, directory: File, control: TransferControl): StreamMuxer.Result = coroutineScope {
         control.initial(directory.walkTopDown().filter { it.isFile && it.name.length == 24 }.sumOf { it.length() }, -1)
         val resource = spec.resource
+        val requests = control.streamRequests
         val video = async(Dispatchers.IO) {
             StreamSegments.collect({
-                if (resource.kind == MediaKind.HLS) HlsSegments.plan(resource) else DashSegments.plan(resource, spec.representation, "video")
+                if (resource.kind == MediaKind.HLS) HlsSegments.plan(resource, requests) else DashSegments.plan(resource, spec.representation, "video", requests)
             }, directory, control, "video")
         }
         val audio = if (resource.kind == MediaKind.HLS && spec.audio?.url.isNullOrBlank() || resource.kind == MediaKind.DASH && spec.audio?.id == spec.representation) null
             else async(Dispatchers.IO) {
-                if (resource.kind == MediaKind.HLS) StreamSegments.collect({ HlsSegments.plan(resource.forUrl(spec.audio!!.url).copy(headers = spec.audio.headers.ifEmpty { resource.forUrl(spec.audio.url).headers })) }, directory, control, "audio")
-                else if (DashSegments.plan(resource, spec.audio?.id.orEmpty(), "audio").segments.isNotEmpty())
-                    StreamSegments.collect({ DashSegments.plan(resource, spec.audio?.id.orEmpty(), "audio") }, directory, control, "audio") else null
+                if (resource.kind == MediaKind.HLS) StreamSegments.collect({ HlsSegments.plan(resource.forUrl(spec.audio!!.url).copy(headers = spec.audio.headers.ifEmpty { resource.forUrl(spec.audio.url).headers }), requests) }, directory, control, "audio")
+                else if (DashSegments.plan(resource, spec.audio?.id.orEmpty(), "audio", requests).segments.isNotEmpty())
+                    StreamSegments.collect({ DashSegments.plan(resource, spec.audio?.id.orEmpty(), "audio", requests) }, directory, control, "audio") else null
             }
         val subtitle = spec.subtitle?.let { track ->
             async(Dispatchers.IO) {
                 if (resource.kind == MediaKind.HLS && track.url.isNotBlank())
-                    StreamSegments.collect({ HlsSegments.plan(resource.forUrl(track.url).copy(headers = track.headers.ifEmpty { resource.forUrl(track.url).headers })) }, directory, control, "subtitles")
+                    StreamSegments.collect({ HlsSegments.plan(resource.forUrl(track.url).copy(headers = track.headers.ifEmpty { resource.forUrl(track.url).headers }), requests) }, directory, control, "subtitles")
                 else if (resource.kind == MediaKind.DASH)
-                    StreamSegments.collect({ DashSegments.plan(resource, track.id, "text") }, directory, control, "subtitles") else null
+                    StreamSegments.collect({ DashSegments.plan(resource, track.id, "text", requests) }, directory, control, "subtitles") else null
             }
         }
         val videoFiles = video.await()

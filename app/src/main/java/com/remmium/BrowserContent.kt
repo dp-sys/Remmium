@@ -25,6 +25,9 @@ class BrowserContent(private val tab: BrowserTab) {
 
     private val algorithmic = WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)
     private var navigation = 0L
+    private var fullscreen = false
+    private var nativeRequested = false
+    private var nativeApplied: Boolean? = null
 
     private fun wantsDark(url: String) = activity.darkTheme && activity.store.flag("darkContent", true) && !tab.siteFlag(AdBlocker.host(url), "darkOff")
 
@@ -32,18 +35,29 @@ class BrowserContent(private val tab: BrowserTab) {
         navigation++
         val desired = wantsDark(url)
         tab.web.setBackgroundColor(if (desired) Color.rgb(18, 18, 18) else Color.WHITE)
-        nativeDarkening(desired && !settings.javaScriptEnabled)
+        nativeDarkening(desired && !fullscreen && !settings.javaScriptEnabled)
     }
 
     private fun nativeDarkening(desired: Boolean) {
+        nativeRequested = desired
+        applyNativeDarkening()
+    }
+
+    private fun applyNativeDarkening() {
+        val desired = nativeRequested && !fullscreen && !tab.media.hasPlayedVideo
+        if (nativeApplied == desired) return
         if (algorithmic)
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, desired)
         else if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK) && android.os.Build.VERSION.SDK_INT < 33)
             WebSettingsCompat.setForceDark(settings, if (desired) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF)
+        nativeApplied = desired
     }
+
+    fun mediaChanged() { if (nativeRequested) applyNativeDarkening() }
 
     fun visible(url: String) {
         if (url != tab.url || !settings.javaScriptEnabled) return
+        if (fullscreen) return
         if (!wantsDark(url)) {
             tab.web.evaluateJavascript("if(window.__remmiumDarkStop)window.__remmiumDarkStop();", null)
             return
@@ -51,12 +65,25 @@ class BrowserContent(private val tab: BrowserTab) {
         val current = navigation
         nativeDarkening(false)
         tab.web.evaluateJavascript(darkScript) { result ->
-            if (navigation != current || tab.url != url || !wantsDark(url)) return@evaluateJavascript
+            if (navigation != current || fullscreen || tab.url != url || !wantsDark(url)) return@evaluateJavascript
             // A provider may advertise native darkening and still leave an authored page light.
             // Prefer the page-level result, falling back to native darkening if injection failed.
             val handled = result == "true"
             nativeDarkening(!handled)
             android.util.Log.d("RemmiumTheme", "Dark content page=$handled nativeFallback=${!handled && algorithmic}")
+        }
+    }
+
+    fun fullscreen(value: Boolean) {
+        if (fullscreen == value) return
+        fullscreen = value
+        navigation++
+        nativeDarkening(!value && wantsDark(tab.url) && !settings.javaScriptEnabled)
+        if (!settings.javaScriptEnabled) return
+        if (value) tab.web.evaluateJavascript("if(window.__remmiumDarkSuspend)window.__remmiumDarkSuspend(true);", null)
+        else if (wantsDark(tab.url)) {
+            tab.web.evaluateJavascript("if(window.__remmiumDarkSuspend)window.__remmiumDarkSuspend(false);", null)
+            visible(tab.url)
         }
     }
 

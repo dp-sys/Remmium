@@ -8,6 +8,8 @@ import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class RangeUnavailable : Exception("Server does not accept byte ranges")
 
@@ -88,12 +90,12 @@ class TransferControl(val context: Context, val db: DownloadDb, val record: Down
         DownloadFolder.preflight(context, directory, bytes, workingCopies, destination)
         spaceChecked = true
     }
-    fun key(resource: MediaResource): ByteArray = keys.computeIfAbsent(resource.url) {
-        MediaHttp.client.newCall(MediaHttp.request(resource.url, resource.headers).build()).execute().use { response ->
-            TransferResponse.verify(response)
-            val source = response.body!!.source()
-            check(!source.request(17)) { "Invalid AES-128 key" }
-            source.readByteArray().also { check(it.size == 16) }
+    val streamRequests by lazy { StreamRequests(this) }
+    private val keyMutex = Mutex()
+    suspend fun key(resource: MediaResource): ByteArray = keyMutex.withLock {
+        keys[resource.url] ?: streamRequests.bytes(resource, null, 16, "AES key").first.also {
+            check(it.size == 16) { "Invalid AES-128 key" }
+            keys[resource.url] = it
         }
     }
 }

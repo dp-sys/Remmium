@@ -26,7 +26,7 @@ object DownloadFolder {
     } ?: "Downloads"
 
     fun choose(activity: MainActivity) {
-        AlertDialog.Builder(activity).setTitle("Download folder").setMessage("Current folder: ${label(activity)}")
+        BrowserAlert(activity).setTitle("Download folder").setMessage("Current folder: ${label(activity)}")
             .setNegativeButton("Cancel", null).setNeutralButton("Use Downloads") { _, _ ->
                 activity.store.prefs.edit().remove(KEY).commit(); activity.notice("Download folder: Downloads")
             }.setPositiveButton("Choose folder") { _, _ ->

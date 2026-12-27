@@ -72,8 +72,7 @@ class MediaDetector(private val tab: BrowserTab) {
     private fun receive(data: JSONObject, sourceOrigin: Uri, reply: JavaScriptReplyProxy) {
         if (!enabled) return
         val frame = data.optString("frame").takeIf { it.matches(Regex("[a-z0-9]{1,30}")) } ?: return
-        val page = data.optString("page")
-        if (!validHttp(page) || origin(page) != origin(sourceOrigin.toString())) return
+        val page = FrameSource.page(data.optString("page"), sourceOrigin) ?: return
         replies[frame] = reply
         when (data.optString("type")) {
             "resource" -> {
@@ -176,15 +175,22 @@ class MediaDetector(private val tab: BrowserTab) {
         val candidates = if (player.blob) listOf(MediaResource(player.src, MediaKind.BLOB, size = player.blobSize, mime = player.blobMime))
         else if (direct != null) listOf(direct) + scoped.filter { it.kind != MediaKind.FILE || it.url == player.src } + known.filter { it.explicit && it.frame == player.frame && it.player == player.player }.map { it.resource }
         else scoped.filter { it.kind != MediaKind.FILE || it.size > 524288 && !it.url.contains(Regex("segment|chunk|frag|init[._/-]|[?&](?:range|part)=", RegexOption.IGNORE_CASE)) }
-        return candidates.distinctBy { it.url }.take(20).map { candidate ->
-            val resource = if (candidate.kind == MediaKind.FILE) candidate.copy(originalUrl = tab.origins.source(candidate.url, player.page).url) else candidate
-            if (resource.kind == MediaKind.BLOB) resource else resource.copy(headers = headers(resource, player))
-        }
+        return candidates.distinctBy { it.url }.take(20).map { prepare(it, player) }
+    }
+
+    fun prepare(candidate: MediaResource, player: PlayingMedia): MediaResource {
+        if (candidate.kind == MediaKind.BLOB) return candidate
+        val original = candidate.originalUrl.takeUnless { it == candidate.url } ?: tab.origins.source(candidate.url, player.page).url
+        val scoped = if (original != candidate.originalUrl) candidate.forUrl(original).headers else candidate.headers
+        val resource = candidate.copy(originalUrl = original, headers = scoped)
+        return resource.copy(headers = headers(resource, player))
     }
 
     fun headers(resource: MediaResource, player: PlayingMedia): Map<String, String> {
-        val source = if (resource.kind == MediaKind.FILE) tab.origins.source(resource.url, player.page).let { DownloadOrigin(resource.originalUrl.takeUnless { it == resource.url } ?: it.url, it.page) }
-            else DownloadOrigin(resource.url, player.page)
+        val known = tab.origins.source(resource.url, player.page)
+        val original = resource.originalUrl
+        val page = player.page.takeIf { validHttp(it) && it != resource.url && it != original } ?: known.page
+        val source = DownloadOrigin(original, page)
         val captured = synchronized(seen) { seen[source.url]?.resource?.headers.orEmpty() }
         val headers = LinkedHashMap<String, String>()
         val scoped = if (resource.url != source.url) resource.forUrl(source.url).headers else resource.headers
@@ -194,7 +200,31 @@ class MediaDetector(private val tab: BrowserTab) {
     fun sourcePage(resource: MediaResource, player: PlayingMedia) = if (resource.kind == MediaKind.FILE) tab.origins.source(resource.url, player.page).page else player.page
 
     fun selectLast() {
-        latest?.takeIf { hasPlayedVideo }?.let { select(it) } ?: activity.notice("Play a video first")
+        if (!enabled) return
+        val player = latest?.takeIf { hasPlayedVideo }
+        if (player != null) { select(player, fallbackWhenEmpty = true); return }
+        detectedMedia()
+    }
+
+    private fun detectedMedia() {
+        // Manual Media action can recover network media even when an embedded frame cannot
+        // send playback events. It never creates an automatic playback overlay.
+        if (youtube(tab.url) || latest?.drm == true) { activity.notice("DRM and YouTube downloading are not supported"); return }
+        val segment = Regex("segment|chunk|frag|init[._/-]|[?&](?:range|part)=", RegexOption.IGNORE_CASE)
+        val detected = synchronized(seen) { seen.values.toList() }.filter {
+            !youtube(it.referer) && !youtube(it.resource.url) && (it.resource.kind != MediaKind.FILE ||
+                it.resource.size !in 1..262144 && !segment.containsMatchIn(it.resource.url) && MediaHttp.classify(it.resource.url, it.resource.mime) == MediaKind.FILE)
+        }.sortedByDescending { it.time }.take(20)
+        if (detected.isEmpty()) { activity.notice("Play a video first"); return }
+        Ui.actionDialog(activity, "Detected media", detected.map { item ->
+            val uri = Uri.parse(item.resource.url)
+            val label = "${uri.lastPathSegment.orEmpty().ifBlank { item.resource.kind.name }.take(80)} · ${uri.host.orEmpty()}"
+            label to {
+                val page = item.referer.takeIf(::validHttp) ?: tab.url
+                val fallback = PlayingMedia(item.frame, item.player, page, item.resource.url, "", tab.title, -1.0, 0, 0, false, false, false)
+                select(fallback, item.resource)
+            }
+        }, "Cancel")
     }
 
     private fun overlay(player: PlayingMedia, show: Boolean) {
@@ -202,14 +232,15 @@ class MediaDetector(private val tab: BrowserTab) {
     }
     fun fullscreen(value: Boolean) { fullscreen = value; latest?.let { overlay(it, !value) } }
 
-    fun select(player: PlayingMedia) {
+    fun select(player: PlayingMedia, detected: MediaResource? = null, fallbackWhenEmpty: Boolean = false) {
         if (sheetOpen || !enabled) return
         if (player.drm || youtube(player.page) || youtube(player.src)) {
             activity.notice("DRM and YouTube downloading are not supported")
             return
         }
-        val sources = candidates(player)
+        val sources = if (detected == null) candidates(player) else listOf(prepare(detected, player))
         if (sources.isEmpty()) {
+            if (fallbackWhenEmpty) { detectedMedia(); return }
             activity.notice(if (player.src.startsWith("blob:")) "MediaSource URL could not be mapped to downloadable media" else "No downloadable media detected")
             return
         }

@@ -1,9 +1,10 @@
 (() => {
   if (window.__remmiumMedia || !window.RemmiumMedia) return;
   window.__remmiumMedia = true;
-  const bridge = window.RemmiumMedia, frame = Math.random().toString(36).slice(2);
+  const bridge = window.RemmiumMedia, frame = window.__remmiumFrameId || (window.__remmiumFrameId = Math.random().toString(36).slice(2));
   const videos = new WeakSet(), roots = new WeakSet(), blobs = new Map(), mse = new Map(), mimeBySource = new WeakMap();
   const ids = new WeakMap(), encrypted = new WeakSet(), acknowledged = new Map(), playedVideos = new WeakSet();
+  const watched = new Set(), running = new WeakMap(), canvasTargets = new WeakMap();
   let sequence = 0, active = null, button = null, pending = false, allowed = 0;
   const send = (type, data = {}) => {
     try { bridge.postMessage(JSON.stringify({type, frame, page: location.href, ...data})); } catch (_) {}
@@ -63,7 +64,7 @@
       drm: encrypted.has(video) || !!video.mediaKeys, blob: blobs.has(src), mse: mse.has(src),
       blobSize: blobs.get(src)?.size || 0, blobMime: blobs.get(src)?.type || '', mseMime: (mimeBySource.get(mse.get(src)) || []).join(',')};
   };
-  const present = video => video && video.isConnected;
+  const present = video => video && (video.isConnected || canvasTargets.get(video)?.isConnected);
   const hide = () => { if (button) button.style.setProperty('display','none','important'); };
   function gone() {
     if (active) send('stopped', {player: ids.get(active)});
@@ -76,6 +77,7 @@
     if (button) return;
     button = document.createElement('button');
     button.setAttribute('aria-label', 'Download playing media');
+    button.setAttribute('data-remmium-media-control', '');
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('aria-hidden', 'true');
@@ -96,7 +98,10 @@
     pending = false;
     if (!present(active)) { gone(); return; }
     if (allowed !== ids.get(active)) { hide(); return; }
-    const box = active.getBoundingClientRect();
+    let box = active.getBoundingClientRect();
+    const canvas = canvasTargets.get(active);
+    if (canvas?.isConnected && (!active.isConnected || box.width < 32 || box.height < 32 || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth || getComputedStyle(active).visibility === 'hidden' || getComputedStyle(active).opacity === '0'))
+      box = canvas.getBoundingClientRect();
     if (box.width < 32 || box.height < 32 || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) { hide(); schedule(); return; }
     makeButton();
     const fs = document.fullscreenElement;
@@ -109,6 +114,8 @@
   }
   function playing(video) {
     if (!present(video)) return;
+    running.set(video, true);
+    if (active === video && playedVideos.has(video)) { send('updated', describe(video)); return; }
     playedVideos.add(video);
     allowed = 0; hide();
     active = video;
@@ -116,10 +123,13 @@
     send('played', describe(video));
   }
   function watch(video) {
+    watched.add(video);
     if (videos.has(video)) return;
     videos.add(video); ids.set(video, ++sequence);
     video.addEventListener('play', () => playing(video));
     video.addEventListener('playing', () => { if (!playedVideos.has(video)) playing(video); else if (active === video) send('updated', describe(video)); });
+    video.addEventListener('pause', () => running.set(video, false));
+    video.addEventListener('ended', () => running.set(video, false));
     video.addEventListener('loadedmetadata', () => { if (active === video) send('updated', describe(video)); });
     video.addEventListener('encrypted', () => { encrypted.add(video); if (active === video) send('updated', describe(video)); });
     video.addEventListener('emptied', () => { if (active === video) gone(); });
@@ -128,6 +138,14 @@
   function scan(root) {
     if (!root || roots.has(root)) return;
     roots.add(root);
+    const capture = event => {
+      const video = event.target;
+      if (!(video instanceof HTMLVideoElement)) return;
+      watch(video);
+      if (event.type === 'play' || !playedVideos.has(video) || !running.get(video) || active === video) playing(video);
+    };
+    root.addEventListener('play', capture, true);
+    root.addEventListener('playing', capture, true);
     const visit = node => {
       if (node instanceof HTMLVideoElement) watch(node);
       if (node.shadowRoot) scan(node.shadowRoot);
@@ -139,15 +157,54 @@
     visit(root);
     new MutationObserver(records => {
       records.forEach(record => record.addedNodes.forEach(visit));
-      if (active && !active.isConnected) gone();
+      if (active && !present(active)) gone();
     }).observe(root, {subtree: true, childList: true});
   }
   const attach = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function (...args) { const root = attach.apply(this, args); scan(root); return root; };
+  const originalPlay = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function (...args) {
+    if (this instanceof HTMLVideoElement) watch(this);
+    return originalPlay.apply(this, args);
+  };
+  // Canvas-backed players can draw or upload a genuine playing video that is hidden or detached.
+  function canvasVideo(source, canvas) {
+    if (!(source instanceof HTMLVideoElement) || !(canvas instanceof HTMLCanvasElement) || !canvas.isConnected) return;
+    canvasTargets.set(source, canvas);
+    if (!watched.has(source)) watch(source);
+    if (!source.paused && !source.ended && source.readyState >= 2 && !running.get(source)) playing(source);
+  }
+  if (typeof CanvasRenderingContext2D !== 'undefined') {
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+      const result = draw.call(this, source, ...args);
+      canvasVideo(source, this.canvas);
+      return result;
+    };
+  }
+  for (const type of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+    if (!type) continue;
+    for (const name of ['texImage2D','texSubImage2D']) {
+      if (!Object.prototype.hasOwnProperty.call(type.prototype, name)) continue;
+      const upload = type.prototype[name];
+      type.prototype[name] = function (...args) {
+        const result = upload.apply(this, args);
+        const source = args.find(arg => arg instanceof HTMLVideoElement);
+        if (source) canvasVideo(source, this.canvas);
+        return result;
+      };
+    }
+  }
   scan(document);
   document.addEventListener('fullscreenchange', schedule);
   window.addEventListener('pagehide', gone);
   setInterval(() => {
+    for (const video of watched) {
+      if (!present(video)) { watched.delete(video); running.delete(video); continue; }
+      const isPlaying = !video.paused && !video.ended && video.readyState >= 2;
+      if (isPlaying && !running.get(video)) playing(video);
+      else if (!isPlaying && (video.paused || video.ended)) running.set(video, false);
+    }
     if (!active) return;
     if (!present(active)) gone();
     else send('alive', {player: ids.get(active)});

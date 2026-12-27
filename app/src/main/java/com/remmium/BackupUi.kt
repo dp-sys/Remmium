@@ -14,7 +14,7 @@ class BackupUi(private val activity: MainActivity) {
     fun export() {
         val parts = BackupPart.entries
         val checked = BooleanArray(parts.size) { parts[it] != BackupPart.HISTORY }
-        val dialog = AlertDialog.Builder(activity).setTitle("Export backup")
+        val dialog = BrowserAlert(activity).setTitle("Export backup")
             .setMultiChoiceItems(parts.map { it.label }.toTypedArray(), checked) { d, index, value ->
                 checked[index] = value
                 (d as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = checked.any { it }
@@ -45,7 +45,7 @@ class BackupUi(private val activity: MainActivity) {
         } else scope.launch {
             val backup = withContext(Dispatchers.IO) { runCatching { BackupCodec.decode(read(uri)) } }.getOrNull()
             if (backup == null) { activity.notice("Invalid or unsupported Remmium backup"); return@launch }
-            AlertDialog.Builder(activity).setTitle("Restore backup")
+            BrowserAlert(activity).setTitle("Restore backup")
                 .setMessage("Restore the following categories?\n\n${backup.parts().joinToString("\n") { it.label }}")
                 .setNegativeButton("Cancel", null).setPositiveButton("Restore") { _, _ ->
                     scope.launch {

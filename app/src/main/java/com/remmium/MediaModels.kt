@@ -2,16 +2,17 @@ package com.remmium
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.concurrent.TimeUnit
 
 enum class MediaKind { HLS, DASH, FILE, BLOB }
 
 data class MediaResource(val url: String, val kind: MediaKind, val headers: Map<String, String> = emptyMap(), val size: Long = -1, val mime: String = "", val label: String = "", val originalUrl: String = url) {
     fun forUrl(target: String): MediaResource {
-        val from = java.net.URI(url)
+        val from = java.net.URI(originalUrl)
         val to = java.net.URI(target)
         require(to.scheme in listOf("http", "https") && to.host != null && to.userInfo == null)
-        val same = from.scheme == to.scheme && from.host == to.host && from.port == to.port
+        val same = FrameSource.origin(from.toString()) != null && FrameSource.origin(from.toString()) == FrameSource.origin(to.toString())
         return copy(url = target, originalUrl = target, headers = if (same) headers else headers.filterKeys { it.lowercase() in setOf("referer", "origin", "user-agent", "accept", "accept-language") })
     }
 }
@@ -72,13 +73,17 @@ object MediaHttp {
             else -> null
         }
     }
-    fun text(resource: MediaResource): String {
-        client.newCall(request(resource.url, resource.headers).build()).execute().use { response ->
+    fun manifest(resource: MediaResource): ManifestDocument {
+        val original = resource.originalUrl.toHttpUrlOrNull() ?: throw InvalidMediaResponse("Invalid manifest URL.")
+        val jar = DownloadCookies(original, resource.headers.entries.firstOrNull { it.key.equals("cookie", true) }?.value.orEmpty())
+        val request = request(original.toString(), resource.headers).tag(DownloadCookies::class.java, jar).build()
+        client.newBuilder().cookieJar(jar).build().newCall(request).execute().use { response ->
             TransferResponse.verify(response)
+            TransferResponse.validateMedia(response, true)
             val body = response.body ?: error("Empty response")
             val source = body.source()
             check(!source.request(8_388_609)) { "Manifest is too large" }
-            return source.readUtf8()
+            return ManifestDocument(resource.copy(url = response.request.url.toString()), source.readUtf8())
         }
     }
 }

@@ -14,8 +14,8 @@ object ManifestReader {
         }
 
     fun catalog(resource: MediaResource, duration: Double): MediaCatalog = when (resource.kind) {
-        MediaKind.HLS -> hls(resource, MediaHttp.text(resource), duration)
-        MediaKind.DASH -> dash(resource, MediaHttp.text(resource), duration)
+        MediaKind.HLS -> MediaHttp.manifest(resource).let { hls(it.resource, it.text, duration) }
+        MediaKind.DASH -> MediaHttp.manifest(resource).let { dash(it.resource, it.text, duration) }
         MediaKind.FILE, MediaKind.BLOB -> {
             val label = resource.label.ifBlank { Regex("([1-9][0-9]{2,3})p", RegexOption.IGNORE_CASE).find(resource.url)?.value ?: "Original" }
             val codec = resource.mime.substringAfter("codecs=", "").trim('"')

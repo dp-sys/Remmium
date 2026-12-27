@@ -14,11 +14,13 @@ import java.io.File
 import java.util.UUID
 
 class PrivateSession(private val activity: MainActivity, retained: State? = null) {
-    data class State(val profileName: String?, val flags: Map<String, Boolean>, val elements: Map<String, List<String>>)
+    data class State(val profileName: String?, val flags: Map<String, Boolean>, val elements: Map<String, List<String>>, val downloadSession: String)
     val multiProfile = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
     private var name: String? = retained?.profileName
     private var profile: Profile? = null
     private var restricted = false
+    var downloadSession = retained?.downloadSession.orEmpty()
+        private set
     val separateWindow = !activity.privateWindow && !multiProfile && (Build.VERSION.SDK_INT >= 28 || WebViewFeature.isStartupFeatureSupported(activity, WebViewFeature.STARTUP_FEATURE_SET_DATA_DIRECTORY_SUFFIX))
     val restrictedMode get() = !activity.privateWindow && !multiProfile && !separateWindow
     private val siteFlags = java.util.concurrent.ConcurrentHashMap<String, Boolean>(retained?.flags.orEmpty())
@@ -45,16 +47,21 @@ class PrivateSession(private val activity: MainActivity, retained: State? = null
     private fun privateIntent() = Intent(activity, PrivateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         .putExtra("otherModeCount", activity.modeCount(false))
     fun switchWindow(privateMode: Boolean) {
-        if (privateMode && separateWindow) activity.startActivity(privateIntent().putExtra("showTabSets", true))
+        if (privateMode && separateWindow) activity.startActivity(privateIntent().putExtra("showTabSets", true).putExtra("tabSheetNoAnimation", true).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
         else if (!privateMode && activity.privateWindow) returnNormal(false, true)
+    }
+    fun closeWindow() {
+        if (separateWindow) activity.startActivity(privateIntent().putExtra("closeIncognito", true).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
     }
     fun returnNormal(close: Boolean, showTabs: Boolean = false) {
         activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-            .putExtra("otherModeCount", if (close) 0 else activity.tabs.size).putExtra("showTabSets", showTabs))
+            .putExtra("otherModeCount", if (close) 0 else activity.tabs.size).putExtra("showTabSets", showTabs).putExtra("tabSheetNoAnimation", showTabs)
+            .apply { if (showTabs) addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION) })
         if (close) activity.finish()
     }
 
     fun bind(web: BrowserWebView, privateTab: Boolean) {
+        if (privateTab && downloadSession.isBlank()) downloadSession = UUID.randomUUID().toString()
         if (!privateTab || activity.privateWindow) return
         if (multiProfile) {
             val selected = name ?: (prefix + UUID.randomUUID().toString()).also { name = it }
@@ -74,6 +81,7 @@ class PrivateSession(private val activity: MainActivity, retained: State? = null
 
     fun clearIfEnded() {
         if (activity.tabs.any { it.privateTab }) return
+        if (downloadSession.isNotBlank()) { Downloads.endPrivateSession(downloadSession); downloadSession = "" }
         siteFlags.clear(); elementRules.clear()
         profile?.let {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) WebStorageCompat.deleteBrowsingData(it.webStorage) {}
@@ -100,31 +108,36 @@ class PrivateSession(private val activity: MainActivity, retained: State? = null
     fun setElements(host: String, rules: List<String>, privateTab: Boolean) {
         if (privateTab) elementRules[host] = rules.toList() else activity.store.put("elements:$host", org.json.JSONArray(rules).toString())
     }
-    fun retainedState() = State(name, siteFlags.toMap(), elementRules.toMap())
+    fun retainedState() = State(name, siteFlags.toMap(), elementRules.toMap(), downloadSession)
 }
 
 class PrivateActivity : MainActivity() {
     override val privateWindow = true
     companion object { private var configured = false; private const val SUFFIX = "remmium_private" }
     override fun onCreate(savedInstanceState: Bundle?) {
+        val restoring = TaskTabs.restore(this, savedInstanceState) != null || lastNonConfigurationInstance != null
         if (!configured) {
             if (Build.VERSION.SDK_INT >= 28) WebView.setDataDirectorySuffix(SUFFIX)
             else if (WebViewFeature.isStartupFeatureSupported(this, WebViewFeature.STARTUP_FEATURE_SET_DATA_DIRECTORY_SUFFIX))
                 ProcessGlobalConfig.apply(ProcessGlobalConfig().setDataDirectorySuffix(this, SUFFIX))
-            File(applicationInfo.dataDir, "app_webview_$SUFFIX").deleteRecursively()
+            if (!restoring) File(applicationInfo.dataDir, "app_webview_$SUFFIX").deleteRecursively()
             configured = true
-        }
+        } else if (!restoring) clearPrivateData()
         super.onCreate(savedInstanceState)
+    }
+
+    private fun clearPrivateData() {
+        CookieManager.getInstance().removeAllCookies(null)
+        WebStorage.getInstance().deleteAllData()
+        WebViewDatabase.getInstance(this).clearFormData()
+        GeolocationPermissions.getInstance().clearAll()
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) WebStorageCompat.deleteBrowsingData(WebStorage.getInstance()) {}
     }
 
     override fun onDestroy() {
         if (isFinishing) {
             tabs.forEach { it.web.clearCache(true); it.web.clearFormData() }
-            CookieManager.getInstance().removeAllCookies(null)
-            WebStorage.getInstance().deleteAllData()
-            WebViewDatabase.getInstance(this).clearFormData()
-            GeolocationPermissions.getInstance().clearAll()
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) WebStorageCompat.deleteBrowsingData(WebStorage.getInstance()) {}
+            clearPrivateData()
         }
         super.onDestroy()
     }

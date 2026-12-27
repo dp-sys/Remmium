@@ -26,15 +26,16 @@ object FileTransfer {
         val media = control.record.spec.mediaDownload || MediaHttp.classify(resource.url, resource.mime) == MediaKind.FILE ||
             MediaHttp.classify(control.record.spec.name, resource.mime) == MediaKind.FILE || resource.mime.startsWith("image/")
         val output = File(directory, "output")
-        val session = FileTransferSession(control.record.spec, control.record.id)
         DownloadNetwork.requireConnection(control.context)
+        val initial = WebViewTransfers.contextResource(control.record.spec, resource)
+        val session = FileTransferSession(control.record.spec.copy(resource = initial), control.record.id)
         try {
             val remote = inspect(session, media)
             control.detectedMime = remote.mime
             control.preflight(directory, remote.size, 2)
             ranged(session, remote, directory, output, control, media)
         } catch (error: Exception) {
-            if (error is CancellationException || DownloadFolder.storageFull(error)) throw error
+            if (error is CancellationException || error is RegionRestricted || DownloadFolder.storageFull(error)) throw error
             if (DownloadNetwork.disconnected(control.context, error)) throw OfflineTransfer()
             if (control.state() !in listOf("running", "stopping")) throw CancellationException("Transfer paused or canceled")
             // All Range workers have finished before stale partial files are removed.
@@ -42,13 +43,14 @@ object FileTransfer {
             control.db.validator(control.record.id, "")
             control.initial(0, -1)
             // A failed token/parallel session must not be reused for the new single GET.
-            val freshSession = FileTransferSession(control.record.spec, control.record.id)
+            val fresh = WebViewTransfers.contextResource(control.record.spec, resource)
+            val freshSession = FileTransferSession(control.record.spec.copy(resource = fresh), control.record.id)
             try { single(freshSession, resource, directory, output, control, media) }
             catch (failure: HttpTransferFailure) {
-                if (failure.code != 403) throw failure
+                if (failure.code != 403 || failure is RegionRestricted) throw failure
                 if (DownloadNetwork.disconnected(control.context, failure)) throw OfflineTransfer()
                 output.delete()
-                try { WebViewTransfers.download(control, resource, directory, output, media) }
+                try { WebViewTransfers.download(control, fresh, directory, output, media) }
                 catch (fallback: Exception) {
                     if (fallback is CancellationException || DownloadFolder.storageFull(fallback)) throw fallback
                     if (DownloadNetwork.disconnected(control.context, fallback)) throw OfflineTransfer()

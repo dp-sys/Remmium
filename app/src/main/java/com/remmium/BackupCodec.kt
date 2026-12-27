@@ -12,15 +12,16 @@ data class RemmiumBackup(val settings: Map<String, Any>?, val folders: List<Stri
 }
 
 object BackupCodec {
-    private val flags = setOf("media", "english", "external", "darkContent", "adblock", "redirectBlock")
-    private val numbers = mapOf("threads" to 1..16, "simultaneous" to 0..10, "speed" to 0..1_000_000, "appIcon" to 1..4)
+    private val flags = setOf("media", "english", "external", "darkContent", "adblock", "redirectBlock", "filterAutoUpdate")
+    private val numbers = mapOf("threads" to 1..16, "simultaneous" to 0..10, "speed" to 0..1_000_000, "appIcon" to 1..4, "menuRows" to 1..3, "menuCols" to 3..5, "zoom" to 50..150)
     private fun validHost(host: String) = host.length in 1..253 && host.none { it.isWhitespace() || it in "/?#@" } && !Uri.parse("https://$host").host.isNullOrBlank()
     private fun validSiteKey(key: String) = key.startsWith("site:") && key.substringAfterLast(':') in setOf("adOff", "darkOff", "desktop") && validHost(key.removePrefix("site:").substringBeforeLast(':'))
-    private fun setting(key: String) = key in flags || key in numbers || key in listOf("theme", "search") || validSiteKey(key)
+    private fun setting(key: String) = key in flags || key in numbers || key in listOf("theme", "search", MenuOrder.KEY) || validSiteKey(key)
     private fun validateSetting(key: String, value: Any): Any {
         return when {
             key == "theme" -> (value as String).also { require(it in listOf("system", "light", "dark")) }
             key == "search" -> (value as String).also { require(SearchEngines.valid(it)) }
+            key == MenuOrder.KEY -> (value as String).also { MenuOrder.decode(it) }
             key in flags || validSiteKey(key) -> value as Boolean
             key in numbers -> (value as Number).toInt().also { require(it.toDouble() == value.toDouble() && it in numbers.getValue(key)) }
             else -> error("Unknown setting")
@@ -38,7 +39,7 @@ object BackupCodec {
         val root = JSONObject().put("version", 2)
         if (BackupPart.SETTINGS in parts) {
             val settings = JSONObject(mapOf("theme" to "system", "search" to SearchEngines.urls.first(), "media" to true, "english" to true, "external" to false,
-                "darkContent" to true, "adblock" to true, "redirectBlock" to true, "threads" to 4, "simultaneous" to 3, "speed" to 0))
+                "darkContent" to true, "adblock" to true, "redirectBlock" to true, "filterAutoUpdate" to false, "threads" to 4, "simultaneous" to 3, "speed" to 0, MenuOrder.KEY to "[]", "menuRows" to 2, "menuCols" to 5, "zoom" to 100))
             prefs.forEach { (key, value) -> if (setting(key) && value != null) settings.put(key, validateSetting(key, value)) }
             settings.put("appIcon", LauncherIcons.selected(activity))
             root.put("settings", settings)
@@ -120,6 +121,7 @@ object BackupCodec {
             error("Could not save settings")
         }
         backup.filters?.let { AdBlocker.change(it) }
+        (backup.settings?.get("filterAutoUpdate") as? Boolean)?.let { AdBlocker.setAutoUpdate(it) }
         (backup.settings?.get("appIcon") as? Int)?.let { LauncherIcons.set(activity, it) }
     }
 }

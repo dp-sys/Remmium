@@ -8,7 +8,10 @@ private fun TransferSpec.needsOriginal() = resource.originalUrl == resource.url 
 
 private fun MainActivity.sourceTab(record: DownloadRecord): BrowserTab? {
     val page = record.spec.referrer()
-    return tabs.filter { it.privateTab == record.spec.privateDownload }.firstOrNull { it.origins.page == page || it.url == page }
+    return tabs.filter { it.privateTab == record.spec.privateDownload }.mapNotNull { tab ->
+        val rank = tab.downloadFrameRank(record.spec) + if (tab.url == page || tab.origins.page == page || tab.url == record.spec.topPage) 10 else 0
+        if (rank > 0) tab to rank else null
+    }.maxByOrNull { it.second }?.first
 }
 
 /** Retry from the retained original link, using the current source profile when available. */
@@ -17,8 +20,6 @@ fun MainActivity.retryOriginalFile(record: DownloadRecord, tab: BrowserTab? = so
     if (tab == null || tab.privateTab != spec.privateDownload) { Downloads.resume(record.id); return }
     val target = spec.resource.originalUrl
     val headers = tab.originalDownloadHeaders(DownloadOrigin(target, spec.referrer()), spec.resource.headers, tab.web.settings.userAgentString).toMutableMap()
-    headers.remove("cookie")
-    tab.cookies(target).takeIf { it.isNotBlank() }?.let { headers["cookie"] = it }
     headers["user-agent"] = tab.web.settings.userAgentString
     Downloads.enqueue(spec.copy(resource = spec.resource.copy(headers = headers), page = if (spec.privateDownload) "" else spec.referrer()), record.id)
 }
@@ -27,6 +28,12 @@ fun MainActivity.refreshOriginalFile(record: DownloadRecord) {
     val spec = record.spec
     val page = spec.referrer()
     val existing = sourceTab(record)
+    if (existing?.awaitingReload == true) {
+        pendingFileRefresh = record.id to existing
+        select(existing)
+        notice("Refreshing original link from page")
+        return
+    }
     if (spec.needsOriginal()) {
         if (existing != null) { recoverOriginalFile(record, existing); return }
         if (page.isBlank() || page == spec.resource.originalUrl || page == spec.resource.url || spec.privateDownload || privateWindow || Uri.parse(page).scheme !in listOf("http", "https")) {
@@ -39,9 +46,10 @@ fun MainActivity.refreshOriginalFile(record: DownloadRecord) {
         return
     }
     // Reload the referring page for a new session, then issue the original GET with its cookies.
+    val navigationPage = spec.topPage.takeIf { Uri.parse(it).scheme in listOf("http", "https") } ?: page
     val tab = newTab(privateTab = false, load = false)
     pendingFileRefresh = record.id to tab
-    tab.go(page)
+    tab.go(navigationPage)
     notice("Refreshing original link from page")
 }
 
