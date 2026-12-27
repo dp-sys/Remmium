@@ -10,14 +10,14 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.2.6 (versionCode 25) replaces all previous launcher artwork with the 13 supplied PNGs. Settings lists the icons in numeric order, icon 1 is the default, and backup validation supports all 13 choices. The signed release build includes optimized mipmap resources and excludes the full-size original assets.
+Remmium 1.2.7 (versionCode 26) implements single-line tab titles and URLs, adjacent same-mode selection for tab closing and exhausted Back, preserved download size estimates, long-press Home to focus the address, and normal-library suggestions in both search fields and both modes. Recent private searches are excluded from storage.
 
-- dist/Remmium-1.2.6-release.apk — 1,348,354 bytes
+- dist/Remmium-1.2.7-release.apk — 1,352,490 bytes
 
-Documentation is current. Device behavior remains untested.
+Signed with the same certificate as 1.2.6. Build successful, documentation current and device behavior untested.
 
 ## Next
-Install signed 1.2.6 over the installed version and verify the new icon picker using the 1.2.6 checklist in TESTING.md. Device testing belongs to the user.
+Install signed 1.2.7 over the installed version and verify the 1.2.7 checklist in TESTING.md. Device testing belongs to the user.
 
 ## Known bugs
 User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.

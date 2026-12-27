@@ -34,3 +34,5 @@ Checked the original action lists and changed call sites against this inventory.
 Settings → About → Update has Auto check for update & notify (Daily, Once a week, Once a month), Check for update and Update now. The 1.2.5 new-version popup has Update (opens the update page) and Ignore today (suppresses automatic alerts until tomorrow). Android installation permission can be granted explicitly after the APK is saved.
 
 1.2.6 replaces all launcher artwork and lists Icon 1 (default) through Icon 13 under Settings → App icon, with Cancel and Apply.
+
+1.2.7 adds long-press Home to edit the address, local suggestions in both search fields, single-line tab titles and URLs, same-mode adjacent tab selection on Close and exhausted Back, and retained download size estimates.

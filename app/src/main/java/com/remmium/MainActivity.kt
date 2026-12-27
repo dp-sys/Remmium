@@ -114,13 +114,24 @@ open class MainActivity : Activity() {
         }
         binding.address.setOnItemClickListener { _, _, _, _ -> navigate(binding.address.text.toString()) }
         binding.address.setOnFocusChangeListener { _, focused ->
-            if (::current.isInitialized) renderAddress(focused)
+            if (::current.isInitialized) {
+                if (focused) setSuggestions(binding.address)
+                renderAddress(focused)
+            }
         }
         binding.startSearch.setOnEditorActionListener { _, _, _ -> navigate(binding.startSearch.text.toString()); true }
+        binding.startSearch.setOnItemClickListener { _, _, _, _ -> navigate(binding.startSearch.text.toString()) }
+        binding.startSearch.setOnFocusChangeListener { _, focused -> if (focused) setSuggestions(binding.startSearch) }
         binding.reload.setOnClickListener { if (current.progress < 100) current.web.stopLoading() else if (!current.loadDeferred()) current.web.reload() }
         binding.back.setOnClickListener { backPage() }
         binding.forward.setOnClickListener { if (current.web.canGoForward()) current.web.goForward() }
         binding.home.setOnClickListener { current.go("about:blank") }
+        binding.home.setOnLongClickListener {
+            binding.address.requestFocus()
+            binding.address.selectAll()
+            (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(binding.address, InputMethodManager.SHOW_IMPLICIT)
+            true
+        }
         binding.tabs.setOnClickListener { showTabs() }
         binding.tabs.setOnLongClickListener { newTab(); animateTabContent(1); true }
         TabGestures.bind(binding.tabs) { direction -> switchAdjacentTab(direction) }
@@ -139,7 +150,7 @@ open class MainActivity : Activity() {
         val initial = if (privateWindow || privateTabs?.active == true) lastIncognito ?: lastNormal else lastNormal
         if (initial != null) select(initial) else newTab(privateTab = privateWindow)
         if (retained == null && savedInstanceState == null) handleIntent(intent, true)
-        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { backPage() }
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { backPage(exitOnEmpty = true) }
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleIntent(intent) }
@@ -177,7 +188,13 @@ open class MainActivity : Activity() {
     fun select(tab: BrowserTab, loadDeferred: Boolean = true) {
         if (tab !in tabs) return
         elementPicker.close()
-        if (!::current.isInitialized || current !== tab) { binding.startSearch.clearFocus(); binding.startSearch.setText("") }
+        if (!::current.isInitialized || current !== tab) {
+            binding.address.dismissDropDown()
+            binding.address.setText("", false)
+            binding.startSearch.dismissDropDown()
+            binding.startSearch.clearFocus()
+            binding.startSearch.setText("", false)
+        }
         if (::current.isInitialized && current in tabs) {
             if (fullView != null) exitFullscreen()
             if (current !== tab && privacy.restrictedMode && current.privateTab) current.web.stopLoading()
@@ -195,6 +212,7 @@ open class MainActivity : Activity() {
         } else tab.web.onPause()
         binding.address.clearFocus()
         updateSuggestions()
+        renderAddress(binding.address.hasFocus())
         libraryUi.renderShortcuts()
         refresh(tab)
         if (!privateWindow && foreground) updates.resume()
@@ -246,9 +264,12 @@ open class MainActivity : Activity() {
         content.animate().translationX(0f).alpha(1f).setDuration(170).start()
     }
 
-    fun close(tab: BrowserTab, keepTabSheet: Boolean = false) {
+    fun close(tab: BrowserTab) {
         if (tab !in tabs) return
         val wasCurrent = current === tab
+        val modeTabs = tabs.filter { it.privateTab == tab.privateTab }
+        val index = modeTabs.indexOf(tab)
+        val next = modeTabs.getOrNull(index + 1) ?: modeTabs.getOrNull(index - 1)
         if (wasCurrent && fullView != null) exitFullscreen()
         tabs.remove(tab)
         binding.webContainer.removeView(tab.web)
@@ -260,10 +281,8 @@ open class MainActivity : Activity() {
         privacy.clearIfEnded()
         if (tabs.none { it.privateTab }) { TaskTabs.clear(this); sitePermissions.clearPrivate() }
         if (wasCurrent) {
-            val next = lastTab(tab.privateTab) ?: if (tab.privateTab) lastTab(false) else null
-            if (next != null) { current = next; select(next) }
-            else if (privateWindow) { privacy.returnNormal(true, keepTabSheet); return }
-            else newTab(privateTab = false)
+            if (next != null) select(next)
+            else newTab(privateTab = tab.privateTab)
         }
         refresh(current)
         persist()
@@ -355,18 +374,25 @@ open class MainActivity : Activity() {
     fun updateSuggestions() {
         val privateTab = current.privateTab
         binding.address.dismissDropDown()
-        binding.address.setAdapter(if (privateTab) null else ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, library.suggestions()))
+        binding.startSearch.dismissDropDown()
+        val entries = library.suggestions()
+        binding.address.setAdapter(SearchSuggestions(this, entries))
+        binding.startSearch.setAdapter(SearchSuggestions(this, entries))
         binding.address.imeOptions = EditorInfo.IME_ACTION_GO or if (privateTab) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0
         binding.startSearch.imeOptions = EditorInfo.IME_ACTION_SEARCH or if (privateTab) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0
         binding.address.importantForAutofill = if (privateTab) View.IMPORTANT_FOR_AUTOFILL_NO else View.IMPORTANT_FOR_AUTOFILL_AUTO
         binding.startSearch.importantForAutofill = binding.address.importantForAutofill
     }
 
+    private fun setSuggestions(field: AutoCompleteTextView) {
+        field.setAdapter(SearchSuggestions(this, library.suggestions()))
+    }
+
     fun refresh(tab: BrowserTab) {
         if (!::current.isInitialized || current !== tab) return
         if (!binding.address.hasFocus()) renderAddress(false)
         val home = tab.url == "about:blank"
-        if (home && binding.startPage.visibility != View.VISIBLE) binding.startSearch.setText("")
+        if (home && binding.startPage.visibility != View.VISIBLE) binding.startSearch.setText("", false)
         binding.startPage.visibility = if (home) View.VISIBLE else View.GONE
         binding.progress.progress = tab.progress
         binding.progress.alpha = if (tab.progress == 100) 0f else 1f
@@ -383,7 +409,7 @@ open class MainActivity : Activity() {
         binding.address.hint = if (tab.privateTab) "Incognito · Search or enter URL" else "Search or enter URL"
         binding.blocked.text = tab.blocked.get().toString()
         binding.blocked.visibility = if (tab.blocked.get() > 0) View.VISIBLE else View.GONE
-        binding.back.alpha = if (tab.web.canGoBack()) 1f else .4f
+        binding.back.alpha = if (tab.web.canGoBack() || !home || tabs.count { it.privateTab == tab.privateTab } > 1) 1f else .4f
         binding.forward.alpha = if (tab.web.canGoForward()) 1f else .4f
     }
 
@@ -395,13 +421,16 @@ open class MainActivity : Activity() {
         if (editing) binding.address.selectAll() else binding.address.setSelection(0)
     }
 
-    private fun backPage() {
-        when { fullView != null -> exitFullscreen(); current.web.canGoBack() -> current.web.goBack()
-            current.url != "about:blank" -> current.go("about:blank"); tabs.size > 1 || current.privateTab -> close(current)
-            else -> finish() }
+    private fun backPage(exitOnEmpty: Boolean = false) {
+        if (fullView != null) { exitFullscreen(); return }
+        val history = current.web.copyBackForwardList()
+        val previous = (history.currentIndex - 1 downTo 0).firstOrNull { history.getItemAtIndex(it)?.url != "about:blank" }
+        if (previous != null) current.web.goBackOrForward(previous - history.currentIndex)
+        else if (exitOnEmpty && current.url == "about:blank" && tabs.size == 1 && !current.privateTab) finish()
+        else close(current)
     }
     @Deprecated("Use OnBackInvokedDispatcher on newer Android")
-    override fun onBackPressed() = backPage()
+    override fun onBackPressed() = backPage(exitOnEmpty = true)
 
     fun fullscreen(view: View, callback: WebChromeClient.CustomViewCallback) {
         if (hasPrivateSelection() && incognitoLock.locked) { callback.onCustomViewHidden(); return }

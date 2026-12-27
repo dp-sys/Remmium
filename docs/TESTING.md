@@ -160,3 +160,11 @@ All items remain untested until the user reports a result. Builds and APK inspec
 
 ## 1.2.6 launcher icons
 - Confirm the new icon 1 is the default, the picker shows the 13 supplied images in numeric order, and the chosen icon appears in the launcher and on the start page. Verify selection and Settings backup restoration for icons 5–13 — untested
+
+## 1.2.7 tab navigation, suggestions and download sizes
+
+- Long titles/URLs in both tab sets occupy two consistent lines with trailing ellipses — untested
+- Close first, middle and last tabs, and press Back through page history. Confirm nearest same-mode tab selection and fresh same-mode replacement; explicit Close all incognito clears the session — untested
+- Hold Home and confirm the address bar focuses and opens the keyboard — untested
+- Type in either search field and select matching normal history, recent search, bookmark and shortcut entries. In incognito, confirm normal suggestions appear and private searches never appear in either mode, including after restart. Clear history and verify recent searches disappear — untested
+- Select media with a displayed size. Confirm the queue retains it during unknown-length downloads and completed downloads show actual output size — untested

@@ -120,10 +120,17 @@ class DownloadsUi(private val activity: MainActivity) {
             record = value
             title.text = value.spec.name
             speed.text = "${Formatter.formatFileSize(activity, bytesPerSecond)}/s"
-            size.text = "${Formatter.formatFileSize(activity, value.done)}/${if (value.total > 0) Formatter.formatFileSize(activity, value.total) else "unknown"}"
+            val completed = value.state == "completed"
+            val actualTotal = if (completed) value.total.takeIf { it >= 0 } ?: value.done else value.total.takeUnless { value.spec.stream } ?: -1
+            val totalLabel = when {
+                actualTotal >= 0 -> Formatter.formatFileSize(activity, actualTotal)
+                value.spec.resource.size > 0 && !value.spec.live -> "≈${Formatter.formatFileSize(activity, value.spec.resource.size)}"
+                else -> "unknown"
+            }
+            size.text = "${Formatter.formatFileSize(activity, value.done)}/$totalLabel"
             status.text = value.state + if (value.reason.isNotBlank()) " · ${value.reason}" else ""
-            progress.isIndeterminate = value.total <= 0 && value.state in listOf("running", "receiving", "stopping")
-            progress.progress = if (value.state == "completed") 1000 else if (value.total > 0) (1000.0 * value.done / value.total).toInt().coerceIn(0, 1000) else 0
+            progress.isIndeterminate = actualTotal <= 0 && value.state in listOf("running", "receiving", "stopping")
+            progress.progress = if (completed) 1000 else if (actualTotal > 0) (1000.0 * value.done / actualTotal).toInt().coerceIn(0, 1000) else 0
             val (icon, description) = when {
                 value.spec.live && value.state == "running" -> R.drawable.ic_close to "Stop recording"
                 canPause(value) -> R.drawable.ic_pause to "Pause"

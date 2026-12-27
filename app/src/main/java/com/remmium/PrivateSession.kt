@@ -83,6 +83,7 @@ class PrivateSession(private val activity: MainActivity, retained: State? = null
         if (activity.tabs.any { it.privateTab }) return
         if (downloadSession.isNotBlank()) { Downloads.endPrivateSession(downloadSession); downloadSession = "" }
         siteFlags.clear(); elementRules.clear()
+        if (activity.privateWindow) (activity as? PrivateActivity)?.clearPrivateData()
         profile?.let {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) WebStorageCompat.deleteBrowsingData(it.webStorage) {}
             else { it.cookieManager.removeAllCookies(null); it.webStorage.deleteAllData() }
@@ -126,7 +127,7 @@ class PrivateActivity : MainActivity() {
         super.onCreate(savedInstanceState)
     }
 
-    private fun clearPrivateData() {
+    internal fun clearPrivateData() {
         CookieManager.getInstance().removeAllCookies(null)
         WebStorage.getInstance().deleteAllData()
         WebViewDatabase.getInstance(this).clearFormData()

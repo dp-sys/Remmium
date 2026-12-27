@@ -55,7 +55,7 @@ object BackupCodec {
         fun entries(kind: String) = JSONArray(activity.library.entries(kind).map { JSONObject().put("title", it.title).put("url", it.url).put("folder", it.folder).put("time", it.time) })
         if (BackupPart.BOOKMARKS in parts) root.put("folders", JSONArray(activity.library.folders().filter { it.isNotBlank() })).put("bookmarks", entries("bookmark"))
         if (BackupPart.SHORTCUTS in parts) root.put("shortcuts", entries("shortcut"))
-        if (BackupPart.HISTORY in parts) root.put("history", entries("history"))
+        if (BackupPart.HISTORY in parts) root.put("history", entries("history")).put("searches", entries("search"))
         if (BackupPart.FILTERS in parts) root.put("filters", JSONArray(AdBlocker.lists().map { JSONObject().put("url", it.url).put("enabled", it.enabled) }))
         return root.toString(2)
     }
@@ -97,7 +97,8 @@ object BackupCodec {
                 }
             }
         } else null
-        return RemmiumBackup(settings, folders, entries("bookmarks", "bookmark"), entries("shortcuts", "shortcut"), filters, elements, entries("history", "history")).also { require(it.parts().isNotEmpty()) }
+        val history = entries("history", "history")?.plus(entries("searches", "search").orEmpty())
+        return RemmiumBackup(settings, folders, entries("bookmarks", "bookmark"), entries("shortcuts", "shortcut"), filters, elements, history).also { require(it.parts().isNotEmpty()) }
     }
 
     fun apply(activity: MainActivity, backup: RemmiumBackup) {
@@ -105,7 +106,7 @@ object BackupCodec {
         val oldBookmarks = backup.bookmarks?.let { library.entries("bookmark") }
         val oldShortcuts = backup.shortcuts?.let { library.entries("shortcut") }
         val oldFolders = backup.folders?.let { library.folders() }
-        val oldHistory = backup.history?.let { library.entries("history") }
+        val oldHistory = backup.history?.let { library.entries("history") + library.entries("search") }
         library.restore(backup.bookmarks, backup.shortcuts, backup.folders, backup.history)
         val editor = activity.store.prefs.edit()
         if (backup.elements != null) activity.store.prefs.all.keys.filter { it.startsWith("elements:") }.forEach { editor.remove(it) }

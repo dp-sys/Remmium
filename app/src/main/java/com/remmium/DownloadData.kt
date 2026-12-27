@@ -11,6 +11,7 @@ import org.json.JSONObject
 data class TransferSpec(val name: String, val resource: MediaResource, val representation: String = "",
     val audio: MediaTrack? = null, val subtitle: MediaTrack? = null, val live: Boolean = false, val page: String = "", val mediaDownload: Boolean = false, val privateDownload: Boolean = false,
     val framePage: String = "", val frameId: String = "", val topPage: String = "", val privateSession: String = "") {
+    val stream get() = resource.kind in listOf(MediaKind.HLS, MediaKind.DASH)
     fun json(): String = JSONObject().put("name", name).put("url", resource.url).put("kind", resource.kind.name)
         .put("headers", JSONObject(resource.headers)).put("size", resource.size).put("mime", resource.mime)
         .put("representation", representation).put("audio", track(audio)).put("subtitle", track(subtitle))
@@ -31,9 +32,14 @@ data class TransferSpec(val name: String, val resource: MediaResource, val repre
             val resource = MediaResource(url, MediaKind.valueOf(j.getString("kind")), headers, j.optLong("size", -1), j.optString("mime"), originalUrl = j.optString("originalUrl", url).ifBlank { url })
             return TransferSpec(j.getString("name"), resource, j.optString("representation"), readTrack(j.optJSONObject("audio")), readTrack(j.optJSONObject("subtitle")), j.optBoolean("live"), j.optString("page"), j.optBoolean("mediaDownload"), j.optBoolean("privateDownload", j.optString("page").isBlank() && resource.kind != MediaKind.BLOB), j.optString("framePage"), j.optString("frameId"), j.optString("topPage"), j.optString("privateSession"))
         }
-        fun from(selection: MediaSelection, privateTab: Boolean = false) = TransferSpec(selection.name, selection.quality.resource.copy(size = selection.quality.size.takeIf { it > 0 } ?: selection.quality.resource.size), selection.quality.representation,
-            selection.audio, selection.subtitle, selection.live, if (privateTab) "" else selection.sourcePage, true, privateTab,
-            if (privateTab) "" else selection.player.page, selection.player.frame)
+        fun from(selection: MediaSelection, privateTab: Boolean = false): TransferSpec {
+            val quality = selection.quality
+            val stream = quality.resource.kind in listOf(MediaKind.HLS, MediaKind.DASH)
+            val size = quality.size.takeIf { it > 0 } ?: if (stream) -1 else quality.resource.size
+            return TransferSpec(selection.name, quality.resource.copy(size = size), quality.representation,
+                selection.audio, selection.subtitle, selection.live, if (privateTab) "" else selection.sourcePage, true, privateTab,
+                if (privateTab) "" else selection.player.page, selection.player.frame)
+        }
     }
 }
 
@@ -47,7 +53,7 @@ class DownloadDb(context: Context) : SQLiteOpenHelper(context, "downloads.db", n
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
 
     fun insert(spec: TransferSpec, state: String = "queued"): Long = writableDatabase.insertOrThrow("downloads", null, ContentValues().apply {
-        put("spec", spec.json()); put("state", state); put("total", spec.resource.size)
+        put("spec", spec.json()); put("state", state); put("total", if (spec.stream) -1L else spec.resource.size)
     })
 
     private fun read(cursor: Cursor) = DownloadRecord(cursor.getLong(0), TransferSpec.decode(cursor.getString(1)), cursor.getString(2), cursor.getLong(3), cursor.getLong(4), cursor.getString(5),
@@ -76,11 +82,12 @@ class DownloadDb(context: Context) : SQLiteOpenHelper(context, "downloads.db", n
     fun complete(id: Long, uris: List<String>, reason: String) = update(id, ContentValues().apply {
         put("result", JSONArray(uris).toString()); put("state", "completed"); put("reason", reason)
     })
-    fun completeTransfer(record: DownloadRecord, uris: List<String>, reason: String): Boolean {
+    fun completeTransfer(record: DownloadRecord, uris: List<String>, reason: String, size: Long): Boolean {
         if (record.spec.privateDownload) return writableDatabase.delete("downloads", "id=? AND state IN ('running','stopping')", arrayOf(record.id.toString())) == 1
         val sanitized = record.spec.copy(resource = record.spec.resource.copy(url = "about:blank", originalUrl = "about:blank", headers = emptyMap()), audio = null, subtitle = null, page = "", framePage = "", frameId = "", topPage = "")
         return writableDatabase.update("downloads", ContentValues().apply {
             put("result", JSONArray(uris).toString()); put("state", "completed"); put("reason", reason); put("spec", sanitized.json()); put("validator", "")
+            put("done", size); put("total", size)
         }, "id=? AND state IN ('running','stopping')", arrayOf(record.id.toString())) == 1
     }
     fun replace(id: Long, spec: TransferSpec, state: String = "queued") = update(id, ContentValues().apply {

@@ -59,7 +59,7 @@ object Ui {
         setOnClickListener { action() }
     }
 
-    fun row(context: Context, title: String, subtitle: String? = null, resource: Int = iconFor(title), destructive: Boolean = false, action: () -> Unit): LinearLayout {
+    fun row(context: Context, title: String, subtitle: String? = null, resource: Int = iconFor(title), destructive: Boolean = false, singleLine: Boolean = false, action: () -> Unit): LinearLayout {
         val color = context.uiColor(if (destructive) R.attr.uiDelete else R.attr.uiText)
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = context.dips(56)
@@ -67,8 +67,13 @@ object Ui {
             addView(icon(context, resource, color))
             addView(column(context).apply {
                 setPadding(context.dips(16), 0, 0, 0)
-                addView(text(context, title, 16f, color))
-                if (!subtitle.isNullOrBlank()) addView(text(context, subtitle, 12f, context.uiColor(R.attr.uiSecondary)).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+                addView(text(context, title, 16f, color).apply {
+                    if (singleLine) { setSingleLine(true); ellipsize = android.text.TextUtils.TruncateAt.END }
+                })
+                if (!subtitle.isNullOrBlank() || singleLine) addView(text(context, subtitle.orEmpty(), 12f, context.uiColor(R.attr.uiSecondary)).apply {
+                    if (singleLine) setSingleLine(true) else maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
             }, LinearLayout.LayoutParams(0, -2, 1f))
             setOnClickListener { action() }
         }

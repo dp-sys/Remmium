@@ -39,8 +39,8 @@ When a newer release is available, Remmium shows an update notification (if perm
 
 ## Browsing and tabs
 
-- Use the compact bottom bar for Back, Forward, Home, Tabs and Menu. The address bar shows the page title and URL. Tap it to edit the URL. Reload, HTTPS status, loading progress and the start-page QR scanner are above the page.
-- Tap the tab count to see Normal and Incognito tabs. Long-press it for a new tab in your current mode or swipe left/right across it to switch between adjacent tabs.
+- Use the compact bottom bar for Back, Forward, Home, Tabs and Menu. The address bar shows the page title and URL. Tap it or long-press Home to edit the URL. Both search fields suggest matching normal history, recent searches, bookmarks and shortcuts as you type.
+- Tap the tab count to see Normal and Incognito tabs. Titles and URLs each occupy a single line. Long-press the count for a new tab or swipe left/right to switch between adjacent tabs. Closing a tab or reaching the end of its Back history selects an adjacent tab in the same mode, opening a fresh tab when needed.
 - Switch to other apps and return through Recent Apps to resume your tab sets. If Android reclaims a page, Remmium reloads its last URL when you select it.
 - Swipe the menu to reveal more actions. Tap the pencil to reorder them, and adjust the rows and columns in Settings. Use **Exit** to close the browser.
 - Long-press a link to open it in a new, background or incognito tab, copy its address or text, share it or download it. Long-press an image to open, save, copy its address or share it. New tabs opened in incognito stay private.
@@ -49,7 +49,7 @@ When a newer release is available, Remmium shows an update notification (if perm
 ## Private browsing
 
 - Tap **Incognito** in the menu to start a private session. Tap it again to close all private tabs, or use the Incognito section of the tab sheet to manage them individually.
-- Private tabs have a purple indicator and do not enter normal history, suggestions or form learning. Cookies and storage are isolated where the WebView supports it, and ending the session clears its private data. Private downloads save the requested files without leaving completed download history.
+- Private tabs have a purple indicator and can use normal browsing suggestions. Private searches and browsing are excluded from saved history, suggestions and form learning. Cookies and storage are isolated where the WebView supports it, and ending the session clears its private data. Private downloads save the requested files without leaving completed download history.
 - For extra privacy, set an Android screen lock, then choose **Settings → Incognito lock** and confirm. Remmium locks private pages when you switch to normal tabs or leave the app. Unlock with your Android fingerprint/compatible biometric or screen PIN, pattern or password. Older Android versions use the screen lock. You can return to normal tabs or close all private tabs from the lock screen. Turning the lock off also requires Android authentication.
 - Use **Clear browsing data** to select what to clear and the time range where supported. **Reset site permissions** clears permission decisions for the current site.
 
@@ -71,7 +71,7 @@ When a newer release is available, Remmium shows an update notification (if perm
 
 1. Play a video on a supported website. A small download icon appears for the most recently played video and stays available while it is paused, including in fullscreen.
 2. Tap the icon, wait for the media details to load, and choose a filename, available quality, audio or subtitle track. Select **Download** or **Record** for a supported live stream. The **Media** menu can also list detected sources.
-3. Open **Downloads** to see transfer speed, downloaded and total size, progress, pause/resume and bulk controls. Tap a transfer for its available actions, including Retry, Refresh link from page, rename, open, share or delete.
+3. Open **Downloads** to see transfer speed, downloaded and total size, progress, pause/resume and bulk controls. The displayed total retains a known media size estimate (marked ≈) until the actual size is available. Tap a transfer for its available actions, including Retry, Refresh link from page, rename, open, share or delete.
 4. In Settings, choose a download folder (Downloads by default), 1–16 threads, simultaneous downloads (0 = Unlimited), or a global speed limit.
 
 Remmium supports ordinary files, progressive video, HLS and DASH, and combines supported audio/video streams where possible. It can resume validated parts, fall back to a single connection and use an available WebView source for certain HTTP errors. Downloads can continue in the background with a notification. If internet or storage runs out, transfers pause. Free space is checked before starting. DRM-protected streams and YouTube downloading are unsupported.

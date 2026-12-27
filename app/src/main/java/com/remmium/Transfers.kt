@@ -41,7 +41,7 @@ object Transfers {
                     throw e
                 }
                 control.finish()
-                if (!db.completeTransfer(record, published, output.reason)) {
+                if (!db.completeTransfer(record, published, output.reason, output.files.sumOf { it.length() })) {
                     published.forEach { runCatching { DownloadStorage.delete(context, it) } }
                     return
                 }

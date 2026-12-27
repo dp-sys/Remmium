@@ -93,7 +93,6 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
                 activity.persist()
                 if (!privateTab && url.startsWith("http")) {
                     activity.library.add("history", title, url)
-                    if (activity.current === this@BrowserTab) activity.updateSuggestions()
                 }
                 applyCosmetic()
                 content.finished()

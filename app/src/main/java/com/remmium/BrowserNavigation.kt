@@ -12,12 +12,14 @@ fun MainActivity.navigate(value: String) {
     val target = when {
         Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").containsMatchIn(input) -> input
         !input.contains(' ') && (input.contains('.') || input.startsWith("localhost")) -> "http://$input"
-        else -> store.text("search", "https://www.google.com/search?q=%s").replace("%s", Uri.encode(input))
+        else -> store.text("search", "https://www.google.com/search?q=%s").replace("%s", Uri.encode(input)).also { url ->
+            if (!current.privateTab) library.add("search", input.take(1000), url)
+        }
     }
     (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(binding.address.windowToken, 0)
     binding.address.clearFocus()
     binding.startSearch.clearFocus()
-    binding.startSearch.setText("")
+    binding.startSearch.setText("", false)
     current.go(target)
 }
 

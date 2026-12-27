@@ -35,11 +35,9 @@ class TabSets(private val activity: MainActivity) {
             if (tabs.isEmpty()) rows.addView(Ui.empty(activity, if (selectedMode) "No incognito tabs" else "No normal tabs", if (selectedMode) R.drawable.ic_incognito else R.drawable.ic_tab))
             tabs.forEach { tab ->
                 val row = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
-                row.addView(Ui.row(activity, tab.title, tab.url.takeUnless { it == "about:blank" }, if (tab === activity.current) R.drawable.ic_check else if (selectedMode) R.drawable.ic_incognito else R.drawable.ic_tab) { dialog.dismiss(); activity.select(tab); activity.persist() }, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(Ui.row(activity, tab.title, tab.url, if (tab === activity.current) R.drawable.ic_check else if (selectedMode) R.drawable.ic_incognito else R.drawable.ic_tab, singleLine = true) { dialog.dismiss(); activity.select(tab); activity.persist() }, LinearLayout.LayoutParams(0, -2, 1f))
                 row.addView(Ui.iconButton(activity, R.drawable.ic_close, "Close tab") {
-                    val lastPrivateWindow = activity.privateWindow && activity.tabs.size == 1
-                    if (lastPrivateWindow) { dialog.window?.setWindowAnimations(0); dialog.dismiss() }
-                    activity.close(tab, keepTabSheet = true)
+                    activity.close(tab)
                     if (!activity.isFinishing) {
                         if (activity.modeCount(selectedMode) == 0 && activity.current.privateTab != selectedMode) selectedMode = activity.current.privateTab
                         render()

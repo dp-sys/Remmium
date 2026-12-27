@@ -19,7 +19,7 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - PrivateSession.kt: per-session WebView profile or separate private-process data directory, with restricted legacy fallback.
 - IncognitoLock.kt: optional device-local private access gate using an opaque secure activity with Android biometric/device credential authentication, relock on background/mode exit, and tracked private dialogs. No added dependency or stored password.
 - SitePermissions.kt: per-origin camera, microphone, location and file-chooser callbacks.
-- LibraryDb.kt, LibraryUi.kt: SQLite history, bookmarks, folders and editable shortcuts.
+- LibraryDb.kt, LibraryUi.kt, SearchSuggestions.kt: SQLite normal history, recent search terms, bookmarks, folders and editable shortcuts; filtered title/URL suggestions in both input fields and both modes. Private navigation never records history or search terms.
 - PrivacyUi.kt: selective clearing of history and WebView data.
 - BrowserMenu.kt, PageContextMenu.kt, assets/context-menu.js, DownloadActions.kt and DownloadRefresh.kt: menu including Exit, link/image actions, transfer confirmation and original-link refresh/retry.
 - Paused file downloads requeue the existing record; Retry attempts the saved URL even for a temporary-only record. Explicit Refresh can recover an original link from the source page.
