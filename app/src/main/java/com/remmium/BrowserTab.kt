@@ -42,6 +42,9 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
     private lateinit var scope: CoroutineScope
     private var lastGesture = 0L
     private val blockedRefresh = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var cosmeticJob: Job? = null
+    private var cosmeticRevision = 0
+    private var appliedSelectors: List<String>? = null
 
     fun openWeb(): BrowserWebView {
         liveWeb?.let { return it }
@@ -85,6 +88,9 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
         }
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                cosmeticJob?.cancel()
+                cosmeticRevision++
+                appliedSelectors = null
                 if (this@BrowserTab.url != url) saveStateAllowed = true
                 media.pageStarted()
                 downloadBridge.pageStarted()
@@ -99,6 +105,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
             }
             override fun onPageCommitVisible(view: WebView, url: String) {
                 content.visible(url)
+                applyCosmetic()
             }
             override fun onPageFinished(view: WebView, url: String) {
                 origins.finished(url)
@@ -321,13 +328,22 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
     fun applyCosmetic() {
         val web = liveWeb ?: return
         val page = url
-        scope.launch {
-            val selectors = withContext(Dispatchers.Default) { AdBlocker.cosmetic(page) { siteFlag(it, "adOff") } + activity.privacy.elements(AdBlocker.host(page), privateTab) }
+        cosmeticJob?.cancel()
+        cosmeticJob = scope.launch {
+            val selectors = withContext(Dispatchers.Default) {
+                (AdBlocker.cosmetic(page) { siteFlag(it, "adOff") } + activity.privacy.elements(AdBlocker.host(page), privateTab)).distinct()
+            }
             if (page != url) return@launch
-            web.evaluateJavascript("document.getElementById('__remmiumCosmetic')?.remove();var s=document.createElement('style');s.id='__remmiumCosmetic';(document.head||document.documentElement).appendChild(s);", null)
+            if (appliedSelectors == selectors) return@launch
+            val revision = ++cosmeticRevision
+            val quotedPage = org.json.JSONObject.quote(page)
+            appliedSelectors = selectors
+            web.evaluateJavascript("(function(){if(location.href.split('#')[0]!==$quotedPage.split('#')[0])return false;var root=document.head||document.documentElement;if(!root)return false;document.getElementById('__remmiumCosmetic')?.remove();var s=document.createElement('style');s.id='__remmiumCosmetic';s.dataset.revision='$revision';root.appendChild(s);return !!s.sheet})()") { result ->
+                if (result != "true" && cosmeticRevision == revision) appliedSelectors = null
+            }
             selectors.chunked(500).forEach { batch ->
                 val json = JSONArray(batch).toString()
-                web.evaluateJavascript("(function(){var s=document.getElementById('__remmiumCosmetic');if(!s)return;for(var x of $json){try{s.sheet.insertRule(x+'{display:none!important}',s.sheet.cssRules.length)}catch(e){}}})()", null)
+                web.evaluateJavascript("(function(){var s=document.getElementById('__remmiumCosmetic');if(!s||s.dataset.revision!=='$revision'||!s.sheet)return;var a=$json;function add(x){s.sheet.insertRule(x+'{display:none!important}',s.sheet.cssRules.length)}for(var i=0;i<a.length;i+=100){var g=a.slice(i,i+100);try{add(g.join(','))}catch(e){for(var x of g){try{add(x)}catch(e){}}}}})()", null)
             }
         }
     }
