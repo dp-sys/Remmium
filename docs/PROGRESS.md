@@ -10,15 +10,14 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.2.3 (versionCode 22) compiled in debug and signed release variants. It makes the video download icon movable left/right across the visible player, including native fullscreen and iframe overlays. A tap opens the media sheet while a drag only moves the icon. The position is shared between inline and fullscreen within the live tab. All 1.2.2 features remain included. ApplicationId, release signing key and database schemas remain unchanged; no added dependency or native library.
+Remmium 1.2.4 (versionCode 23) adds Settings → About → Update, scheduled and manual GitHub release checks, update notifications and popups, plus signed APK download to public Downloads and installation. Checks are foreground-only in normal browsing, with missed local-time slots caught up on return. The signed release build succeeded with the same signing certificate as 1.2.3 and contains no native libraries. No new dependencies or background updater service.
 
-- dist/Remmium-1.2.3-release.apk — 767,078 bytes
-- dist/Remmium-1.2.3-debug.apk — 3,514,978 bytes
+- dist/Remmium-1.2.4-release.apk — 774,578 bytes
 
-README includes the clickable APK download banner, latest-release link and a four-column HTML table using the original screenshots.
+Documentation and the manual verification checklist are current. Device behavior remains untested.
 
 ## Next
-Install signed 1.2.3 over the installed version. Verify horizontal overlay dragging, tap behavior and inline/fullscreen position handoff using the 1.2.3 checklist, then remaining prior checks in TESTING.md. Device testing belongs to the user.
+Install signed 1.2.4 over the installed version. Publish a newer signed release to verify version detection and the complete install flow, then follow the 1.2.4 and remaining prior checklists in TESTING.md. Device testing belongs to the user.
 
 ## Known bugs
 User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.

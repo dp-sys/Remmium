@@ -32,6 +32,7 @@ open class MainActivity : Activity() {
     private var foreground = false
     internal val isForeground get() = foreground
     internal val incognitoLock by lazy { IncognitoLock(this) }
+    internal val updates by lazy { AppUpdater(this) }
     internal fun hasPrivateSelection() = ::current.isInitialized && current.privateTab
     private var fullView: View? = null
     private var fullCallback: WebChromeClient.CustomViewCallback? = null
@@ -142,6 +143,10 @@ open class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleIntent(intent) }
     private fun handleIntent(intent: Intent, initial: Boolean = false) {
+        if (intent.action == AppUpdater.OPEN_UPDATE) {
+            if (!privateWindow) updates.requestOpen()
+            return
+        }
         if (intent.hasExtra("otherModeCount")) otherModeCount = intent.getIntExtra("otherModeCount", 0)
         if (privateWindow && intent.getBooleanExtra("newIncognito", false)) {
             val url = intent.getStringExtra("incognitoUrl") ?: "about:blank"
@@ -191,6 +196,7 @@ open class MainActivity : Activity() {
         updateSuggestions()
         libraryUi.renderShortcuts()
         refresh(tab)
+        if (!privateWindow && foreground) updates.resume()
     }
 
     fun recoverRenderer(tab: BrowserTab, crashed: Boolean) {
@@ -296,7 +302,7 @@ open class MainActivity : Activity() {
         store.save(normal.map { it.url }, normal.indexOf(lastNormal ?: current).coerceAtLeast(0))
     }
 
-    override fun onPause() { foreground = false; incognitoLock.background(); persist(); super.onPause() }
+    override fun onPause() { foreground = false; if (!privateWindow) updates.suspendChecks(); incognitoLock.background(); persist(); super.onPause() }
     override fun onResume() {
         super.onResume()
         foreground = true
@@ -305,7 +311,10 @@ open class MainActivity : Activity() {
             incognitoLock.selected(current.privateTab)
             if (!current.privateTab || !incognitoLock.locked) { current.web.onResume(); current.loadDeferred() }
         }
-        if (::store.isInitialized && !privateWindow) Downloads.schedule()
+        if (::store.isInitialized && !privateWindow) {
+            Downloads.schedule()
+            updates.resume()
+        }
     }
     private fun privateSnapshot(): TaskTabs.PrivateTabs? {
         val privateTabs = tabs.filter { it.privateTab }
@@ -324,6 +333,7 @@ open class MainActivity : Activity() {
         return RetainedTask(snapshot, otherModeCount)
     }
     override fun onDestroy() {
+        if (!privateWindow) updates.close()
         elementPicker.close()
         binding.webContainer.removeAllViews()
         tabs.forEach { it.destroy() }; tabs.clear()
@@ -437,6 +447,7 @@ open class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         sitePermissions.permissionResult(requestCode, grantResults)
+        if (!privateWindow) updates.permissionResult(requestCode)
         if (requestCode == 920) {
             if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) pendingDownload?.invoke()
             else notice("Storage permission is required")

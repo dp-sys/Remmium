@@ -135,11 +135,15 @@ class SettingsUi(private val activity: MainActivity) {
         page.show()
     }
 
-    private fun about() {
+    internal fun about() {
         val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty()
         val url = "https://github.com/dp-sys"
         val message = android.text.SpannableString("Developer: Mariappan\nVersion: $version\n\n$url")
-        val dialog = BrowserAlert(activity).setTitle("About Remmium").setMessage(message).setPositiveButton("Close", null).create()
+        val builder = BrowserAlert(activity).setTitle("About Remmium").setMessage(message).setPositiveButton("Close", null)
+        if (!activity.privateWindow && !activity.hasPrivateSelection()) {
+            builder.setNeutralButton("Update") { _, _ -> UpdateUi(activity).show() }
+        }
+        val dialog = builder.create()
         message.setSpan(object : android.text.style.ClickableSpan() {
             override fun onClick(widget: android.view.View) {
                 dialog.dismiss()

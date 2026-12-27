@@ -29,6 +29,12 @@ Remmium is a lightweight Android browser with a compact interface, video and fil
 
 Updates install over the existing signed version and retain settings, bookmarks, history and downloads.
 
+## App updates
+
+Open **Settings → About → Update** to check the installed version against the latest GitHub release. Automatic checks default to daily at 10 AM and 10 PM, with weekly (Monday at 10 AM) and monthly (first day at 10 AM) options. Checks run while Remmium is open in normal browsing, with missed times caught up when it is next opened. Incognito browsing suspends checks and update popups.
+
+When a newer release is available, Remmium shows an update notification (if permitted) and a popup. Tap **Update** to open the update settings, then **Update now** to download the signed APK to Downloads and launch Android's installer. If permission to install apps is unavailable, the APK remains in Downloads and Remmium explains how to allow installation.
+
 ## Browsing and tabs
 
 - Use the compact bottom bar for Back, Forward, Home, Tabs and Menu. The address bar shows the page title and URL. Tap it to edit the URL. Reload, HTTPS status, loading progress and the start-page QR scanner are above the page.
@@ -74,7 +80,7 @@ Open **Settings → Export backup**, select Settings, Bookmarks, Shortcuts, Filt
 
 ## About and development
 
-**Settings → About** shows the installed version.
+**Settings → About** shows the installed version and includes the Update page.
 
 Build with JDK 21 and Android SDK 37.2 using the Gradle wrapper.
 
