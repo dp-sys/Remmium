@@ -18,6 +18,8 @@ class MediaDetector(private val tab: BrowserTab) {
     private var latest: PlayingMedia? = null
     private var lastAlive = 0L
     private var fullscreen = false
+    var overlayPosition = 1f
+        private set
     private val replies = mutableMapOf<String, JavaScriptReplyProxy>()
     private val script = activity.assets.open("media.js").bufferedReader().use { it.readText() }
     private var fallback = false
@@ -113,6 +115,10 @@ class MediaDetector(private val tab: BrowserTab) {
             "alive" -> if (latest?.frame == frame && latest?.player == data.optInt("player")) {
                 lastAlive = SystemClock.elapsedRealtime()
                 activity.refreshMediaOverlay(tab)
+            }
+            "position" -> if (!fullscreen && latest?.frame == frame && latest?.player == data.optInt("player") && activity.current === tab && SystemClock.elapsedRealtime() - tab.web.lastTouch in 0..1500) {
+                val position = data.optDouble("position", -1.0)
+                if (position.isFinite() && position in 0.0..1.0) moveOverlay(position.toFloat())
             }
             "stopped" -> if (latest?.frame == frame && latest?.player == data.optInt("player")) {
                 latest = null
@@ -228,8 +234,9 @@ class MediaDetector(private val tab: BrowserTab) {
     }
 
     private fun overlay(player: PlayingMedia, show: Boolean) {
-        runCatching { replies[player.frame]?.postMessage(JSONObject().put("type", "overlay").put("player", player.player).put("show", show).toString()) }
+        runCatching { replies[player.frame]?.postMessage(JSONObject().put("type", "overlay").put("player", player.player).put("show", show).put("position", overlayPosition).toString()) }
     }
+    fun moveOverlay(position: Float) { overlayPosition = position.coerceIn(0f, 1f) }
     fun fullscreen(value: Boolean) { fullscreen = value; latest?.let { overlay(it, !value) } }
 
     fun select(player: PlayingMedia, detected: MediaResource? = null, fallbackWhenEmpty: Boolean = false) {

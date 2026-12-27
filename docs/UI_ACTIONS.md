@@ -28,3 +28,5 @@ Checked the original action lists and changed call sites against this inventory.
 1.2.1 retains both tab sets on app switching and reopens reclaimed pages in their existing tab positions. Reload remains available if a renderer repeatedly crashes. Explicit close, close-all and Exit retain their existing behavior.
 
 1.2.2 adds Settings → Incognito lock (authenticate to enable or disable), a secure lock screen with Unlock, Use screen lock on Android 11+, Normal tabs and Close all incognito tabs, and Filter lists → Auto update on launch, off by default. Manual Update, Add, Remove and Done remain available.
+
+1.2.3 lets the user drag the download icon horizontally on played media, including fullscreen. A tap still opens Download media; a drag only moves the icon.

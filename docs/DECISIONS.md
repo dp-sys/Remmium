@@ -11,6 +11,7 @@
 - Use platform BiometricPrompt with strong biometric/device credential on Android 11+, and KeyguardManager confirmation on Android 8–10. Keep the incognito lock device-local and disabled by default; require authentication for changes, conceal locked private content, and preserve explicit close actions. No additional auth library or custom password database. [Android authentication](https://developer.android.com/identity/sign-in/biometric-auth)
 - Disable automatic filter refresh by default and cancel existing periodic jobs when disabled. Initial missing rule files still load; manual Update refreshes enabled lists. The auto-update preference is included in Settings backups.
 - Use an HTML table in README referencing the four original screenshots directly. GitHub Markdown tables have fixed columns.
+- Keep the media overlay's horizontal position as a fraction of the visible player width, with separate tap/drag gestures and a shared per-tab position for inline/iframe and native fullscreen. No new dependency or persistent private setting.
 - Default dark web content is off; use algorithmic darkening with a dark app theme and computed-background-aware CSS elsewhere.
 - Backup version 2 includes only checked categories, with optional normal history and legacy version 1 support. Site permission and download-folder URI grants remain device-local.
 - Retain transfer credentials only as needed for resumable transfers in private app storage, scrub completed transfer credentials and omit private source-page history.

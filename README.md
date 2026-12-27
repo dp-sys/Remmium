@@ -61,7 +61,7 @@ Updates install over the existing signed version and retain settings, bookmarks,
 
 ## Download videos and files
 
-1. Play a video on a supported website. A small download icon appears for the most recently played video and stays available while it is paused, including in fullscreen.
+1. Play a video on a supported website. A small download icon appears for the most recently played video and stays available while it is paused, including in fullscreen. Drag it left or right to uncover video controls, then tap to open downloads.
 2. Tap the icon, wait for the media details to load, and choose a filename, available quality, audio or subtitle track. Select **Download** or **Record** for a supported live stream. The **Media** menu can also list detected sources.
 3. Open **Downloads** to see transfer speed, downloaded and total size, progress, pause/resume and bulk controls. Tap a transfer for its available actions, including Retry, Refresh link from page, rename, open, share or delete.
 4. In Settings, choose a download folder (Downloads by default), 1–16 threads, simultaneous downloads (0 = Unlimited), or a global speed limit.

@@ -6,6 +6,8 @@
   const ids = new WeakMap(), encrypted = new WeakSet(), acknowledged = new Map(), playedVideos = new WeakSet();
   const watched = new Set(), running = new WeakMap(), canvasTargets = new WeakMap();
   let sequence = 0, active = null, button = null, pending = false, allowed = 0;
+  let position = 1, travel = 0, drag = null, suppressClick = false;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const send = (type, data = {}) => {
     try { bridge.postMessage(JSON.stringify({type, frame, page: location.href, ...data})); } catch (_) {}
   };
@@ -65,7 +67,10 @@
       blobSize: blobs.get(src)?.size || 0, blobMime: blobs.get(src)?.type || '', mseMime: (mimeBySource.get(mse.get(src)) || []).join(',')};
   };
   const present = video => video && (video.isConnected || canvasTargets.get(video)?.isConnected);
-  const hide = () => { if (button) button.style.setProperty('display','none','important'); };
+  const hide = () => {
+    if (drag) { suppressClick = true; drag = null; }
+    if (button) button.style.setProperty('display','none','important');
+  };
   function gone() {
     if (active) send('stopped', {player: ids.get(active)});
     active = null; allowed = 0; hide();
@@ -76,7 +81,7 @@
   function makeButton() {
     if (button) return;
     button = document.createElement('button');
-    button.setAttribute('aria-label', 'Download playing media');
+    button.setAttribute('aria-label', 'Download playing media; drag left or right to move');
     button.setAttribute('data-remmium-media-control', '');
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -87,10 +92,47 @@
     path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'white'); path.setAttribute('stroke-width', '1.7');
     path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
     svg.appendChild(path); button.appendChild(svg);
-    button.style.cssText = 'all:initial!important;position:fixed!important;z-index:2147483647!important;width:32px!important;height:32px!important;display:none!important;box-sizing:border-box!important;color:white!important;background:#202632e6!important;border-radius:16px!important;cursor:pointer!important;';
+    button.style.cssText = 'all:initial!important;position:fixed!important;z-index:2147483647!important;width:32px!important;height:32px!important;display:none!important;box-sizing:border-box!important;color:white!important;background:#202632e6!important;border-radius:16px!important;cursor:pointer!important;touch-action:none!important;user-select:none!important;-webkit-user-select:none!important;';
+    button.addEventListener('pointerdown', event => {
+      if (!event.isTrusted || !event.isPrimary || event.button !== 0 || !present(active) || allowed !== ids.get(active)) return;
+      suppressClick = false;
+      drag = {id: event.pointerId, player: allowed, x: event.clientX, y: event.clientY, position, moved: false};
+      try { button.setPointerCapture(event.pointerId); } catch (_) {}
+      event.stopPropagation();
+    });
+    const move = event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      event.stopPropagation();
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) drag.moved = true;
+      if (drag.moved) {
+        suppressClick = true;
+        if (travel > 0) position = clamp(drag.position + dx / travel, 0, 1);
+        schedule();
+      }
+    };
+    button.addEventListener('pointermove', move);
+    button.addEventListener('pointerup', event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      move(event);
+      if (drag.moved && allowed === drag.player) send('position', {player: allowed, position});
+      drag = null;
+    });
+    const cancelDrag = event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      event.stopPropagation();
+      if (drag.moved && allowed === drag.player) send('position', {player: allowed, position});
+      suppressClick = true;
+      drag = null;
+    };
+    button.addEventListener('pointercancel', cancelDrag);
+    button.addEventListener('lostpointercapture', cancelDrag);
+    for (const event of ['touchstart','touchmove','touchend','touchcancel'])
+      button.addEventListener(event, value => value.stopPropagation(), {passive: true});
     button.addEventListener('click', event => {
-      if (!event.isTrusted || !present(active) || allowed !== ids.get(active)) return;
       event.stopPropagation(); event.preventDefault();
+      if (suppressClick) { suppressClick = false; return; }
+      if (!event.isTrusted || !present(active) || allowed !== ids.get(active)) return;
       send('select', describe(active, true));
     });
   }
@@ -102,14 +144,18 @@
     const canvas = canvasTargets.get(active);
     if (canvas?.isConnected && (!active.isConnected || box.width < 32 || box.height < 32 || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth || getComputedStyle(active).visibility === 'hidden' || getComputedStyle(active).opacity === '0'))
       box = canvas.getBoundingClientRect();
-    if (box.width < 32 || box.height < 32 || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) { hide(); schedule(); return; }
+    const left = Math.max(0, box.left), right = Math.min(innerWidth, box.right);
+    const top = Math.max(0, box.top), bottom = Math.min(innerHeight, box.bottom);
+    if (right - left < 32 || bottom - top < 32) { hide(); schedule(); return; }
     makeButton();
     const fs = document.fullscreenElement;
     const parent = fs && fs !== active ? fs : document.documentElement;
     if (button.parentNode !== parent) parent.appendChild(button);
     button.style.setProperty('display', 'block', 'important');
-    button.style.setProperty('top', Math.max(0, Math.min(innerHeight - 32, box.top + 4)) + 'px', 'important');
-    button.style.setProperty('left', Math.max(0, Math.min(innerWidth - 32, box.right - 36)) + 'px', 'important');
+    const inset = Math.min(4, (right - left - 32) / 2);
+    travel = right - left - 32 - inset * 2;
+    button.style.setProperty('top', Math.min(bottom - 32, top + 4) + 'px', 'important');
+    button.style.setProperty('left', (left + inset + travel * position) + 'px', 'important');
     schedule();
   }
   function playing(video) {
@@ -214,7 +260,10 @@
     try { command = JSON.parse(event.data); } catch (_) { return; }
     if (command.type === 'overlay') {
       allowed = command.show && active && command.player === ids.get(active) ? command.player : 0;
-      if (allowed) schedule(); else hide();
+      if (allowed) {
+        if (!drag && Number.isFinite(command.position)) position = clamp(command.position, 0, 1);
+        schedule();
+      } else hide();
       return;
     }
     if (command.type === 'ack') {

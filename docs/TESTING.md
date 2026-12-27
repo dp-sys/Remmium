@@ -147,3 +147,7 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Confirm lock is off by default. Enable using Android biometrics/credential, cancel or fail authentication, enter incognito, switch normal/private, background with private page/dialog/fullscreen and return via Recents. Verify content is concealed until authentication and normal/close-all actions remain available — untested
 - Check Android 8–10 screen-lock fallback, missing screen lock, activity/process restoration and separate private window; disabling requires confirmation and backup restoration does not change the device-local lock — untested
 - Verify filter auto-update is off on fresh and upgraded installs; existing caches keep working, missing lists initially download, manual Update works, enabling schedules refresh and disabling cancels it. Verify Settings backup preserves the filter preference — untested
+
+## 1.2.3 movable video download icon
+- Play a video whose controls overlap the download icon. Drag the icon left and right to expose the controls, tap the moved icon to open the media sheet, and verify dragging never opens the sheet. Check paused and switched videos, embedded/iframe players, scroll and rotation — untested
+- Enter native fullscreen after dragging the inline icon, drag again and return to inline playback. Verify position follows the player and normal controls remain clickable, including in incognito — untested

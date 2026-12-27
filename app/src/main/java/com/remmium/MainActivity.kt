@@ -398,10 +398,12 @@ open class MainActivity : Activity() {
         binding.bottomBar.visibility = View.GONE
         binding.content.addView(view, FrameLayout.LayoutParams(-1, -1))
         if (current.media.enabled) {
-            fullDownload = Ui.iconButton(this, R.drawable.ic_download, "Download video", android.graphics.Color.WHITE) { current.media.selectLast() }.apply {
+            val media = current.media
+            fullDownload = Ui.iconButton(this, R.drawable.ic_download, "Download video; drag left or right to move", android.graphics.Color.WHITE) { media.selectLast() }.apply {
                 background = Ui.rounded(this@MainActivity, 0xcc202632.toInt(), 8)
+                MediaOverlayGestures.bind(this, binding.content, media)
             }
-            binding.content.addView(fullDownload, FrameLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt(), android.view.Gravity.TOP or android.view.Gravity.END))
+            binding.content.addView(fullDownload, FrameLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt(), android.view.Gravity.TOP or android.view.Gravity.LEFT))
             refreshMediaOverlay(current)
         }
         if (Build.VERSION.SDK_INT >= 30) window.insetsController?.apply {

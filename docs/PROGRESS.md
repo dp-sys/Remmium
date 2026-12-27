@@ -10,20 +10,21 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.2.2 (versionCode 21) compiled in debug and signed release variants. It adds optional device-local Android biometric/screen-credential incognito locking and opt-in filter refresh, disabled by default. The full 1.1.8–1.2.1 work is included, including video/request fixes, compact controls, customizable menu, private downloads, live transfer progress, default zoom and recent-apps tab recovery. README provides end-user instructions. The user authorized merging `ui-redesign` into an up-to-date `main` and pushing `main`, retaining the UI branch. ApplicationId, release signing key and database schemas remain unchanged; no added dependency or native library.
+Remmium 1.2.3 (versionCode 22) compiled in debug and signed release variants. It makes the video download icon movable left/right across the visible player, including native fullscreen and iframe overlays. A tap opens the media sheet while a drag only moves the icon. The position is shared between inline and fullscreen within the live tab. All 1.2.2 features remain included. ApplicationId, release signing key and database schemas remain unchanged; no added dependency or native library.
 
-- dist/Remmium-1.2.2-release.apk — 765,666 bytes
-- dist/Remmium-1.2.2-debug.apk — 3,939,703 bytes
+- dist/Remmium-1.2.3-release.apk — 767,078 bytes
+- dist/Remmium-1.2.3-debug.apk — 3,514,978 bytes
 
 README includes the clickable APK download banner, latest-release link and a four-column HTML table using the original screenshots.
 
 ## Next
-Install signed 1.2.2 over the installed version. Verify private lock authentication, lock/unlock across backgrounding and mode changes, secure Recents preview, filter defaults and manual updates using the 1.2.2 checklist, then remaining prior checks in TESTING.md. Device testing belongs to the user.
+Install signed 1.2.3 over the installed version. Verify horizontal overlay dragging, tap behavior and inline/fullscreen position handoff using the 1.2.3 checklist, then remaining prior checks in TESTING.md. Device testing belongs to the user.
 
 ## Known bugs
 User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.
 User reported excess web bottom space and embedded download HTTP 403 in 1.1.8. Screenshots and code indicate duplicated system insets; 1.1.9 handles them once. Device was disconnected for this report, so exact server response and specific embedded site are unknown. Request-context and streaming fallback corrections are built, with manual verification pending.
 User reported normal and incognito tabs disappearing after switching apps in 1.2.0. The renderer callback previously closed tabs and activity destruction ended private sessions. 1.2.1 preserves task recovery and restores reclaimed URLs. Android can still reclaim live page content, form inputs, playback position and navigation history; if the system removes the task or its saved state, private tabs start fresh. Device verification pending.
+User reported the fixed video download icon covering player controls. 1.2.3 permits horizontal dragging in the WebView and native fullscreen with a tap/drag threshold. Device verification pending.
 Pre-document-start WebViews inject into the main document on page finish; WebViews without web messaging cannot offer the frame overlay.
 Blob and WebView-streamed transfers require a matching live source frame. HTTP 403 WebView fallback respects browser CORS and can be unavailable with older providers, closed pages or the separate legacy private process. Inaccessible WebView headers are supplemented from URL-scoped cookies and source-page context.
 Progressive Resume/Retry attempts the retained URL; old temporary-only records may require reselecting the original file link via explicit Refresh. Validated Range parts can resume; single-stream and WebView partials restart when no validator is available. Redirect logs redact query strings and token-like path components. The reported site was not fetched or tested during development.

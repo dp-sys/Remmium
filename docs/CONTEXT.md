@@ -7,7 +7,7 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - BrowserTab.kt and DownloadOrigins.kt: WebView settings, HTTPS-first navigation, original link/source-page tracking across redirects.
 - BrowserWebView.kt: per-tab WebView and private IME flag.
 - BrowserStore.kt: persistent settings and normal tab URLs.
-- MediaDetector.kt + assets/media.js: one latest-played video per tab, capture/programmatic playback and canvas/WebGL-backed video detection, inherited-origin iframe messaging, request candidates and blob protocol. Manual Media can list known media when playback messages are unavailable.
+- MediaDetector.kt + assets/media.js: one latest-played video per tab, capture/programmatic playback and canvas/WebGL-backed video detection, inherited-origin iframe messaging, request candidates and blob protocol. Manual Media can list known media when playback messages are unavailable. MediaOverlayGestures.kt handles fullscreen horizontal drag; the WebView overlay uses pointer capture and shares its tab-local normalized position with native fullscreen.
 - MediaModels.kt, TransferResponse.kt, ManifestReader.kt, MediaSheet.kt: origin-scoped HTTP headers, actual status/explicit expiry and HTML checks, playlist catalog parsing, native quality and track picker.
 - DownloadData.kt: SQLite durable transfer records and state; session-scoped private tasks, completion removes private records while preserving output files.
 - Downloads.kt, TransferServices.kt, DownloadsUi.kt: user-initiated jobs, foreground service, queue, private-session cleanup, live speed/progress rows and inline/bulk controls.

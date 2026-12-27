@@ -76,7 +76,7 @@ Create in the first commit and keep current:
 
 On/off setting. When on:
 
-- Show a **very small** download icon only on the most recently played video, including while paused. Move it on playback of a different video and remove it if the video or page disappears. It follows scroll, resize, rotation, iframes and fullscreen. Keep a touch area of at least 32dp.
+- Show a **very small** download icon only on the most recently played video, including while paused. Move it on playback of a different video and remove it if the video or page disappears. It follows scroll, resize, rotation, iframes and fullscreen. Drag horizontally across the player to uncover its controls; tapping opens the media picker and dragging does not. Keep a touch area of at least 32dp and retain the chosen horizontal position per live tab, including switching between inline and fullscreen.
 - Inject a document-start script into all frames, including cross-origin iframes, using `addDocumentStartJavaScript` and `addWebMessageListener`. Watch `play`/`playing`, new video elements, shadow DOM, `fetch`/XHR and MediaSource.
 - Recover playback in inherited-origin embedded frames and monitor programmatic playback and real videos drawn into 2D/WebGL canvases. The manual Media action can offer detected request candidates if playback messages are unavailable; automatic icons still require confirmed video playback.
 - Combine with native request sniffing in `shouldInterceptRequest` to detect HLS (`.m3u8`), DASH (`.mpd`), progressive MP4/WebM and audio, including URLs without extensions (probe the content type).
