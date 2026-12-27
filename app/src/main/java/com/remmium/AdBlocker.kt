@@ -113,7 +113,7 @@ object AdBlocker {
                     save(lists().map { if (it.url == filter.url) it.copy(updated = System.currentTimeMillis()) else it })
                 }
             }
-            rebuild()
+            if (succeeded > 0) rebuild()
             succeeded
         }
     }

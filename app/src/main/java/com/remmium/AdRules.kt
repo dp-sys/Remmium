@@ -27,13 +27,15 @@ data class AdRequest(val url: String, val host: String, val site: String, val ty
 
 data class NetworkRule(val exception: Boolean, val expression: String, val caseSensitive: Boolean,
     val domainKey: String, val token: String, val domains: DomainConstraint, val includeTypes: Set<String>, val excludeTypes: Set<String>, val thirdParty: Int) {
-    private val pattern = Pattern.compile(expression, if (caseSensitive) 0 else Pattern.CASE_INSENSITIVE)
+    private val pattern by lazy {
+        runCatching { Pattern.compile(expression, if (caseSensitive) 0 else Pattern.CASE_INSENSITIVE) }.getOrNull()
+    }
     fun matches(request: AdRequest): Boolean {
         if (!domains.applies(request.site) || request.type in excludeTypes) return false
         if (thirdParty != -1 && request.thirdParty != (thirdParty == 1)) return false
         if (includeTypes.isNotEmpty() && request.type !in includeTypes) return false
         if (!exception && request.type == "document" && "document" !in includeTypes) return false
-        return pattern.matcher(request.url).find()
+        return pattern?.matcher(request.url)?.find() == true
     }
 }
 data class CosmeticRule(val selector: String, val domains: DomainConstraint, val exception: Boolean)
