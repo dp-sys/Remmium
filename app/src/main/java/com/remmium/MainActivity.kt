@@ -319,7 +319,7 @@ open class MainActivity : Activity() {
         if (privateWindow) { privacy.returnNormal(true, keepTabSheet); return }
         if (previous.privateTab) {
             val next = lastTab(false)
-            if (next != null) { current = next; select(next) } else newTab(privateTab = false)
+            if (next != null) select(next) else newTab(privateTab = false)
         }
         refresh(current); persist()
     }

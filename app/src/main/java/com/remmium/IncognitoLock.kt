@@ -50,7 +50,7 @@ internal class IncognitoLock(private val activity: MainActivity) {
         unlocked = false
         if (activity.hasPrivateSelection() && enabled) {
             dismissPrivateDialogs()
-            activity.current.web.onPause()
+            activity.current.liveWeb?.onPause()
             selected(true)
         }
     }

@@ -49,7 +49,7 @@ class ElementPicker(private val activity: MainActivity) {
         }
     }
     fun close(rendererGone: BrowserTab? = null) {
-        tab?.takeUnless { it === rendererGone }?.web?.evaluateJavascript("window.__remmiumPicker?.close()", null)
+        tab?.takeUnless { it === rendererGone }?.liveWeb?.evaluateJavascript("window.__remmiumPicker?.close()", null)
         controls?.let { activity.binding.content.removeView(it) }
         tab = null; controls = null
     }
