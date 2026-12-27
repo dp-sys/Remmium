@@ -11,7 +11,12 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 
 object LauncherIcons {
-    private val images = listOf(R.mipmap.icon_1, R.mipmap.icon_2, R.mipmap.icon_3, R.mipmap.icon_4)
+    private val images = listOf(
+        R.mipmap.icon_1, R.mipmap.icon_2, R.mipmap.icon_3, R.mipmap.icon_4,
+        R.mipmap.icon_5, R.mipmap.icon_6, R.mipmap.icon_7, R.mipmap.icon_8,
+        R.mipmap.icon_9, R.mipmap.icon_10, R.mipmap.icon_11, R.mipmap.icon_12, R.mipmap.icon_13
+    )
+    val count get() = images.size
     fun image(context: Context) = images[selected(context) - 1]
     private fun component(context: Context, number: Int) = ComponentName(context.packageName, "${context.packageName}.LauncherIcon$number")
 

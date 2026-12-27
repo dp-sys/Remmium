@@ -157,3 +157,6 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Verify version detection, the Update popup action and Ignore today. Reopening the app on the ignored date produces no automatic notification or popup, manual Check for update still works, and the next local calendar day permits alerts again — untested
 - Check that leaving the app or entering incognito cancels checks and suppresses update popups, including the separate private window — untested
 - With a newer signed release available, download it to public Downloads and verify the installer opens. Deny install permission and confirm the APK remains saved with an explanation. Test the Android 8–9 storage permission path — untested
+
+## 1.2.6 launcher icons
+- Confirm the new icon 1 is the default, the picker shows the 13 supplied images in numeric order, and the chosen icon appears in the launcher and on the start page. Verify selection and Settings backup restoration for icons 5–13 — untested

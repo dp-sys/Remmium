@@ -10,14 +10,14 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.2.5 (versionCode 24) checks for updates on normal app opens only. Daily checks each open, weekly/monthly check when due. Ignore today suppresses automatic update alerts until the next local calendar day, while manual checks remain available. The updater timer has been removed. The signed release build succeeded with the same signing certificate as 1.2.4.
+Remmium 1.2.6 (versionCode 25) replaces all previous launcher artwork with the 13 supplied PNGs. Settings lists the icons in numeric order, icon 1 is the default, and backup validation supports all 13 choices. The signed release build includes optimized mipmap resources and excludes the full-size original assets.
 
-- dist/Remmium-1.2.5-release.apk — 773,970 bytes
+- dist/Remmium-1.2.6-release.apk — 1,348,354 bytes
 
 Documentation is current. Device behavior remains untested.
 
 ## Next
-Install signed 1.2.5 over the installed version. Publish a newer signed release to verify the 1.2.5 checklist in TESTING.md. Device testing belongs to the user.
+Install signed 1.2.6 over the installed version and verify the new icon picker using the 1.2.6 checklist in TESTING.md. Device testing belongs to the user.
 
 ## Known bugs
 User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.

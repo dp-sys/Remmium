@@ -13,7 +13,7 @@ data class RemmiumBackup(val settings: Map<String, Any>?, val folders: List<Stri
 
 object BackupCodec {
     private val flags = setOf("media", "english", "external", "darkContent", "adblock", "redirectBlock", "filterAutoUpdate")
-    private val numbers = mapOf("threads" to 1..16, "simultaneous" to 0..10, "speed" to 0..1_000_000, "appIcon" to 1..4, "menuRows" to 1..3, "menuCols" to 3..5, "zoom" to 50..150)
+    private val numbers = mapOf("threads" to 1..16, "simultaneous" to 0..10, "speed" to 0..1_000_000, "appIcon" to 1..LauncherIcons.count, "menuRows" to 1..3, "menuCols" to 3..5, "zoom" to 50..150)
     private fun validHost(host: String) = host.length in 1..253 && host.none { it.isWhitespace() || it in "/?#@" } && !Uri.parse("https://$host").host.isNullOrBlank()
     private fun validSiteKey(key: String) = key.startsWith("site:") && key.substringAfterLast(':') in setOf("adOff", "darkOff", "desktop") && validHost(key.removePrefix("site:").substringBeforeLast(':'))
     private fun setting(key: String) = key in flags || key in numbers || key in listOf("theme", "search", MenuOrder.KEY, UpdateFrequency.KEY) || validSiteKey(key)

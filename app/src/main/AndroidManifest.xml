@@ -61,5 +61,59 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity-alias>
+        <activity-alias android:name=".LauncherIcon5" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/icon_5" android:roundIcon="@mipmap/icon_5" android:label="Remmium">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon6" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/icon_6" android:roundIcon="@mipmap/icon_6" android:label="Remmium">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon7" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/icon_7" android:roundIcon="@mipmap/icon_7" android:label="Remmium">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon8" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/icon_8" android:roundIcon="@mipmap/icon_8" android:label="Remmium">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon9" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/icon_9" android:roundIcon="@mipmap/icon_9" android:label="Remmium">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon10" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/icon_10" android:roundIcon="@mipmap/icon_10" android:label="Remmium">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon11" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/icon_11" android:roundIcon="@mipmap/icon_11" android:label="Remmium">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon12" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/icon_12" android:roundIcon="@mipmap/icon_12" android:label="Remmium">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon13" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/icon_13" android:roundIcon="@mipmap/icon_13" android:label="Remmium">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

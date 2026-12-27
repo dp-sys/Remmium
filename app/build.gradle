@@ -6,13 +6,13 @@ android {
         applicationId 'com.remmium'
         minSdk 26
         targetSdk 37
-        versionCode 24
-        versionName '1.2.5'
+        versionCode 25
+        versionName '1.2.6'
     }
     buildFeatures { viewBinding true }
     androidResources {
         // Keep the full-size source images in the repository, package only the resized resources.
-        ignoreAssetsPatterns.addAll(['!.svn', '!.git', '!.ds_store', '!*.scc', '.*', '<dir>_*', '!CVS', '!thumbs.db', '!picasa.ini', '!*~', '!icon_1.png', '!icon_2.png', '!icon_3.png', '!icon_4.png'])
+        ignoreAssetsPatterns.addAll(['!.svn', '!.git', '!.ds_store', '!*.scc', '.*', '<dir>_*', '!CVS', '!thumbs.db', '!picasa.ini', '!*~', '!icon_1.png', '!icon_2.png', '!icon_3.png', '!icon_4.png', '!icon_5.png', '!icon_6.png', '!icon_7.png', '!icon_8.png', '!icon_9.png', '!icon_10.png', '!icon_11.png', '!icon_12.png', '!icon_13.png'])
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

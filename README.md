@@ -53,7 +53,7 @@ When a newer release is available, Remmium shows an update notification (if perm
 
 ## Personalize your browser
 
-- Choose Light, Dark or Follow system, and choose one of four rounded app icons. Dark theme can darken web content while preserving media colors, with a per-site opt-out.
+- Choose Light, Dark or Follow system, and choose one of 13 app icons in numeric order. Icon 1 is the default. Dark theme can darken web content while preserving media colors, with a per-site opt-out.
 - Adjust default page zoom from 50% to 150%, or reset it to 100%.
 - Choose Google, DuckDuckGo, Bing, Brave or a custom search URL.
 - Save sites using **Bookmark page**, organize them into bookmark folders or check **Add to shortcut** while bookmarking. Home shortcuts appear in a four-column grid with site icons or initials. Long-press a shortcut to edit or remove it. History and bookmarks can be viewed from the menu.
