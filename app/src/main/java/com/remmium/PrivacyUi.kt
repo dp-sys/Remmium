@@ -20,7 +20,12 @@ class PrivacyUi(private val activity: MainActivity) {
         BrowserAlert(activity).setTitle("Clear browsing data").setView(Ui.scroll(activity, panel)).setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ ->
             val now = System.currentTimeMillis()
             val start = when (spinner.selectedItemPosition) { 0 -> now - 3_600_000; 1 -> now - 86_400_000; 2 -> now - 604_800_000; else -> 0L }
-            if (boxes[0].isChecked) activity.library.clearHistory(start)
+            if (boxes[0].isChecked) activity.library.clearHistory(start) { success ->
+                if (!activity.isDestroyed && !activity.isFinishing) {
+                    activity.updateSuggestions()
+                    activity.notice(if (success) "Selected browsing data cleared" else "Could not clear history")
+                }
+            }
             if (boxes.any { it.isChecked } || allWeb.isChecked) activity.clearTabStates()
             if (allWeb.isChecked && androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DELETE_BROWSING_DATA))
                 androidx.webkit.WebStorageCompat.deleteBrowsingData(WebStorage.getInstance()) {}
@@ -39,8 +44,10 @@ class PrivacyUi(private val activity: MainActivity) {
                 activity.store.prefs.all.keys.filter { it.startsWith("perm:") }.forEach { editor.remove(it) }
                 editor.apply()
             }
-            activity.updateSuggestions()
-            activity.notice("Selected browsing data cleared")
+            if (!boxes[0].isChecked) {
+                activity.updateSuggestions()
+                activity.notice("Selected browsing data cleared")
+            }
         }.show()
     }
 }

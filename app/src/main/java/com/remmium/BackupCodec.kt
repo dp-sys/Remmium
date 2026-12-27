@@ -16,13 +16,14 @@ object BackupCodec {
     private val numbers = mapOf("threads" to 1..16, "simultaneous" to 0..10, "speed" to 0..1_000_000, "appIcon" to 1..LauncherIcons.count, "menuRows" to 1..3, "menuCols" to 3..5, "zoom" to 50..150)
     private fun validHost(host: String) = host.length in 1..253 && host.none { it.isWhitespace() || it in "/?#@" } && !Uri.parse("https://$host").host.isNullOrBlank()
     private fun validSiteKey(key: String) = key.startsWith("site:") && key.substringAfterLast(':') in setOf("adOff", "darkOff", "desktop") && validHost(key.removePrefix("site:").substringBeforeLast(':'))
-    private fun setting(key: String) = key in flags || key in numbers || key in listOf("theme", "search", MenuOrder.KEY, UpdateFrequency.KEY) || validSiteKey(key)
+    private fun setting(key: String) = key in flags || key in numbers || key in listOf("theme", "search", MenuOrder.KEY, UpdateFrequency.KEY, HistoryRetention.KEY) || validSiteKey(key)
     private fun validateSetting(key: String, value: Any): Any {
         return when {
             key == "theme" -> (value as String).also { require(it in listOf("system", "light", "dark")) }
             key == "search" -> (value as String).also { require(SearchEngines.valid(it)) }
             key == MenuOrder.KEY -> (value as String).also { MenuOrder.decode(it) }
             key == UpdateFrequency.KEY -> (value as String).also { require(UpdateFrequency.entries.any { item -> item.key == it }) }
+            key == HistoryRetention.KEY -> (value as String).also { require(HistoryRetention.entries.any { item -> item.key == it }) }
             key in flags || validSiteKey(key) -> value as Boolean
             key in numbers -> (value as Number).toInt().also { require(it.toDouble() == value.toDouble() && it in numbers.getValue(key)) }
             else -> error("Unknown setting")
@@ -34,7 +35,7 @@ object BackupCodec {
         return value
     }
 
-    fun encode(activity: MainActivity, parts: Set<BackupPart>): String {
+    fun encode(activity: MainActivity, parts: Set<BackupPart>): String = activity.library.ordered {
         require(parts.isNotEmpty())
         val prefs = activity.store.prefs.all
         val root = JSONObject().put("version", 2)
@@ -44,6 +45,7 @@ object BackupCodec {
             prefs.forEach { (key, value) -> if (setting(key) && value != null) settings.put(key, validateSetting(key, value)) }
             settings.put(GoogleSuggestions.NORMAL_KEY, GoogleSuggestions.enabled(activity.store, false))
             settings.put(GoogleSuggestions.INCOGNITO_KEY, GoogleSuggestions.enabled(activity.store, true))
+            settings.put(HistoryRetention.KEY, HistoryRetention.selected(activity.store).key)
             settings.put("appIcon", LauncherIcons.selected(activity))
             root.put("settings", settings)
         }
@@ -59,7 +61,7 @@ object BackupCodec {
         if (BackupPart.SHORTCUTS in parts) root.put("shortcuts", entries("shortcut"))
         if (BackupPart.HISTORY in parts) root.put("history", entries("history")).put("searches", entries("search"))
         if (BackupPart.FILTERS in parts) root.put("filters", JSONArray(AdBlocker.lists().map { JSONObject().put("url", it.url).put("enabled", it.enabled) }))
-        return root.toString(2)
+        root.toString(2)
     }
 
     fun decode(text: String): RemmiumBackup {
@@ -103,13 +105,17 @@ object BackupCodec {
         return RemmiumBackup(settings, folders, entries("bookmarks", "bookmark"), entries("shortcuts", "shortcut"), filters, elements, history).also { require(it.parts().isNotEmpty()) }
     }
 
-    fun apply(activity: MainActivity, backup: RemmiumBackup) {
+    fun apply(activity: MainActivity, backup: RemmiumBackup) = activity.library.ordered {
         val library = activity.library
         val oldBookmarks = backup.bookmarks?.let { library.entries("bookmark") }
         val oldShortcuts = backup.shortcuts?.let { library.entries("shortcut") }
         val oldFolders = backup.folders?.let { library.folders() }
         val oldHistory = backup.history?.let { library.entries("history") + library.entries("search") }
-        library.restore(backup.bookmarks, backup.shortcuts, backup.folders, backup.history)
+        val retention = HistoryRetention.entries.firstOrNull { it.key == backup.settings?.get(HistoryRetention.KEY) }
+            ?: HistoryRetention.selected(activity.store)
+        val cutoff = retention.cutoff()?.takeIf { activity.store.flag(HistoryRetention.CONFIRMED) }
+        val history = backup.history?.filter { cutoff == null || it.time >= cutoff }
+        library.restore(backup.bookmarks, backup.shortcuts, backup.folders, history)
         val editor = activity.store.prefs.edit()
         if (backup.elements != null) activity.store.prefs.all.keys.filter { it.startsWith("elements:") }.forEach { editor.remove(it) }
         backup.settings?.filterKeys { it != "appIcon" }?.forEach { (key, value) ->
@@ -124,6 +130,7 @@ object BackupCodec {
             library.restore(oldBookmarks, oldShortcuts, oldFolders, oldHistory)
             error("Could not save settings")
         }
+        library.pruneHistory()
         backup.filters?.let { AdBlocker.change(it) }
         (backup.settings?.get("filterAutoUpdate") as? Boolean)?.let { AdBlocker.setAutoUpdate(it) }
         (backup.settings?.get("appIcon") as? Int)?.let { LauncherIcons.set(activity, it) }

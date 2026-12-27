@@ -21,7 +21,7 @@ fun MainActivity.navigate(value: String, forceSearch: Boolean = false) {
     if (input.isEmpty()) return
     val target = when {
         forceSearch || isSearchQuery(input) -> store.text("search", "https://www.google.com/search?q=%s").replace("%s", Uri.encode(input)).also { url ->
-            if (!current.privateTab) library.add("search", input.take(1000), url)
+            if (!current.privateTab) library.record("search", input.take(1000), url)
         }
         urlScheme.containsMatchIn(input) -> input
         else -> "http://$input"

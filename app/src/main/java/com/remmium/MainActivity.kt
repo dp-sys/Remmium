@@ -22,6 +22,7 @@ open class MainActivity : Activity() {
     lateinit var binding: ActivityMainBinding
     lateinit var store: BrowserStore
     internal val tabStates by lazy { TabStateStore(this) }
+    internal val historyRetention by lazy { HistoryRetentionControl(this) }
     val tabs = mutableListOf<BrowserTab>()
     private val closedTabs = mutableListOf<SavedTab>()
     lateinit var current: BrowserTab
@@ -69,6 +70,8 @@ open class MainActivity : Activity() {
         if (privateTabs == null) TaskTabs.clear(this)
         otherModeCount = retained?.otherCount ?: savedInstanceState?.getInt("otherModeCount") ?: 0
         store = BrowserStore(this)
+        if (!privateWindow && !store.prefs.contains(HistoryRetention.CONFIRMED) &&
+            !getDatabasePath("library.db").exists() && !store.prefs.contains("tabs")) store.put(HistoryRetention.CONFIRMED, true)
         // The previous off-by-default switch prevented dark content from following the theme.
         if (!store.flag("darkThemeMigrated")) {
             store.prefs.edit().putBoolean("darkContent", true).putBoolean("darkThemeMigrated", true).apply()
@@ -94,7 +97,7 @@ open class MainActivity : Activity() {
         if (!privateWindow && (!privacy.separateWindow || savedInstanceState == null && retained == null && !intent.hasExtra("otherModeCount")))
             Downloads.endAbandonedPrivateSessions(privateTabs?.session?.downloadSession)
         sitePermissions = SitePermissions(this)
-        library = LibraryDb(this)
+        library = LibraryDb.get(this)
         libraryUi = LibraryUi(this)
         backup = BackupUi(this)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE) && WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST)) {
@@ -223,7 +226,10 @@ open class MainActivity : Activity() {
         renderAddress(binding.address.hasFocus())
         libraryUi.renderShortcuts()
         refresh(tab)
-        if (!privateWindow && foreground) updates.resume()
+        if (!privateWindow && foreground) {
+            historyRetention.onForeground()
+            updates.resume()
+        }
     }
 
     fun recoverRenderer(tab: BrowserTab, crashed: Boolean) {
@@ -369,6 +375,7 @@ open class MainActivity : Activity() {
             if (!current.privateTab || !incognitoLock.locked) { current.web.onResume(); current.loadDeferred() }
         }
         if (::store.isInitialized && !privateWindow) {
+            historyRetention.onForeground()
             Downloads.schedule()
             val opened = updateAppOpened
             updateAppOpened = false
@@ -393,6 +400,7 @@ open class MainActivity : Activity() {
         return RetainedTask(snapshot, otherModeCount)
     }
     override fun onDestroy() {
+        historyRetention.close()
         cancelSuggestions(binding.address)
         cancelSuggestions(binding.startSearch)
         if (!privateWindow) updates.close()
@@ -403,7 +411,6 @@ open class MainActivity : Activity() {
         backup.close()
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE) && WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_SHOULD_INTERCEPT_REQUEST))
             ServiceWorkerControllerCompat.getInstance().setServiceWorkerClient(null)
-        library.close()
         super.onDestroy()
     }
 

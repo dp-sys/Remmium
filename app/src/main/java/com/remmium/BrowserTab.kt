@@ -119,7 +119,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
                 activity.tabStates.save(this@BrowserTab)
                 activity.persist()
                 if (!privateTab && url.startsWith("http")) {
-                    activity.library.add("history", title, url)
+                    activity.library.record("history", title, url)
                 }
                 applyCosmetic()
                 content.finished()

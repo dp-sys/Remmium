@@ -93,6 +93,10 @@ class SettingsUi(private val activity: MainActivity) {
             if (key == "external") group("Privacy")
             Switch(activity).apply { this.text = text; isChecked = store.flag(key, default); minHeight = activity.dips(52); setPadding(activity.dips(12), activity.dips(8), activity.dips(12), activity.dips(8)); panel.addView(this) }
         }
+        val oldRetention = HistoryRetention.selected(store)
+        label("Keep history for")
+        if (!store.flag(HistoryRetention.CONFIRMED)) label("By default, entries older than 90 days are removed.")
+        val retention = spinner(HistoryRetention.entries.map { it.label }, oldRetention.ordinal)
         group("Downloads")
         label("Download threads")
         val threads = spinner((1..16).map { it.toString() }, store.prefs.getInt("threads", 4) - 1)
@@ -127,7 +131,10 @@ class SettingsUi(private val activity: MainActivity) {
                 .putInt("menuRows", menuRows.selectedItemPosition + 1).putInt("menuCols", menuCols.selectedItemPosition + 3).putInt("zoom", zoom.progress + 50)
                 .putInt("threads", threads.selectedItemPosition + 1).putInt("simultaneous", simultaneous.selectedItemPosition).putInt("speed", limit)
             options.forEachIndexed { index, option -> editor.putBoolean(option.first, boxes[index].isChecked) }
+            val newRetention = HistoryRetention.entries[retention.selectedItemPosition]
+            if (newRetention != oldRetention) editor.putString(HistoryRetention.KEY, newRetention.key).putBoolean(HistoryRetention.CONFIRMED, true)
             if (!editor.commit()) { activity.notice("Settings could not be saved"); return@save }
+            if (newRetention != oldRetention) activity.historyRetention.cleanup()
             activity.updateSuggestions()
             Downloads.schedule()
             activity.persist()
