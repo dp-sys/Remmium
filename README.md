@@ -14,10 +14,12 @@ Remmium is a lightweight Android browser with a compact interface, video and fil
 
 <table>
   <tr>
-    <td><img src="screenshots/1.jpg" alt="Home screen" width="180"></td>
-    <td><img src="screenshots/2.jpg" alt="Customizable menu" width="180"></td>
-    <td><img src="screenshots/3.jpg" alt="Video download button" width="180"></td>
-    <td><img src="screenshots/4.jpg" alt="Media quality picker" width="180"></td>
+    <td><img src="screenshots/1.jpg" alt="Home screen"></td>
+    <td><img src="screenshots/2.jpg" alt="Customizable menu"></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/3.jpg" alt="Video download button"></td>
+    <td><img src="screenshots/4.jpg" alt="Media quality picker"></td>
   </tr>
 </table>
 
