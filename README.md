@@ -55,7 +55,7 @@ Open **Settings → Export backup**, select Settings, Bookmarks, Shortcuts, Filt
 
 ## About and development
 
-Developer **Mariappan** ([GitHub](https://github.com/dp-sys)). **Settings → About** shows the installed version.
+**Settings → About** shows the installed version.
 
 Build with JDK 21 and Android SDK 37.2 using the Gradle wrapper.
 
