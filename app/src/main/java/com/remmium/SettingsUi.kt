@@ -84,7 +84,7 @@ class SettingsUi(private val activity: MainActivity) {
         }
         val options = listOf(
             Triple(GoogleSuggestions.NORMAL_KEY, "Google suggestions (Normal)", true),
-            Triple(GoogleSuggestions.INCOGNITO_KEY, "Google suggestions (Incognito)", true),
+            Triple(GoogleSuggestions.INCOGNITO_KEY, "Google suggestions (Incognito)", false),
             Triple("media", "Media grabber", true), Triple("english", "Request sites in English", true),
             Triple("external", "Allow links to open other apps", false),
             Triple("adblock", "Ad blocking", true), Triple("redirectBlock", "Block popups and automatic redirects", true)

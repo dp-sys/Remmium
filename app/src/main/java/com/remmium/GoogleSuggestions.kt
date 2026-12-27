@@ -15,7 +15,7 @@ internal object GoogleSuggestions {
     const val INCOGNITO_KEY = "googleSuggestionsIncognito"
 
     fun enabled(store: BrowserStore, incognito: Boolean) =
-        store.flag(if (incognito) INCOGNITO_KEY else NORMAL_KEY, true)
+        store.flag(if (incognito) INCOGNITO_KEY else NORMAL_KEY, !incognito)
 
     private val client by lazy {
         OkHttpClient.Builder()
