@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-data class SavedTab(val id: String, val url: String, val title: String)
+data class SavedTab(val id: String, val url: String, val title: String, val visitedPage: Boolean = url != "about:blank")
 
 class BrowserStore(context: Context) {
     @Suppress("DEPRECATION")
@@ -21,12 +21,13 @@ class BrowserStore(context: Context) {
             val item = array.get(i)
             val url = if (item is JSONObject) item.getString("url") else item as String
             val id = (item as? JSONObject)?.optString("id")?.takeIf { runCatching { UUID.fromString(it).toString() == it }.getOrDefault(false) } ?: UUID.randomUUID().toString()
-            SavedTab(id, url, (item as? JSONObject)?.optString("title")?.ifBlank { url } ?: if (url == "about:blank") "New tab" else url)
+            SavedTab(id, url, (item as? JSONObject)?.optString("title")?.ifBlank { url } ?: if (url == "about:blank") "New tab" else url,
+                (item as? JSONObject)?.optBoolean("visitedPage", url != "about:blank") ?: (url != "about:blank"))
         }
     }.getOrDefault(emptyList())
 
     fun save(tabs: List<SavedTab>, selected: Int) {
-        val entries = JSONArray(tabs.map { JSONObject().put("id", it.id).put("url", it.url).put("title", it.title) })
+        val entries = JSONArray(tabs.map { JSONObject().put("id", it.id).put("url", it.url).put("title", it.title).put("visitedPage", it.visitedPage) })
         prefs.edit().putString("tabs", entries.toString()).putInt("selected", selected).apply()
     }
 

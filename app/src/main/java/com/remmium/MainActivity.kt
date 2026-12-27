@@ -143,14 +143,15 @@ open class MainActivity : Activity() {
         binding.blocked.setOnClickListener { FilterUi(this).show() }
         val saved = if (privateWindow) emptyList() else store.restore()
         val selected = store.selected
+        val freshStart = !privateWindow && retained == null && savedInstanceState == null && !intent.hasExtra("otherModeCount")
         fun restoreTabs(entries: List<SavedTab>, privateMode: Boolean, selectedIndex: Int): BrowserTab? {
-            val restored = entries.map { entry -> BrowserTab(this, privateMode, entry.id).also { tabs.add(it); it.deferLoad(entry.url, entry.title) } }
+            val restored = entries.map { entry -> BrowserTab(this, privateMode, entry.id).also { tabs.add(it); it.deferLoad(entry.url, entry.title); it.visitedPage = entry.visitedPage } }
             return restored.getOrNull(selectedIndex.coerceIn(0, (restored.size - 1).coerceAtLeast(0)))
         }
-        if (!privateWindow) lastNormal = restoreTabs(saved, false, selected)
+        if (!privateWindow) lastNormal = restoreTabs(if (freshStart) saved.filter { it.visitedPage || it.url != "about:blank" } else saved, false, selected)
         if (privateTabs != null) lastIncognito = restoreTabs(privateTabs.urls.map { SavedTab(java.util.UUID.randomUUID().toString(), it, if (it == "about:blank") "New tab" else it) }, true, privateTabs.selected)
         val initial = if (privateWindow || privateTabs?.active == true) lastIncognito ?: lastNormal else lastNormal
-        if (initial != null) select(initial) else newTab(privateTab = privateWindow)
+        if (freshStart || initial == null) newTab(privateTab = privateWindow) else select(initial)
         if (retained == null && savedInstanceState == null) handleIntent(intent, true)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { backPage(exitOnEmpty = true) }
     }
@@ -231,6 +232,7 @@ open class MainActivity : Activity() {
         if (isFinishing || isDestroyed) { tabs.removeAt(index); return }
         val replacement = BrowserTab(this, tab.privateTab, tab.id)
         replacement.deferLoad(tab.url, tab.title)
+        replacement.visitedPage = tab.visitedPage
         replacement.rendererRecoveries = tab.rendererRecoveries + if (crashed) 1 else 0
         tabs[index] = replacement
         if (lastNormal === tab) lastNormal = replacement
@@ -320,7 +322,7 @@ open class MainActivity : Activity() {
     fun persist() {
         if (!::current.isInitialized || privateWindow) return
         val normal = tabs.filterNot { it.privateTab }
-        store.save(normal.map { SavedTab(it.id, it.url, it.title) }, normal.indexOf(lastNormal ?: current).coerceAtLeast(0))
+        store.save(normal.map { SavedTab(it.id, it.url, it.title, it.visitedPage) }, normal.indexOf(lastNormal ?: current).coerceAtLeast(0))
     }
 
     override fun onPause() {

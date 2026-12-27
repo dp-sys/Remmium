@@ -16,6 +16,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
     val web get() = checkNotNull(liveWeb)
     @Volatile var url = "about:blank"
     var title = "New tab"
+    var visitedPage = false
     private var deferredUrl: String? = null
     private var deferredSource = ""
     private var deferredHttpsFirst = false
@@ -88,6 +89,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
                 secure = false; loadFailed = false
                 blocked.set(0)
                 this@BrowserTab.url = url
+                if (url != "about:blank") visitedPage = true
                 title = if (url == "about:blank") "New tab" else url
                 content.beforeNavigation(url)
                 activity.refresh(this@BrowserTab)
@@ -197,6 +199,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
 
     fun deferLoad(target: String, savedTitle: String = if (target == "about:blank") "New tab" else target, httpsFirst: Boolean = false, sourcePage: String = "") {
         url = target
+        if (target != "about:blank") visitedPage = true
         title = savedTitle
         deferredUrl = target
         deferredHttpsFirst = httpsFirst
@@ -219,6 +222,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, va
         }
         fallbackUrl = if (httpsFirst && parsed.scheme == "http") target else null
         url = if (fallbackUrl != null) target.replaceFirst("http:", "https:") else target
+        if (url != "about:blank") visitedPage = true
         if (preserveOrigin) origins.redirect(url) else origins.begin(url, sourcePage)
         applyDesktop(siteFlag(AdBlocker.host(url), "desktop"))
         content.beforeNavigation(url)
