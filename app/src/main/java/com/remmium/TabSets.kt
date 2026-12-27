@@ -46,6 +46,7 @@ class TabSets(private val activity: MainActivity) {
                 rows.addView(row)
             }
             actions.addView(Ui.row(activity, if (selectedMode) "New incognito tab" else "New tab") { dialog.dismiss(); if (selectedMode) activity.privacy.open() else activity.newTab(privateTab = false) })
+            if (!selectedMode) actions.addView(Ui.row(activity, "Reopen closed tab") { dialog.dismiss(); activity.reopenClosedTab() })
             if (selectedMode && tabs.isNotEmpty()) actions.addView(Ui.row(activity, "Close all incognito tabs", destructive = true) {
                 if (activity.privateWindow) { dialog.window?.setWindowAnimations(0); dialog.dismiss() }
                 activity.closeAllIncognito(keepTabSheet = true)

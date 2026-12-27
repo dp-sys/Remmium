@@ -149,7 +149,7 @@ object Ui {
         "Incognito", "Incognito tab", "Open in incognito tab", "New incognito tab" -> R.drawable.ic_incognito
         "Bookmarks" -> R.drawable.ic_bookmark
         "Bookmark page", "Add to start page" -> R.drawable.ic_add_bookmark
-        "History" -> R.drawable.ic_history
+        "History", "Reopen closed tab" -> R.drawable.ic_history
         "Add shortcut", "Add", "New folder" -> R.drawable.ic_plus
         "Clear data", "Clear browsing data", "Clear", "Delete", "Remove", "Remove folder", "Close all incognito tabs" -> R.drawable.ic_trash
         "Block element", "Blocked elements" -> R.drawable.ic_block

@@ -18,6 +18,7 @@ fun MainActivity.menu() {
         "Desktop" to { current.toggleDesktop() }, "Settings" to { SettingsUi(this).show() },
         "Clear data" to { PrivacyUi(this).show() }, "Blocked elements" to { elementPicker.manage() },
         "Filters" to { FilterUi(this).show() }, "Media" to { current.media.selectLast() }, "New tab" to { newTab() },
+        "Reopen closed tab" to { reopenClosedTab() },
         "Exit" to { persist(); if (privateWindow) finishAffinity() else finishAndRemoveTask() }
     )
     grid("Menu", actions)

@@ -23,6 +23,7 @@ open class MainActivity : Activity() {
     lateinit var store: BrowserStore
     internal val tabStates by lazy { TabStateStore(this) }
     val tabs = mutableListOf<BrowserTab>()
+    private val closedTabs = mutableListOf<SavedTab>()
     lateinit var current: BrowserTab
     private var lastNormal: BrowserTab? = null
     private var lastIncognito: BrowserTab? = null
@@ -143,6 +144,7 @@ open class MainActivity : Activity() {
         binding.security.setOnClickListener { notice((if (current.privateTab) "Incognito · " else "") + if (current.secure) "Verified HTTPS connection" else "Connection is not verified as secure") }
         binding.blocked.setOnClickListener { FilterUi(this).show() }
         val saved = if (privateWindow) emptyList() else store.restore()
+        if (!privateWindow) closedTabs.addAll(store.restoreClosed().filter { entry -> saved.none { it.id == entry.id } })
         val selected = store.selected
         val freshStart = !privateWindow && retained == null && savedInstanceState == null && !intent.hasExtra("otherModeCount")
         if (freshStart) saved.filter { !it.visitedPage && it.url == "about:blank" }.forEach { tabStates.delete(it.id) }
@@ -277,7 +279,11 @@ open class MainActivity : Activity() {
         val index = modeTabs.indexOf(tab)
         val next = modeTabs.getOrNull(index + 1) ?: modeTabs.getOrNull(index - 1)
         if (wasCurrent && fullView != null) exitFullscreen()
-        if (!tab.privateTab) tabStates.delete(tab.id)
+        if (!tab.privateTab) {
+            tabStates.save(tab)
+            closedTabs.add(0, tab.savedEntry())
+            if (closedTabs.size > 10) tabStates.delete(closedTabs.removeAt(closedTabs.lastIndex).id)
+        }
         tabs.remove(tab)
         tab.liveWeb?.let { binding.webContainer.removeView(it) }
         elementPicker.close()
@@ -318,6 +324,19 @@ open class MainActivity : Activity() {
         else closeAllIncognito()
     }
 
+    fun reopenClosedTab() {
+        if (current.privateTab || privateWindow) { notice("Switch to normal tabs to reopen a closed tab"); return }
+        val entry = closedTabs.removeFirstOrNull() ?: run { notice("No recently closed tabs"); return }
+        val tab = BrowserTab(this, false, entry.id)
+        tab.deferLoad(entry.url, entry.title)
+        tab.visitedPage = entry.visitedPage
+        tabs.add(tab)
+        select(tab)
+        persist()
+    }
+
+    private fun BrowserTab.savedEntry() = SavedTab(id, url, title, visitedPage)
+
     internal fun leaveLockedIncognito() {
         if (privateWindow) privacy.returnNormal(false)
         else lastTab(false)?.let { select(it); persist() } ?: newTab(privateTab = false)
@@ -326,7 +345,7 @@ open class MainActivity : Activity() {
     fun persist() {
         if (!::current.isInitialized || privateWindow) return
         val normal = tabs.filterNot { it.privateTab }
-        store.save(normal.map { SavedTab(it.id, it.url, it.title, it.visitedPage) }, normal.indexOf(lastNormal ?: current).coerceAtLeast(0))
+        store.save(normal.map { it.savedEntry() }, normal.indexOf(lastNormal ?: current).coerceAtLeast(0), closedTabs)
     }
 
     override fun onPause() {
@@ -392,6 +411,8 @@ open class MainActivity : Activity() {
         if (privateWindow) return
         tabs.forEach { it.clearSavedState() }
         tabStates.clear()
+        closedTabs.clear()
+        persist()
     }
 
     fun updateSuggestions() {
