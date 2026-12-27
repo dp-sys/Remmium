@@ -40,3 +40,5 @@ Settings → About → Update has Auto check for update & notify (Daily, Once a 
 1.2.8 adds live Google suggestions in both search fields and both modes, alongside local suggestions. Selecting a Google suggestion submits it to the configured search engine.
 
 1.2.9 adds Settings → General → Google suggestions (Normal) and Google suggestions (Incognito), with individual switches saved through the existing Save action.
+
+1.3.0 adds Reopen closed tab to the menu and normal tab list, and Settings → Privacy → Keep history for (30 days, 90 days, 1 year, Forever), with a first-cleanup choice for existing installations. Incognito Google suggestions default off.

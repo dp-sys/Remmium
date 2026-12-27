@@ -181,3 +181,11 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Disable normal suggestions, save, and confirm normal tabs use only local results while incognito retains online suggestions; repeat with the settings reversed and with both disabled — untested
 - Verify both settings persist after restart, survive Settings backup and restore, and work in the legacy separate incognito window — untested
 - Change a switch and Cancel, then reopen Settings to confirm the saved value was retained — untested
+## 1.3.0 tab, download and history improvements
+
+- Open several normal and private tabs; fresh launch selects one blank normal tab, older entries load only when selected, repeated launches discard unused blanks, external links use the fresh tab — untested
+- Switch apps, rotate, and restore a reclaimed task; selected tab/mode and normal Back history survive. Close and reopen up to ten normal tabs, and clear browsing data to remove saved histories and closed tabs. Confirm private closures never appear — untested
+- Compare blocked requests and element hiding on slow-loading pages, including invalid selectors and per-site edits — untested
+- Pause and resume a parallel file download, force app restart during a range, change thread count, resume a legacy partial, and verify the final file, storage usage and single-connection fallback — untested
+- Confirm incognito Google suggestions default off on a fresh install and existing switch choices survive upgrade — untested
+- Upgrade with older history, select each retention option, restart, restore history backups and verify normal history/search age limits. Bookmarks, shortcuts, folders and downloads remain intact — untested

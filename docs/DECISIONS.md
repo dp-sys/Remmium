@@ -50,3 +50,8 @@
 - Download rows retain the media picker size when the transfer total is unknown, with approximate sizes marked ≈. Completion records the final output size.
 - Live Google suggestions use the existing OkHttp dependency and a 300 ms typing delay, with cookie-free requests, no disk cache, cancellation on tab/focus/lifecycle changes and local results available offline. The selected search engine still handles search submission.
 - Keep separate normal and incognito Google-suggestion preferences, enabled by default for continuity with 1.2.8. Save both with Settings backups and check the active mode's preference before every online lookup.
+- 1.3.0 uses stable normal tab IDs, lazy WebView creation, atomic no-backup WebView state and a ten-entry closed-tab stack. Retain existing private task recovery only.
+- Regexes compile on first match attempt; cosmetic CSS is grouped on first visibility and reused until its selectors change.
+- Progressive ranges write into one seekable file, with data synced before atomic checkpoint updates. Compatible old part files migrate one at a time; preflight counts validated bytes and one temporary copy.
+- Incognito online suggestions default off when no preference exists. Existing saved choices remain in effect.
+- Normal history uses SQLite schema version 2 with a kind/URL index and serialized background writes, cleanup and backups. Existing installs confirm the 90-day default or select another retention period before cleanup.

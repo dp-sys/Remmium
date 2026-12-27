@@ -10,24 +10,24 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.2.9 (versionCode 28) adds separate Google-suggestion switches for normal and incognito tabs under Settings → General, both enabled by default. Offline suggestions stay available, and both preferences are included in Settings backups.
+Remmium 1.3.0 (versionCode 29) adds lazy tab loading, fresh-launch blank tabs, normal Back-state restoration and reopening ten closed normal tabs. Ad rules compile lazily and cosmetic CSS is applied at first visibility. Parallel file transfers use one checkpointed temporary output with legacy migration. Incognito online suggestions default off; normal history uses configurable retention, a safe index upgrade and background writes.
 
-- dist/Remmium-1.2.9-release.apk — 1,356,030 bytes
+- dist/Remmium-1.3.0-release.apk — 1,364,550 bytes
 
-Signed with the same certificate as 1.2.8. Build successful, documentation current and device behavior untested.
+Signed with the same certificate as 1.2.9. Build successful after fixing nullable WebView history-item handling and private tab teardown. Documentation current and device behavior untested.
 
 ## Next
-Install signed 1.2.9 over the installed version and verify the 1.2.9 checklist in TESTING.md. Device testing belongs to the user.
+Install signed 1.3.0 over the installed version and verify the 1.3.0 checklist in TESTING.md. Device testing belongs to the user.
 
 ## Known bugs
 Live Google suggestions depend on Google's unofficial autocomplete endpoint. Local suggestions remain available if it is unavailable.
 User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.
 User reported excess web bottom space and embedded download HTTP 403 in 1.1.8. Screenshots and code indicate duplicated system insets; 1.1.9 handles them once. Device was disconnected for this report, so exact server response and specific embedded site are unknown. Request-context and streaming fallback corrections are built, with manual verification pending.
-User reported normal and incognito tabs disappearing after switching apps in 1.2.0. The renderer callback previously closed tabs and activity destruction ended private sessions. 1.2.1 preserves task recovery and restores reclaimed URLs. Android can still reclaim live page content, form inputs, playback position and navigation history; if the system removes the task or its saved state, private tabs start fresh. Device verification pending.
+User reported normal and incognito tabs disappearing after switching apps in 1.2.0. Task recovery preserves tab metadata. 1.3.0 also restores normal WebView Back history when valid state is available. Android can still reclaim live page content, form inputs and playback position; private recovery remains scoped to the existing task. Device verification pending.
 User reported the fixed video download icon covering player controls. 1.2.3 permits horizontal dragging in the WebView and native fullscreen with a tap/drag threshold. Device verification pending.
 Pre-document-start WebViews inject into the main document on page finish; WebViews without web messaging cannot offer the frame overlay.
 Blob and WebView-streamed transfers require a matching live source frame. HTTP 403 WebView fallback respects browser CORS and can be unavailable with older providers, closed pages or the separate legacy private process. Inaccessible WebView headers are supplemented from URL-scoped cookies and source-page context.
-Progressive Resume/Retry attempts the retained URL; old temporary-only records may require reselecting the original file link via explicit Refresh. Validated Range parts can resume; single-stream and WebView partials restart when no validator is available. Redirect logs redact query strings and token-like path components. The reported site was not fetched or tested during development.
+Progressive Resume/Retry attempts the retained URL; old temporary-only records may require reselecting the original file link via explicit Refresh. Validated range checkpoints and compatible legacy parts can resume; single-stream and WebView partials restart when no validator is available. Redirect logs redact query strings and token-like path components. The reported site was not fetched or tested during development.
 Platform muxer support depends on source codecs and containers; failed merges retain source files. Complex DASH periods/discontinuities and live timelines require phone verification.
 Advanced filter syntax outside the supported ABP subset is skipped; cross-frame cosmetic and element selection are limited to the main document.
 Private profile deletion can be deferred until process restart by WebView; cookies/storage are cleared on session end. Providers without multi-profile use a separate private window where a WebView directory suffix is supported. On the oldest providers, restricted incognito disables cookies, JavaScript and DOM storage, retains both tab sets, and restores normal cookie acceptance when switching. WebView cookie/cache/storage clearing is all-time; history supports time ranges.

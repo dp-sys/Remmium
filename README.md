@@ -41,7 +41,8 @@ When a newer release is available, Remmium shows an update notification (if perm
 
 - Use the compact bottom bar for Back, Forward, Home, Tabs and Menu. The address bar shows the page title and URL. Tap it or long-press Home to edit the URL. Both search fields suggest matching normal history, recent searches, bookmarks and shortcuts, followed by live Google search suggestions when connected and enabled. Selecting a search suggestion uses your chosen search engine.
 - Tap the tab count to see Normal and Incognito tabs. Titles and URLs each occupy a single line. Long-press the count for a new tab or swipe left/right to switch between adjacent tabs. Closing a tab or reaching the end of its Back history selects an adjacent tab in the same mode, opening a fresh tab when needed.
-- Switch to other apps and return through Recent Apps to resume your tab sets. If Android reclaims a page, Remmium reloads its last URL when you select it.
+- A fresh launch opens a new blank tab and keeps previous tabs in the tab list. Saved tabs load only when selected. Return through Recent Apps or rotate the screen to resume the active tab. Normal tabs retain their Back history when WebView state is available.
+- Use **Reopen closed tab** in the menu or normal tab list to reopen the last closed normal tab, up to ten recent closures. Clearing browsing data also clears saved Back history and closed tabs.
 - Swipe the menu to reveal more actions. Tap the pencil to reorder them, and adjust the rows and columns in Settings. Use **Exit** to close the browser.
 - Long-press a link to open it in a new, background or incognito tab, copy its address or text, share it or download it. Long-press an image to open, save, copy its address or share it. New tabs opened in incognito stay private.
 - Use **Find**, **Desktop**, **Site settings**, **Share** or **Copy link** in the menu. Remmium supports fullscreen video, file uploads, site permission prompts and HTTPS-first navigation. Popup and automatic redirect blocking, links to other apps and English-language requests are configurable.
@@ -58,13 +59,14 @@ When a newer release is available, Remmium shows an update notification (if perm
 - Choose Light, Dark or Follow system, and choose one of 13 app icons in numeric order. Icon 1 is the default. Dark theme can darken web content while preserving media colors, with a per-site opt-out.
 - Adjust default page zoom from 50% to 150%, or reset it to 100%.
 - Choose Google, DuckDuckGo, Bing, Brave or a custom search URL.
-- Under Settings → General, independently enable or disable **Google suggestions (Normal)** and **Google suggestions (Incognito)**. Both are enabled by default; local suggestions remain available in either mode.
+- Under Settings → General, independently enable or disable **Google suggestions (Normal)** (on by default) and **Google suggestions (Incognito)** (off by default). Local suggestions remain available in either mode.
+- Under Settings → Privacy, choose **Keep history for** 30 days, 90 days (default), 1 year or Forever. Older browsing history and recent searches are removed automatically. Existing installations ask you to choose a limit before the first cleanup.
 - Save sites using **Bookmark page**, organize them into bookmark folders or check **Add to shortcut** while bookmarking. Home shortcuts appear in a four-column grid with site icons or initials. Long-press a shortcut to edit or remove it. History and bookmarks can be viewed from the menu.
 - Use **Scan QR** to open a URL from a QR code. **Share url qr** creates a large, offline QR code of the current page, ready for another device to scan.
 
 ## Ad and element blocking
 
-- Ad blocking uses EasyList, AdGuard filters 2 and 11, and uBlock Origin filters. Open **Filters** or Settings → **Filter lists** to add, remove, enable or disable URLs, including custom lists.
+- Ad blocking uses EasyList, AdGuard filters 2 and 11, and uBlock Origin filters. Rules compile on demand, and element hiding begins when the page first becomes visible. Open **Filters** or Settings → **Filter lists** to add, remove, enable or disable URLs, including custom lists.
 - Automatic filter updates are off by default. Tap **Update** to refresh enabled lists manually or turn on **Auto update on launch**. New lists receive their initial rules automatically.
 - The blocked-request counter opens filter management. Use **Block element** to highlight an unwanted page element, adjust the selection, preview and confirm. Use **Blocked elements** to undo saved rules. **Site settings** lets you disable ad blocking on an individual site.
 
@@ -75,11 +77,11 @@ When a newer release is available, Remmium shows an update notification (if perm
 3. Open **Downloads** to see transfer speed, downloaded and total size, progress, pause/resume and bulk controls. The displayed total retains a known media size estimate (marked ≈) until the actual size is available. Tap a transfer for its available actions, including Retry, Refresh link from page, rename, open, share or delete.
 4. In Settings, choose a download folder (Downloads by default), 1–16 threads, simultaneous downloads (0 = Unlimited), or a global speed limit.
 
-Remmium supports ordinary files, progressive video, HLS and DASH, and combines supported audio/video streams where possible. It can resume validated parts, fall back to a single connection and use an available WebView source for certain HTTP errors. Downloads can continue in the background with a notification. If internet or storage runs out, transfers pause. Free space is checked before starting. DRM-protected streams and YouTube downloading are unsupported.
+Remmium supports ordinary files, progressive video, HLS and DASH, and combines supported audio/video streams where possible. Parallel file downloads write directly into a single temporary file with validated range checkpoints, saving temporary storage and supporting resume after restart. Remmium can fall back to a single connection and use an available WebView source for certain HTTP errors. Downloads can continue in the background with a notification. If internet or storage runs out, transfers pause. Free space is checked before starting. DRM-protected streams and YouTube downloading are unsupported.
 
 ## Backup and restore
 
-Open **Settings → Export backup**, select Settings, Bookmarks, Shortcuts, Filter list URLs, Blocked elements or History, and save the JSON file. History is unchecked by default. **Restore backup** imports only categories present in the selected file and supports older Remmium backups. Cookies, private browsing data, device permissions and the device-local incognito lock are excluded.
+Open **Settings → Export backup**, select Settings, Bookmarks, Shortcuts, Filter list URLs, Blocked elements or History, and save the JSON file. History is unchecked by default. **Restore backup** imports only categories present in the selected file, supports older Remmium backups and respects the active history retention limit. Cookies, private browsing data, device permissions and the device-local incognito lock are excluded.
 
 ## About and development
 
