@@ -25,14 +25,14 @@ class PrivacyUi(private val activity: MainActivity) {
                 androidx.webkit.WebStorageCompat.deleteBrowsingData(WebStorage.getInstance()) {}
             if (boxes[1].isChecked) CookieManager.getInstance().removeAllCookies { CookieManager.getInstance().flush() }
             if (boxes[2].isChecked) {
-                activity.tabs.filterNot { it.privateTab }.forEach { it.web.clearCache(true) }
+                activity.tabs.filterNot { it.privateTab }.forEach { it.liveWeb?.clearCache(true) }
                 ShortcutIcons.clear(activity)
             }
             if (boxes[3].isChecked) WebStorage.getInstance().deleteAllData()
             if (boxes[4].isChecked) {
                 WebViewDatabase.getInstance(activity).clearFormData()
                 WebViewDatabase.getInstance(activity).clearHttpAuthUsernamePassword()
-                activity.tabs.filterNot { it.privateTab }.forEach { it.web.clearFormData() }
+                activity.tabs.filterNot { it.privateTab }.forEach { it.liveWeb?.clearFormData() }
                 GeolocationPermissions.getInstance().clearAll()
                 val editor = activity.store.prefs.edit()
                 activity.store.prefs.all.keys.filter { it.startsWith("perm:") }.forEach { editor.remove(it) }

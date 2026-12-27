@@ -10,12 +10,15 @@ import org.json.JSONArray
 import java.util.concurrent.atomic.AtomicInteger
 
 @SuppressLint("SetJavaScriptEnabled")
-class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
-    val web = BrowserWebView(android.view.ContextThemeWrapper(activity, if (activity.darkTheme) R.style.AppThemeDark else R.style.AppTheme), privateTab)
-        .also { activity.privacy.bind(it, privateTab) }
+class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false, val id: String = java.util.UUID.randomUUID().toString()) {
+    var liveWeb: BrowserWebView? = null
+        private set
+    val web get() = checkNotNull(liveWeb)
     @Volatile var url = "about:blank"
     var title = "New tab"
     private var deferredUrl: String? = null
+    private var deferredSource = ""
+    private var deferredHttpsFirst = false
     val awaitingReload get() = deferredUrl != null
     var rendererRecoveries = 0
     var progress = 100
@@ -25,18 +28,29 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
     private var loadFailed = false
     private val capturedHeaders = LinkedHashMap<String, Map<String, String>>()
     val origins = DownloadOrigins()
-    private val downloadBridge = WebViewDownloadBridge(this)
-    val defaultAgent = web.settings.userAgentString
+    private lateinit var downloadBridge: WebViewDownloadBridge
+    private lateinit var defaultAgent: String
     var fallbackUrl: String? = null
-    val media = MediaDetector(this)
-    private val content = BrowserContent(this)
-    private val contextMenu = PageContextMenu(this)
+    lateinit var media: MediaDetector
+        private set
+    private lateinit var content: BrowserContent
+    private lateinit var contextMenu: PageContextMenu
     val blocked = AtomicInteger(0)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var scope: CoroutineScope
     private var lastGesture = 0L
     private val blockedRefresh = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    init {
+    fun openWeb(): BrowserWebView {
+        liveWeb?.let { return it }
+        val web = BrowserWebView(android.view.ContextThemeWrapper(activity, if (activity.darkTheme) R.style.AppThemeDark else R.style.AppTheme), privateTab)
+        activity.privacy.bind(web, privateTab)
+        liveWeb = web
+        defaultAgent = web.settings.userAgentString
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        downloadBridge = WebViewDownloadBridge(this)
+        media = MediaDetector(this)
+        content = BrowserContent(this)
+        contextMenu = PageContextMenu(this)
         web.settings.apply {
             javaScriptEnabled = !privateTab || !activity.privacy.restrictedMode
             domStorageEnabled = !privateTab || !activity.privacy.restrictedMode
@@ -178,17 +192,20 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
             override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) = activity.sitePermissions.location(this@BrowserTab, origin, callback)
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean = activity.sitePermissions.chooser(callback, params)
         }
+        return web
     }
 
-    fun deferLoad(target: String, savedTitle: String = if (target == "about:blank") "New tab" else target) {
+    fun deferLoad(target: String, savedTitle: String = if (target == "about:blank") "New tab" else target, httpsFirst: Boolean = false, sourcePage: String = "") {
         url = target
         title = savedTitle
         deferredUrl = target
+        deferredHttpsFirst = httpsFirst
+        deferredSource = sourcePage
     }
 
     fun loadDeferred(): Boolean {
         val target = deferredUrl ?: return false
-        go(target, httpsFirst = false)
+        go(target, httpsFirst = deferredHttpsFirst, sourcePage = deferredSource)
         return true
     }
 
@@ -211,9 +228,11 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
 
     fun fullscreenContent(value: Boolean) = content.fullscreen(value)
     fun mediaContentChanged() = content.mediaChanged()
-    fun downloadFrameRank(spec: TransferSpec) = downloadBridge.match(spec)?.second ?: 0
+    fun downloadFrameRank(spec: TransferSpec) = if (liveWeb == null) 0 else downloadBridge.match(spec)?.second ?: 0
+    fun sniff(request: WebResourceRequest) { if (::media.isInitialized && liveWeb != null) media.sniff(request) }
 
     fun applyDefaultZoom(percent: Int, previous: Int? = null) {
+        val web = liveWeb ?: return
         val zoom = percent.coerceIn(50, 150)
         // WebView's explicit initial scale is in device pixels; 0 restores its normal viewport fitting.
         web.setInitialScale(if (zoom == 100) 0 else (zoom * activity.dp + .5f).toInt())
@@ -269,6 +288,7 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
     }
 
     fun applyCosmetic() {
+        val web = liveWeb ?: return
         val page = url
         scope.launch {
             val selectors = withContext(Dispatchers.Default) { AdBlocker.cosmetic(page) { siteFlag(it, "adOff") } + activity.privacy.elements(AdBlocker.host(page), privateTab) }
@@ -281,5 +301,12 @@ class BrowserTab(val activity: MainActivity, val privateTab: Boolean = false) {
         }
     }
 
-    fun destroy() { activity.cancelFileRefresh(this); scope.cancel(); media.destroy(); downloadBridge.destroy(); contextMenu.destroy(); synchronized(capturedHeaders) { capturedHeaders.clear() }; web.destroy() }
+    fun destroy() {
+        activity.cancelFileRefresh(this)
+        val web = liveWeb ?: return
+        scope.cancel(); media.destroy(); downloadBridge.destroy(); contextMenu.destroy()
+        synchronized(capturedHeaders) { capturedHeaders.clear() }
+        web.destroy()
+        liveWeb = null
+    }
 }

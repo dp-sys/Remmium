@@ -17,7 +17,7 @@ private fun MainActivity.sourceTab(record: DownloadRecord): BrowserTab? {
 /** Retry from the retained original link, using the current source profile when available. */
 fun MainActivity.retryOriginalFile(record: DownloadRecord, tab: BrowserTab? = sourceTab(record)) {
     val spec = record.spec
-    if (tab == null || tab.privateTab != spec.privateDownload) { Downloads.resume(record.id); return }
+    if (tab?.liveWeb == null || tab.privateTab != spec.privateDownload) { Downloads.resume(record.id); return }
     val target = spec.resource.originalUrl
     val headers = tab.originalDownloadHeaders(DownloadOrigin(target, spec.referrer()), spec.resource.headers, tab.web.settings.userAgentString).toMutableMap()
     headers["user-agent"] = tab.web.settings.userAgentString

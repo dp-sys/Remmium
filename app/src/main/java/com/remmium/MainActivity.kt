@@ -102,7 +102,7 @@ open class MainActivity : Activity() {
                     val referer = request.requestHeaders.entries.firstOrNull { it.key.equals("referer", true) }?.value.orEmpty()
                     val related = tab != null && AdBlocker.host(referer) == AdBlocker.host(tab.url)
                     if (AdBlocker.blocked(request, if (related) tab!!.url else "") { site -> if (related) tab!!.siteFlag(site, "adOff") else store.flag("site:$site:adOff") }) { if (related) tab!!.recordBlocked(); return AdBlocker.empty() }
-                    if (related) tab!!.media.sniff(request)
+                    if (related) tab!!.sniff(request)
                     return null
                 }
             })
@@ -143,12 +143,12 @@ open class MainActivity : Activity() {
         binding.blocked.setOnClickListener { FilterUi(this).show() }
         val saved = if (privateWindow) emptyList() else store.restore()
         val selected = store.selected
-        fun restoreTabs(urls: List<String>, privateMode: Boolean, selectedIndex: Int): BrowserTab? {
-            val restored = urls.map { url -> BrowserTab(this, privateMode).also { tabs.add(it); it.deferLoad(url); it.web.onPause() } }
+        fun restoreTabs(entries: List<SavedTab>, privateMode: Boolean, selectedIndex: Int): BrowserTab? {
+            val restored = entries.map { entry -> BrowserTab(this, privateMode, entry.id).also { tabs.add(it); it.deferLoad(entry.url, entry.title) } }
             return restored.getOrNull(selectedIndex.coerceIn(0, (restored.size - 1).coerceAtLeast(0)))
         }
-        if (!privateWindow) lastNormal = restoreTabs(saved.ifEmpty { listOf("about:blank") }, false, selected)
-        if (privateTabs != null) lastIncognito = restoreTabs(privateTabs.urls, true, privateTabs.selected)
+        if (!privateWindow) lastNormal = restoreTabs(saved, false, selected)
+        if (privateTabs != null) lastIncognito = restoreTabs(privateTabs.urls.map { SavedTab(java.util.UUID.randomUUID().toString(), it, if (it == "about:blank") "New tab" else it) }, true, privateTabs.selected)
         val initial = if (privateWindow || privateTabs?.active == true) lastIncognito ?: lastNormal else lastNormal
         if (initial != null) select(initial) else newTab(privateTab = privateWindow)
         if (retained == null && savedInstanceState == null) handleIntent(intent, true)
@@ -176,9 +176,9 @@ open class MainActivity : Activity() {
     fun newTab(url: String = "about:blank", privateTab: Boolean = currentPrivateMode(), load: Boolean = true, background: Boolean = false, sourcePage: String = ""): BrowserTab {
         val tab = BrowserTab(this, privateTab || privateWindow)
         tabs.add(tab)
+        if (load) tab.deferLoad(url, httpsFirst = true, sourcePage = sourcePage)
         if (!background || !::current.isInitialized) select(tab)
-        if (load) tab.go(url, sourcePage = sourcePage)
-        if (background) { tab.web.onPause(); refresh(current) }
+        if (background) refresh(current)
         persist()
         return tab
     }
@@ -199,15 +199,15 @@ open class MainActivity : Activity() {
         }
         if (::current.isInitialized && current in tabs) {
             if (fullView != null) exitFullscreen()
-            if (current !== tab && privacy.restrictedMode && current.privateTab) current.web.stopLoading()
-            current.web.onPause()
+            if (current !== tab && privacy.restrictedMode && current.privateTab) current.liveWeb?.stopLoading()
+            current.liveWeb?.onPause()
         }
         binding.webContainer.removeAllViews()
         current = tab
         if (tab.privateTab) lastIncognito = tab else lastNormal = tab
         incognitoLock.selected(tab.privateTab)
         privacy.selected(tab)
-        binding.webContainer.addView(tab.web)
+        binding.webContainer.addView(tab.openWeb())
         if (!tab.privateTab || !incognitoLock.locked) {
             tab.web.onResume()
             if (foreground && loadDeferred) tab.loadDeferred()
@@ -226,10 +226,10 @@ open class MainActivity : Activity() {
         val wasCurrent = current === tab
         if (wasCurrent && fullView != null) exitFullscreen(rendererGone = true)
         elementPicker.close(tab)
-        binding.webContainer.removeView(tab.web)
+        tab.liveWeb?.let { binding.webContainer.removeView(it) }
         tab.destroy()
         if (isFinishing || isDestroyed) { tabs.removeAt(index); return }
-        val replacement = BrowserTab(this, tab.privateTab)
+        val replacement = BrowserTab(this, tab.privateTab, tab.id)
         replacement.deferLoad(tab.url, tab.title)
         replacement.rendererRecoveries = tab.rendererRecoveries + if (crashed) 1 else 0
         tabs[index] = replacement
@@ -242,7 +242,6 @@ open class MainActivity : Activity() {
                 if (foreground && !isDestroyed && current === replacement && (!replacement.privateTab || !incognitoLock.locked)) replacement.loadDeferred()
             } else if (foreground) notice("Page renderer stopped. Tap Reload to reopen the page.")
         } else {
-            replacement.web.onPause()
             privacy.selected(current)
         }
         persist()
@@ -274,9 +273,9 @@ open class MainActivity : Activity() {
         val next = modeTabs.getOrNull(index + 1) ?: modeTabs.getOrNull(index - 1)
         if (wasCurrent && fullView != null) exitFullscreen()
         tabs.remove(tab)
-        binding.webContainer.removeView(tab.web)
+        tab.liveWeb?.let { binding.webContainer.removeView(it) }
         elementPicker.close()
-        if (privateWindow && tabs.isEmpty()) tab.web.clearCache(true)
+        if (privateWindow && tabs.isEmpty()) tab.liveWeb?.clearCache(true)
         tab.destroy()
         if (lastNormal === tab) lastNormal = null
         if (lastIncognito === tab) lastIncognito = null
@@ -294,9 +293,9 @@ open class MainActivity : Activity() {
         val privateTabs = tabs.filter { it.privateTab }
         if (privateTabs.isEmpty()) return
         if (current.privateTab && fullView != null) exitFullscreen()
-        if (privateWindow) privateTabs.first().web.clearCache(true)
+        if (privateWindow) privateTabs.firstNotNullOfOrNull { it.liveWeb }?.clearCache(true)
         val previous = current
-        privateTabs.forEach { binding.webContainer.removeView(it.web); it.destroy(); tabs.remove(it) }
+        privateTabs.forEach { tab -> tab.liveWeb?.let { binding.webContainer.removeView(it) }; tab.destroy(); tabs.remove(tab) }
         lastIncognito = null
         privacy.clearIfEnded(); TaskTabs.clear(this); sitePermissions.clearPrivate()
         if (privateWindow) { privacy.returnNormal(true, keepTabSheet); return }
@@ -321,7 +320,7 @@ open class MainActivity : Activity() {
     fun persist() {
         if (!::current.isInitialized || privateWindow) return
         val normal = tabs.filterNot { it.privateTab }
-        store.save(normal.map { it.url }, normal.indexOf(lastNormal ?: current).coerceAtLeast(0))
+        store.save(normal.map { SavedTab(it.id, it.url, it.title) }, normal.indexOf(lastNormal ?: current).coerceAtLeast(0))
     }
 
     override fun onPause() {
@@ -425,8 +424,8 @@ open class MainActivity : Activity() {
         binding.address.hint = if (tab.privateTab) "Incognito · Search or enter URL" else "Search or enter URL"
         binding.blocked.text = tab.blocked.get().toString()
         binding.blocked.visibility = if (tab.blocked.get() > 0) View.VISIBLE else View.GONE
-        binding.back.alpha = if (tab.web.canGoBack() || !home || tabs.count { it.privateTab == tab.privateTab } > 1) 1f else .4f
-        binding.forward.alpha = if (tab.web.canGoForward()) 1f else .4f
+        binding.back.alpha = if (tab.liveWeb?.canGoBack() == true || !home || tabs.count { it.privateTab == tab.privateTab } > 1) 1f else .4f
+        binding.forward.alpha = if (tab.liveWeb?.canGoForward() == true) 1f else .4f
     }
 
     private fun renderAddress(editing: Boolean) {

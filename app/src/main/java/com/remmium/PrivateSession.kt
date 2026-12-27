@@ -137,7 +137,7 @@ class PrivateActivity : MainActivity() {
 
     override fun onDestroy() {
         if (isFinishing) {
-            tabs.forEach { it.web.clearCache(true); it.web.clearFormData() }
+            tabs.forEach { it.liveWeb?.apply { clearCache(true); clearFormData() } }
             clearPrivateData()
         }
         super.onDestroy()
