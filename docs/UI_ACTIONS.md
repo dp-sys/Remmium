@@ -36,3 +36,7 @@ Settings → About → Update has Auto check for update & notify (Daily, Once a 
 1.2.6 replaces all launcher artwork and lists Icon 1 (default) through Icon 13 under Settings → App icon, with Cancel and Apply.
 
 1.2.7 adds long-press Home to edit the address, local suggestions in both search fields, single-line tab titles and URLs, same-mode adjacent tab selection on Close and exhausted Back, and retained download size estimates.
+
+1.2.8 adds live Google suggestions in both search fields and both modes, alongside local suggestions. Selecting a Google suggestion submits it to the configured search engine.
+
+1.2.9 adds Settings → General → Google suggestions (Normal) and Google suggestions (Incognito), with individual switches saved through the existing Save action.

@@ -6,8 +6,8 @@ android {
         applicationId 'com.remmium'
         minSdk 26
         targetSdk 37
-        versionCode 26
-        versionName '1.2.7'
+        versionCode 28
+        versionName '1.2.9'
     }
     buildFeatures { viewBinding true }
     androidResources {

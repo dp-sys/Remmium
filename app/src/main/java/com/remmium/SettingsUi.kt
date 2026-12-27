@@ -19,7 +19,7 @@ object SearchEngines {
 }
 
 class SettingsUi(private val activity: MainActivity) {
-    private val store = activity.store
+    private val store = BrowserStore(activity)
     fun show() {
         val page = UiPage(activity, "Settings")
         val panel = page.body.apply { setPadding(activity.dips(14), 0, activity.dips(14), activity.dips(16)) }
@@ -83,12 +83,14 @@ class SettingsUi(private val activity: MainActivity) {
             override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) { custom.visibility = if (position == 4) android.view.View.VISIBLE else android.view.View.GONE }
         }
         val options = listOf(
+            Triple(GoogleSuggestions.NORMAL_KEY, "Google suggestions (Normal)", true),
+            Triple(GoogleSuggestions.INCOGNITO_KEY, "Google suggestions (Incognito)", true),
             Triple("media", "Media grabber", true), Triple("english", "Request sites in English", true),
             Triple("external", "Allow links to open other apps", false),
             Triple("adblock", "Ad blocking", true), Triple("redirectBlock", "Block popups and automatic redirects", true)
         )
-        val boxes = options.mapIndexed { index, (key, text, default) ->
-            if (index == 2) group("Privacy")
+        val boxes = options.map { (key, text, default) ->
+            if (key == "external") group("Privacy")
             Switch(activity).apply { this.text = text; isChecked = store.flag(key, default); minHeight = activity.dips(52); setPadding(activity.dips(12), activity.dips(8), activity.dips(12), activity.dips(8)); panel.addView(this) }
         }
         group("Downloads")
@@ -126,6 +128,7 @@ class SettingsUi(private val activity: MainActivity) {
                 .putInt("threads", threads.selectedItemPosition + 1).putInt("simultaneous", simultaneous.selectedItemPosition).putInt("speed", limit)
             options.forEachIndexed { index, option -> editor.putBoolean(option.first, boxes[index].isChecked) }
             if (!editor.commit()) { activity.notice("Settings could not be saved"); return@save }
+            activity.updateSuggestions()
             Downloads.schedule()
             activity.persist()
             dialog.dismiss()

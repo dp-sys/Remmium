@@ -112,16 +112,18 @@ open class MainActivity : Activity() {
         binding.address.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_GO) { navigate(binding.address.text.toString()); true } else false
         }
-        binding.address.setOnItemClickListener { _, _, _, _ -> navigate(binding.address.text.toString()) }
+        binding.address.setOnItemClickListener { parent, _, position, _ -> navigateSuggestion(parent.getItemAtPosition(position) as LibraryEntry) }
         binding.address.setOnFocusChangeListener { _, focused ->
             if (::current.isInitialized) {
-                if (focused) setSuggestions(binding.address)
+                if (focused) setSuggestions(binding.address) else cancelSuggestions(binding.address)
                 renderAddress(focused)
             }
         }
         binding.startSearch.setOnEditorActionListener { _, _, _ -> navigate(binding.startSearch.text.toString()); true }
-        binding.startSearch.setOnItemClickListener { _, _, _, _ -> navigate(binding.startSearch.text.toString()) }
-        binding.startSearch.setOnFocusChangeListener { _, focused -> if (focused) setSuggestions(binding.startSearch) }
+        binding.startSearch.setOnItemClickListener { parent, _, position, _ -> navigateSuggestion(parent.getItemAtPosition(position) as LibraryEntry) }
+        binding.startSearch.setOnFocusChangeListener { _, focused ->
+            if (focused) setSuggestions(binding.startSearch) else cancelSuggestions(binding.startSearch)
+        }
         binding.reload.setOnClickListener { if (current.progress < 100) current.web.stopLoading() else if (!current.loadDeferred()) current.web.reload() }
         binding.back.setOnClickListener { backPage() }
         binding.forward.setOnClickListener { if (current.web.canGoForward()) current.web.goForward() }
@@ -322,7 +324,13 @@ open class MainActivity : Activity() {
         store.save(normal.map { it.url }, normal.indexOf(lastNormal ?: current).coerceAtLeast(0))
     }
 
-    override fun onPause() { foreground = false; if (!privateWindow) updates.suspendChecks(); incognitoLock.background(); persist(); super.onPause() }
+    override fun onPause() {
+        foreground = false
+        cancelSuggestions(binding.address)
+        cancelSuggestions(binding.startSearch)
+        if (!privateWindow) updates.suspendChecks()
+        incognitoLock.background(); persist(); super.onPause()
+    }
     override fun onStart() {
         super.onStart()
         updateAppOpened = true
@@ -359,6 +367,8 @@ open class MainActivity : Activity() {
         return RetainedTask(snapshot, otherModeCount)
     }
     override fun onDestroy() {
+        cancelSuggestions(binding.address)
+        cancelSuggestions(binding.startSearch)
         if (!privateWindow) updates.close()
         elementPicker.close()
         binding.webContainer.removeAllViews()
@@ -373,19 +383,25 @@ open class MainActivity : Activity() {
 
     fun updateSuggestions() {
         val privateTab = current.privateTab
-        binding.address.dismissDropDown()
-        binding.startSearch.dismissDropDown()
         val entries = library.suggestions()
-        binding.address.setAdapter(SearchSuggestions(this, entries))
-        binding.startSearch.setAdapter(SearchSuggestions(this, entries))
+        setSuggestions(binding.address, entries)
+        setSuggestions(binding.startSearch, entries)
         binding.address.imeOptions = EditorInfo.IME_ACTION_GO or if (privateTab) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0
         binding.startSearch.imeOptions = EditorInfo.IME_ACTION_SEARCH or if (privateTab) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0
         binding.address.importantForAutofill = if (privateTab) View.IMPORTANT_FOR_AUTOFILL_NO else View.IMPORTANT_FOR_AUTOFILL_AUTO
         binding.startSearch.importantForAutofill = binding.address.importantForAutofill
     }
 
-    private fun setSuggestions(field: AutoCompleteTextView) {
-        field.setAdapter(SearchSuggestions(this, library.suggestions()))
+    private fun setSuggestions(field: AutoCompleteTextView, entries: List<LibraryEntry> = library.suggestions()) {
+        cancelSuggestions(field)
+        field.setAdapter(SearchSuggestions(field, entries, { foreground }) {
+            GoogleSuggestions.enabled(BrowserStore(this), currentPrivateMode())
+        })
+    }
+
+    private fun cancelSuggestions(field: AutoCompleteTextView) {
+        (field.adapter as? SearchSuggestions)?.cancel()
+        field.dismissDropDown()
     }
 
     fun refresh(tab: BrowserTab) {

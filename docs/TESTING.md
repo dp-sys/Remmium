@@ -168,3 +168,16 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Hold Home and confirm the address bar focuses and opens the keyboard — untested
 - Type in either search field and select matching normal history, recent search, bookmark and shortcut entries. In incognito, confirm normal suggestions appear and private searches never appear in either mode, including after restart. Clear history and verify recent searches disappear — untested
 - Select media with a displayed size. Confirm the queue retains it during unknown-length downloads and completed downloads show actual output size — untested
+
+## 1.2.8 live search suggestions
+
+- Type a search in either field with an internet connection. Confirm local results appear first, Google suggestions follow, and a selected suggestion opens a search — untested
+- Type quickly, switch tabs, enter and leave incognito, and background the app during a pending lookup. Confirm stale results never appear in other tabs — untested
+- Submit an incognito query, open a different private or normal tab, and confirm the private search is absent from local recent searches, history and backups. Normal saved suggestions remain available in both modes — untested
+- Disconnect the network and confirm matching local suggestions remain available — untested
+
+## 1.2.9 Google suggestion settings
+
+- Disable normal suggestions, save, and confirm normal tabs use only local results while incognito retains online suggestions; repeat with the settings reversed and with both disabled — untested
+- Verify both settings persist after restart, survive Settings backup and restore, and work in the legacy separate incognito window — untested
+- Change a switch and Cancel, then reopen Settings to confirm the saved value was retained — untested

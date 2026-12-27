@@ -6,15 +6,25 @@ import android.net.Uri
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 
-fun MainActivity.navigate(value: String) {
+private val urlScheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:")
+
+internal fun isSearchQuery(input: String) =
+    !urlScheme.containsMatchIn(input) && (input.contains(' ') || !input.contains('.') && !input.startsWith("localhost"))
+
+fun MainActivity.navigateSuggestion(entry: LibraryEntry) {
+    val search = entry.kind in listOf("search", "google")
+    navigate(if (search) entry.title else entry.url, forceSearch = search)
+}
+
+fun MainActivity.navigate(value: String, forceSearch: Boolean = false) {
     val input = value.trim()
     if (input.isEmpty()) return
     val target = when {
-        Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").containsMatchIn(input) -> input
-        !input.contains(' ') && (input.contains('.') || input.startsWith("localhost")) -> "http://$input"
-        else -> store.text("search", "https://www.google.com/search?q=%s").replace("%s", Uri.encode(input)).also { url ->
+        forceSearch || isSearchQuery(input) -> store.text("search", "https://www.google.com/search?q=%s").replace("%s", Uri.encode(input)).also { url ->
             if (!current.privateTab) library.add("search", input.take(1000), url)
         }
+        urlScheme.containsMatchIn(input) -> input
+        else -> "http://$input"
     }
     (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(binding.address.windowToken, 0)
     binding.address.clearFocus()

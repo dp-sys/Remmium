@@ -48,3 +48,5 @@
 - Single-tab close and exhausted Back select adjacent tabs within the current mode. A fresh same-mode tab replaces the final tab when necessary; explicit Close all incognito ends the session.
 - Both suggestion fields filter the normal library by title and URL. Recent normal searches use the existing SQLite table and are included in history clearing and optional history backups.
 - Download rows retain the media picker size when the transfer total is unknown, with approximate sizes marked ≈. Completion records the final output size.
+- Live Google suggestions use the existing OkHttp dependency and a 300 ms typing delay, with cookie-free requests, no disk cache, cancellation on tab/focus/lifecycle changes and local results available offline. The selected search engine still handles search submission.
+- Keep separate normal and incognito Google-suggestion preferences, enabled by default for continuity with 1.2.8. Save both with Settings backups and check the active mode's preference before every online lookup.

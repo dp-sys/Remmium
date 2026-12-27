@@ -10,16 +10,17 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.2.7 (versionCode 26) implements single-line tab titles and URLs, adjacent same-mode selection for tab closing and exhausted Back, preserved download size estimates, long-press Home to focus the address, and normal-library suggestions in both search fields and both modes. Recent private searches are excluded from storage.
+Remmium 1.2.9 (versionCode 28) adds separate Google-suggestion switches for normal and incognito tabs under Settings → General, both enabled by default. Offline suggestions stay available, and both preferences are included in Settings backups.
 
-- dist/Remmium-1.2.7-release.apk — 1,352,490 bytes
+- dist/Remmium-1.2.9-release.apk — 1,356,030 bytes
 
-Signed with the same certificate as 1.2.6. Build successful, documentation current and device behavior untested.
+Signed with the same certificate as 1.2.8. Build successful, documentation current and device behavior untested.
 
 ## Next
-Install signed 1.2.7 over the installed version and verify the 1.2.7 checklist in TESTING.md. Device testing belongs to the user.
+Install signed 1.2.9 over the installed version and verify the 1.2.9 checklist in TESTING.md. Device testing belongs to the user.
 
 ## Known bugs
+Live Google suggestions depend on Google's unofficial autocomplete endpoint. Local suggestions remain available if it is unavailable.
 User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.
 User reported excess web bottom space and embedded download HTTP 403 in 1.1.8. Screenshots and code indicate duplicated system insets; 1.1.9 handles them once. Device was disconnected for this report, so exact server response and specific embedded site are unknown. Request-context and streaming fallback corrections are built, with manual verification pending.
 User reported normal and incognito tabs disappearing after switching apps in 1.2.0. The renderer callback previously closed tabs and activity destruction ended private sessions. 1.2.1 preserves task recovery and restores reclaimed URLs. Android can still reclaim live page content, form inputs, playback position and navigation history; if the system removes the task or its saved state, private tabs start fresh. Device verification pending.

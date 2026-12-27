@@ -39,7 +39,7 @@ When a newer release is available, Remmium shows an update notification (if perm
 
 ## Browsing and tabs
 
-- Use the compact bottom bar for Back, Forward, Home, Tabs and Menu. The address bar shows the page title and URL. Tap it or long-press Home to edit the URL. Both search fields suggest matching normal history, recent searches, bookmarks and shortcuts as you type.
+- Use the compact bottom bar for Back, Forward, Home, Tabs and Menu. The address bar shows the page title and URL. Tap it or long-press Home to edit the URL. Both search fields suggest matching normal history, recent searches, bookmarks and shortcuts, followed by live Google search suggestions when connected and enabled. Selecting a search suggestion uses your chosen search engine.
 - Tap the tab count to see Normal and Incognito tabs. Titles and URLs each occupy a single line. Long-press the count for a new tab or swipe left/right to switch between adjacent tabs. Closing a tab or reaching the end of its Back history selects an adjacent tab in the same mode, opening a fresh tab when needed.
 - Switch to other apps and return through Recent Apps to resume your tab sets. If Android reclaims a page, Remmium reloads its last URL when you select it.
 - Swipe the menu to reveal more actions. Tap the pencil to reorder them, and adjust the rows and columns in Settings. Use **Exit** to close the browser.
@@ -49,7 +49,7 @@ When a newer release is available, Remmium shows an update notification (if perm
 ## Private browsing
 
 - Tap **Incognito** in the menu to start a private session. Tap it again to close all private tabs, or use the Incognito section of the tab sheet to manage them individually.
-- Private tabs have a purple indicator and can use normal browsing suggestions. Private searches and browsing are excluded from saved history, suggestions and form learning. Cookies and storage are isolated where the WebView supports it, and ending the session clears its private data. Private downloads save the requested files without leaving completed download history.
+- Private tabs have a purple indicator and can use normal browsing suggestions and live Google suggestions. When online suggestions are enabled, Google receives the text you type, including in incognito. Remmium sends these suggestion requests without cookies, keeps results in the current input only, and excludes private searches and browsing from saved history, other tabs' suggestions and form learning. Cookies and storage are isolated where the WebView supports it, and ending the session clears its private data. Private downloads save the requested files without leaving completed download history.
 - For extra privacy, set an Android screen lock, then choose **Settings → Incognito lock** and confirm. Remmium locks private pages when you switch to normal tabs or leave the app. Unlock with your Android fingerprint/compatible biometric or screen PIN, pattern or password. Older Android versions use the screen lock. You can return to normal tabs or close all private tabs from the lock screen. Turning the lock off also requires Android authentication.
 - Use **Clear browsing data** to select what to clear and the time range where supported. **Reset site permissions** clears permission decisions for the current site.
 
@@ -58,6 +58,7 @@ When a newer release is available, Remmium shows an update notification (if perm
 - Choose Light, Dark or Follow system, and choose one of 13 app icons in numeric order. Icon 1 is the default. Dark theme can darken web content while preserving media colors, with a per-site opt-out.
 - Adjust default page zoom from 50% to 150%, or reset it to 100%.
 - Choose Google, DuckDuckGo, Bing, Brave or a custom search URL.
+- Under Settings → General, independently enable or disable **Google suggestions (Normal)** and **Google suggestions (Incognito)**. Both are enabled by default; local suggestions remain available in either mode.
 - Save sites using **Bookmark page**, organize them into bookmark folders or check **Add to shortcut** while bookmarking. Home shortcuts appear in a four-column grid with site icons or initials. Long-press a shortcut to edit or remove it. History and bookmarks can be viewed from the menu.
 - Use **Scan QR** to open a URL from a QR code. **Share url qr** creates a large, offline QR code of the current page, ready for another device to scan.
 
