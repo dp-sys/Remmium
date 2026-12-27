@@ -2,6 +2,25 @@
 
 Remmium is a lightweight Android browser with a compact interface, video and file downloads, ad blocking and private browsing. It uses your device's system WebView and runs on Android 8.0 or newer.
 
+## Download
+
+<a href="https://github.com/dp-sys/Remmium/releases/latest">
+  <img src="screenshots/download.webp" alt="Download Remmium APK from GitHub Releases" width="420">
+</a>
+
+[Latest release](https://github.com/dp-sys/Remmium/releases/latest)
+
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="screenshots/1.jpg" alt="Home screen" width="180"></td>
+    <td><img src="screenshots/2.jpg" alt="Customizable menu" width="180"></td>
+    <td><img src="screenshots/3.jpg" alt="Video download button" width="180"></td>
+    <td><img src="screenshots/4.jpg" alt="Media quality picker" width="180"></td>
+  </tr>
+</table>
+
 ## Get started
 
 1. Download the signed release APK and open it on your Android device. Allow installation from the app you opened it with if Android asks.

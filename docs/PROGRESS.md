@@ -15,6 +15,8 @@ Remmium 1.2.2 (versionCode 21) compiled in debug and signed release variants. It
 - dist/Remmium-1.2.2-release.apk — 765,666 bytes
 - dist/Remmium-1.2.2-debug.apk — 3,939,703 bytes
 
+README includes the clickable APK download banner, latest-release link and a four-column HTML table using the original screenshots.
+
 ## Next
 Install signed 1.2.2 over the installed version. Verify private lock authentication, lock/unlock across backgrounding and mode changes, secure Recents preview, filter defaults and manual updates using the 1.2.2 checklist, then remaining prior checks in TESTING.md. Device testing belongs to the user.
 
