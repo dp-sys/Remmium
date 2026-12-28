@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Remmium – Lightweight Android Browser</title>
+  <meta name="description" content="Remmium is a lightweight Android browser with video and file downloads, ad blocking, private browsing, and a customizable interface. Available for Android 8 and newer.">
+  <link rel="canonical" href="https://dp-sys.github.io/Remmium/">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f8fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151822" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Remmium">
+  <meta property="og:title" content="Remmium – Lightweight Android Browser">
+  <meta property="og:description" content="Browse, customize, block ads and download supported videos and files on Android 8+.">
+  <meta property="og:url" content="https://dp-sys.github.io/Remmium/">
+  <meta property="og:image" content="https://dp-sys.github.io/Remmium/assets/icon.png">
+  <meta property="og:image:alt" content="Remmium app icon">
+  <meta property="og:image:width" content="192">
+  <meta property="og:image:height" content="192">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fb;
+      --surface: #ffffff;
+      --text: #171b29;
+      --muted: #535c70;
+      --line: #e0e3ed;
+      --accent: #4c479e;
+      --button: #5148a6;
+      --button-text: #fff;
+      --glow: #e8e6fb;
+      --shadow: 0 12px 36px #25215912;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #151822;
+        --surface: #1e2330;
+        --text: #f0f2f9;
+        --muted: #b2b9cb;
+        --line: #343a4c;
+        --accent: #b4aaff;
+        --button: #b4aaff;
+        --button-text: #1b1930;
+        --glow: #2a2746;
+        --shadow: 0 12px 36px #0003;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    a:focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; border-radius: 4px; }
+    img { display: block; max-width: 100%; height: auto; }
+    .wrap { width: min(100% - 48px, 1080px); margin-inline: auto; }
+    header { border-bottom: 1px solid var(--line); }
+    .topbar { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding-block: 12px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 1.1rem; font-weight: 750; color: var(--text); text-decoration: none; }
+    .brand img { border-radius: 9px; }
+    nav { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+    nav a { color: var(--muted); font-size: .9rem; font-weight: 650; text-decoration: none; }
+    nav a:hover { color: var(--accent); }
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 320px); align-items: center; gap: 44px; padding-block: 76px 68px; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(3rem, 7vw, 5.4rem); letter-spacing: -.06em; line-height: 1.05; font-weight: 780; }
+    .tagline { margin-top: 12px; font-size: clamp(1.15rem, 2.8vw, 1.65rem); font-weight: 650; line-height: 1.4; }
+    .intro { color: var(--muted); max-width: 570px; margin-top: 16px; font-size: 1.05rem; }
+    .actions { display: flex; align-items: center; gap: 16px; margin-top: 28px; flex-wrap: wrap; }
+    .download { display: inline-flex; justify-content: center; align-items: center; padding: 13px 24px; min-height: 48px; color: var(--button-text); background: var(--button); text-decoration: none; font-weight: 750; border-radius: 12px; box-shadow: var(--shadow); }
+    .download:hover { filter: brightness(1.08); }
+    .source { font-weight: 650; }
+    .requirement { color: var(--muted); font-size: .88rem; margin-top: 15px; }
+    .app-art { display: grid; place-items: center; aspect-ratio: 1; border-radius: 32px; border: 1px solid var(--line); background: radial-gradient(circle, var(--glow), var(--surface) 80%); }
+    .app-art img { width: min(68%, 192px); height: auto; border-radius: 28%; box-shadow: var(--shadow); }
+    section + section { margin-top: 52px; }
+    .section-title { font-size: clamp(1.55rem, 3vw, 2.05rem); letter-spacing: -.035em; line-height: 1.25; margin-bottom: 18px; }
+    .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .feature { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 23px; }
+    .feature h3 { font-size: 1.1rem; font-weight: 730; margin-bottom: 7px; }
+    .feature p { color: var(--muted); font-size: .93rem; }
+    .screens { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    figure { margin: 0; text-align: center; }
+    figure a { display: block; border: 1px solid var(--line); border-radius: 17px; overflow: hidden; box-shadow: var(--shadow); }
+    figure img { width: 100%; }
+    figcaption { color: var(--muted); font-size: .86rem; margin-top: 10px; }
+    .install { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: clamp(22px, 4vw, 38px); }
+    .install-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 32px; align-items: start; }
+    ol { margin: 0; padding-left: 1.3rem; }
+    li { padding-left: 5px; margin-bottom: 10px; }
+    li::marker { color: var(--accent); font-weight: 750; }
+    .install-note { color: var(--muted); font-size: .92rem; margin-top: 13px; }
+    .details { border-left: 1px solid var(--line); padding-left: 26px; }
+    .details h3 { font-size: 1.05rem; margin-bottom: 8px; }
+    .details p { color: var(--muted); font-size: .93rem; }
+    .details p + p { margin-top: 12px; }
+    footer { margin-top: 64px; border-top: 1px solid var(--line); color: var(--muted); }
+    .foot { min-height: 72px; font-size: .87rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-block: 16px; }
+    @media (max-width: 780px) {
+      .wrap { width: min(100% - 32px, 1080px); }
+      .hero { grid-template-columns: minmax(0, 1fr) 180px; gap: 22px; padding-block: 52px 44px; }
+      section + section { margin-top: 40px; }
+      .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .screens { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+      .install-grid { grid-template-columns: 1fr; gap: 22px; }
+      .details { border-left: 0; border-top: 1px solid var(--line); padding: 20px 0 0; }
+    }
+    @media (max-width: 540px) {
+      .topbar { gap: 10px; }
+      nav { width: 100%; justify-content: space-between; gap: 10px; }
+      nav a { font-size: .83rem; }
+      .hero { grid-template-columns: 1fr; gap: 22px; padding-block: 35px 40px; }
+      .app-art { grid-row: 1; width: 104px; border-radius: 24px; }
+      .app-art img { width: 78%; }
+      .features { grid-template-columns: 1fr; }
+      .feature { padding: 19px; }
+      figure a { border-radius: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <a class="brand" href="./"><img src="assets/icon.png" alt="" width="34" height="34"> Remmium</a>
+      <nav aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/dp-sys/Remmium">Source</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="app-name">
+      <div>
+        <h1 id="app-name">Remmium</h1>
+        <p class="tagline">Lightweight Android browser</p>
+        <p class="intro">Browse with a compact, customizable interface, download supported videos and files, block unwanted content, and keep your private tabs separate.</p>
+        <div class="actions">
+          <a class="download" href="https://github.com/dp-sys/Remmium/releases/latest">Download APK</a>
+          <a class="source" href="https://github.com/dp-sys/Remmium">View source</a>
+        </div>
+        <p class="requirement">Android 8.0 or newer · Uses the system WebView</p>
+      </div>
+      <div class="app-art"><img src="assets/icon.png" alt="Remmium app icon" width="192" height="192"></div>
+    </section>
+
+    <section id="features" aria-labelledby="feature-title">
+      <h2 class="section-title" id="feature-title">Features</h2>
+      <div class="features">
+        <article class="feature">
+          <h3>Video and file downloads</h3>
+          <p>Download supported progressive, HLS and DASH media with available quality and track choices. Pause, resume and manage background transfers.</p>
+        </article>
+        <article class="feature">
+          <h3>Incognito browsing</h3>
+          <p>Separate normal and private tabs, optional fingerprint or device screen-lock protection, and no saved private browsing history.</p>
+        </article>
+        <article class="feature">
+          <h3>Ad and element blocking</h3>
+          <p>Built-in and custom filter lists, popup blocking, per-site settings and a manual element picker.</p>
+        </article>
+        <article class="feature">
+          <h3>Tabs and bookmarks</h3>
+          <p>Switch tabs with gestures, restore saved tabs, reopen recently closed normal tabs, and organize bookmarks and home shortcuts.</p>
+        </article>
+        <article class="feature">
+          <h3>Make it yours</h3>
+          <p>Light, dark or system theme, 13 app icons, adjustable page zoom, customizable menu and search engine choice.</p>
+        </article>
+        <article class="feature">
+          <h3>Everyday tools</h3>
+          <p>QR scanning and URL sharing, find in page, desktop mode, history retention, selective JSON backups and in-app update checks.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="screenshots" aria-labelledby="screenshot-title">
+      <h2 class="section-title" id="screenshot-title">Screenshots</h2>
+      <div class="screens">
+        <figure><a href="assets/home.webp"><img src="assets/home.webp" alt="Browser home screen" width="540" height="1200" loading="lazy"></a><figcaption>Home</figcaption></figure>
+        <figure><a href="assets/menu.webp"><img src="assets/menu.webp" alt="Customizable browser menu" width="540" height="1200" loading="lazy"></a><figcaption>Menu</figcaption></figure>
+        <figure><a href="assets/video.webp"><img src="assets/video.webp" alt="Download icon on a video" width="540" height="1200" loading="lazy"></a><figcaption>Video downloads</figcaption></figure>
+        <figure><a href="assets/quality.webp"><img src="assets/quality.webp" alt="Media quality selection" width="540" height="1200" loading="lazy"></a><figcaption>Quality selection</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="install" id="install" aria-labelledby="install-title">
+      <h2 class="section-title" id="install-title">Install Remmium</h2>
+      <div class="install-grid">
+        <div>
+          <ol>
+            <li>Open the <a href="https://github.com/dp-sys/Remmium/releases/latest">latest GitHub release</a> and download the APK from its assets.</li>
+            <li>Open the downloaded APK. Allow installation from that source if Android prompts you.</li>
+            <li>Complete installation and open Remmium. You can set it as your default browser in Settings.</li>
+          </ol>
+          <p class="install-note">For future releases, install the updated signed APK over your current installation or use Settings → About → Update.</p>
+        </div>
+        <div class="details">
+          <h3>Requirements</h3>
+          <p>Android 8.0 (API 26) or newer, with Android System WebView.</p>
+          <p>Media support depends on the website and device. DRM-protected streams and YouTube downloads are unsupported.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap foot"><span>Remmium for Android</span><a href="https://github.com/dp-sys/Remmium">GitHub repository</a></div></footer>
+</body>
+</html>
