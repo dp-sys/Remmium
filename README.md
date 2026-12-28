@@ -2,6 +2,8 @@
 
 Remmium is a lightweight Android browser with a compact interface, video and file downloads, ad blocking and private browsing. It uses your device's system WebView and runs on Android 8.0 or newer.
 
+**Automatic video detection with a floating download button over playing video, similar to Internet Download Manager (IDM).**
+
 ## Download
 
 <a href="https://github.com/dp-sys/Remmium/releases/latest">
