@@ -56,7 +56,8 @@ When a newer release is available, Remmium shows an update notification (if perm
 
 ## Personalize your browser
 
-- Choose Light, Dark or Follow system, and choose one of 13 app icons in numeric order. Icon 1 is the default. Dark theme can darken web content while preserving media colors, with a per-site opt-out.
+- Change the launcher icon in **Settings → App icon**. Choose from 13 app icons in numeric order, with Icon 1 as the default.
+- Choose Light, Dark or Follow system. Dark theme can darken web content while preserving media colors, with a per-site opt-out.
 - Adjust default page zoom from 50% to 150%, or reset it to 100%.
 - Choose Google, DuckDuckGo, Bing, Brave or a custom search URL.
 - Under Settings → General, independently enable or disable **Google suggestions (Normal)** (on by default) and **Google suggestions (Incognito)** (off by default). Local suggestions remain available in either mode.
