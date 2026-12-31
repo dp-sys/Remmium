@@ -54,4 +54,5 @@
 - Regexes compile on first match attempt; cosmetic CSS is grouped on first visibility and reused until its selectors change.
 - Progressive ranges write into one seekable file, with data synced before atomic checkpoint updates. Compatible old part files migrate one at a time; preflight counts validated bytes and one temporary copy.
 - Incognito online suggestions default off when no preference exists. Existing saved choices remain in effect.
+- Keep QR scanning lightweight by using the existing camera autofocus on preview taps and framework dialog buttons for Cancel/Copy/Open; add no dependency.
 - Normal history uses SQLite schema version 2 with a kind/URL index and serialized background writes, cleanup and backups. Existing installs confirm the 90-day default or select another retention period before cleanup.

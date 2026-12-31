@@ -16,7 +16,7 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Camera, microphone and location site prompts; denied by default — untested
 - File chooser upload, single and multiple files — untested
 - English language preference, dark content and existing dark websites — untested
-- QR result preview before opening — untested
+- QR scanner: tap preview to refocus on a small QR code; result dialog Cancel, Copy to clipboard, and Open — untested
 
 ## Private browsing and data
 - Private session cookies/storage isolated from signed-in normal session — untested

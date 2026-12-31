@@ -13,7 +13,7 @@ Pre-edit inventory from 1.1.6. Each entry is reachable from its original screen 
 - Block element: Widen, Narrow, Preview, Block, Cancel. Blocked elements: tap each rule to undo, Close.
 - Site options: Disable ad blocking, Disable dark content, Desktop mode, Save/Cancel. Find: search input, Next, Previous, Close (clear matches).
 - Page context menu: Open in new tab, Open in background tab, Open in incognito tab, Copy link, Copy link text, Share, Download link; image Open in new tab/Open image in new tab, Save image, Copy image address, Share/Share image, Cancel. Existing conditional link/image actions and tab mode preserved.
-- Media sheet: thumbnail, filename, resolution/codec/size, audio track, subtitles, Download/Record, Cancel; disabled until available. QR scanner: Cancel, result Open/Cancel; Share url qr: selectable URL and Close.
+- Media sheet: thumbnail, filename, resolution/codec/size, audio track, subtitles, Download/Record, Cancel; disabled until available. QR scanner: tap preview to refocus; result Cancel/Copy/Open; Share url qr: selectable URL and Close.
 - Privacy: history time range, History, Cookies, Cache, Site storage, Form and site permission data, All WebView browsing data when supported, Clear/Cancel. Export backup: six category choices, Export/Cancel (none disabled); restore backup preview Restore/Cancel.
 - Site permission: Allow/Block/cancel denial; file chooser and system permissions remain. HTTPS fallback: Open HTTP/Cancel. Other system choosers and notices unchanged.
 

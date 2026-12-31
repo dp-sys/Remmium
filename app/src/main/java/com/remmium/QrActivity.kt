@@ -3,7 +3,10 @@ package com.remmium
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.Camera
 import android.os.Bundle
@@ -34,13 +37,14 @@ class QrActivity : Activity(), SurfaceHolder.Callback {
         root.addView(Ui.column(this, 16).apply {
             gravity = Gravity.CENTER_HORIZONTAL; background = Ui.rounded(this@QrActivity, 0xdd23272f.toInt(), 18)
             addView(Ui.icon(this@QrActivity, R.drawable.ic_qr, android.graphics.Color.WHITE))
-            addView(Ui.text(this@QrActivity, "Point the camera at a QR code", 16f, android.graphics.Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(0, dips(8), 0, 0) })
+            addView(Ui.text(this@QrActivity, "Point at a QR code. Tap to focus.", 16f, android.graphics.Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(0, dips(8), 0, 0) })
         }, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dips(12), dips(12), dips(12), 0) })
         val guide = minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels, dips(250)) - dips(32)
         root.addView(android.view.View(this).apply { background = Ui.rounded(this@QrActivity, android.graphics.Color.TRANSPARENT, 24, android.graphics.Color.WHITE); importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO }, FrameLayout.LayoutParams(guide, guide, Gravity.CENTER))
         root.addView(Ui.button(this, "Cancel", android.graphics.Color.WHITE) { finish() }.apply { background = Ui.rounded(this@QrActivity, 0xdd23272f.toInt(), 18) }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dips(12), 0, dips(12), dips(12)) })
         setContentView(root)
         Ui.insets(root)
+        surface.setOnClickListener { focusCamera() }
         surface.holder.addCallback(this)
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.CAMERA), 941)
     }
@@ -100,11 +104,30 @@ class QrActivity : Activity(), SurfaceHolder.Callback {
         camera = null
     }
 
+    private fun focusCamera() {
+        val active = camera ?: return
+        try {
+            active.autoFocus { success, _ ->
+                if (!success && !resolved && !isFinishing) runOnUiThread {
+                    Toast.makeText(this, "Unable to focus camera", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } catch (_: RuntimeException) {
+            Toast.makeText(this, "Unable to focus camera", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun showResult(text: String) {
         resolved = true
         stopCamera()
         AlertDialog.Builder(this).setTitle("QR result").setMessage(text.take(8000))
             .setNegativeButton("Cancel") { _, _ -> finish() }
+            .setNeutralButton("Copy") { _, _ ->
+                (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                    .setPrimaryClip(ClipData.newPlainText("QR result", text))
+                Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+                finish()
+            }
             .setPositiveButton("Open") { _, _ -> setResult(RESULT_OK, Intent().putExtra("qr", text.take(8192))); finish() }
             .setOnCancelListener { finish() }.show()
     }

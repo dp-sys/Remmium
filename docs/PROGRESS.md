@@ -10,14 +10,14 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.3.0 (versionCode 29) adds lazy tab loading, fresh-launch blank tabs, normal Back-state restoration and reopening ten closed normal tabs. Ad rules compile lazily and cosmetic CSS is applied at first visibility. Parallel file transfers use one checkpointed temporary output with legacy migration. Incognito online suggestions default off; normal history uses configurable retention, a safe index upgrade and background writes.
+Remmium 1.3.1 (versionCode 30) adds tap-to-refocus and Cancel/Copy/Open actions to QR scanning. Remmium 1.3.0 (versionCode 29) added lazy tab loading, fresh-launch blank tabs, normal Back-state restoration and reopening ten closed normal tabs. Ad rules compile lazily and cosmetic CSS is applied at first visibility. Parallel file transfers use one checkpointed temporary output with legacy migration. Incognito online suggestions default off; normal history uses configurable retention, a safe index upgrade and background writes.
 
-- dist/Remmium-1.3.0-release.apk — 1,364,550 bytes
+- dist/Remmium-1.3.1-release.apk — 1,365,030 bytes
 
-Signed with the same certificate as 1.2.9. Build successful after fixing nullable WebView history-item handling and private tab teardown. Documentation current and device behavior untested.
+Signed release build succeeded and its certificate matches 1.3.0. APK is below the 8 MB target. Device behavior remains untested.
 
 ## Next
-Install signed 1.3.0 over the installed version and verify the 1.3.0 checklist in TESTING.md. Device testing belongs to the user.
+Install the signed 1.3.1 release and verify tap-to-refocus on a small QR code and the Cancel/Copy/Open actions. Device testing belongs to the user.
 
 ## Known bugs
 Live Google suggestions depend on Google's unofficial autocomplete endpoint. Local suggestions remain available if it is unavailable.

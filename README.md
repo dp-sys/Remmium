@@ -65,7 +65,7 @@ When a newer release is available, Remmium shows an update notification (if perm
 - Under Settings → General, independently enable or disable **Google suggestions (Normal)** (on by default) and **Google suggestions (Incognito)** (off by default). Local suggestions remain available in either mode.
 - Under Settings → Privacy, choose **Keep history for** 30 days, 90 days (default), 1 year or Forever. Older browsing history and recent searches are removed automatically. Existing installations ask you to choose a limit before the first cleanup.
 - Save sites using **Bookmark page**, organize them into bookmark folders or check **Add to shortcut** while bookmarking. Home shortcuts appear in a four-column grid with site icons or initials. Long-press a shortcut to edit or remove it. History and bookmarks can be viewed from the menu.
-- Use **Scan QR** to open a URL from a QR code. **Share url qr** creates a large, offline QR code of the current page, ready for another device to scan.
+- Use **Scan QR** to scan a code; tap the preview to refocus for small codes, then **Copy** the result or **Open** it. **Share url qr** creates a large, offline QR code of the current page, ready for another device to scan.
 
 ## Ad and element blocking
 
