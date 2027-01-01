@@ -83,7 +83,7 @@ internal class AppUpdater(private val activity: MainActivity) {
         waitingForStorage?.let { release ->
             waitingForStorage = null
             if (activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) startDownload(release)
-            else activity.notice("Storage permission is required to save the update")
+            else PermissionUi.denied(activity, "Storage", "Storage access is required to save the update on this Android version.")
         }
         pendingAnnouncement?.let { announce(it) }
         if (appOpened) {
@@ -139,20 +139,24 @@ internal class AppUpdater(private val activity: MainActivity) {
         if (prefs.getString("ignoredDay", "") == LocalDate.now().toString() ||
             prefs.getString("announced", "") == release.tag) return
         if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-            !prefs.getBoolean("notificationAsked", false)) {
-            prefs.edit().putBoolean("notificationAsked", true).apply()
+            (!prefs.getBoolean("notificationAsked", false) || activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) &&
+            prefs.getString("notificationAskedFor", "") != release.tag) {
+            prefs.edit().putBoolean("notificationAsked", true).putString("notificationAskedFor", release.tag).apply()
             pendingAnnouncement = release
             activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_PERMISSION)
             return
         }
         notify(release)
-        val dialog = BrowserAlert(activity).setTitle("Update available")
-            .setMessage("Remmium ${release.tag} is ready to download.")
+        val notifications = PermissionUi.notificationsEnabled(activity)
+        val builder = BrowserAlert(activity).setTitle("Update available")
+            .setMessage("Remmium ${release.tag} is ready to download." + if (notifications) "" else "\n\nNotifications are disabled. ${PermissionUi.guidance("Notifications")}")
             .setNegativeButton("Ignore today") { _, _ ->
                 prefs.edit().putString("ignoredDay", LocalDate.now().toString()).remove("announced").apply()
                 activity.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
             }
-            .setPositiveButton("Update") { _, _ -> if (allowed() && changed == null) UpdateUi(activity).show() }.create()
+            .setPositiveButton("Update") { _, _ -> if (allowed() && changed == null) UpdateUi(activity).show() }
+        if (!notifications) builder.setNeutralButton("App info") { _, _ -> PermissionUi.openSettings(activity) }
+        val dialog = builder.create()
         popup = dialog
         dialog.setOnDismissListener { if (popup === dialog) popup = null }
         dialog.show()
@@ -182,8 +186,8 @@ internal class AppUpdater(private val activity: MainActivity) {
             return
         }
         if (Build.VERSION.SDK_INT <= 28 && activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            activity.requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), STORAGE_PERMISSION)
             waitingForStorage = release
+            activity.requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), STORAGE_PERMISSION)
             return
         }
         startDownload(release)

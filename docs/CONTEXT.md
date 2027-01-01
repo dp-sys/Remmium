@@ -15,10 +15,10 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - FrameSource.kt, WebViewDownloadBridge.kt, WebViewTransfers.kt, assets/download.js: trusted document origin including inherited frames, shared frame ID, normal containing/frame page, and user-confirmed HTTP 403 fallback for file and stream resources with acknowledged 32 KiB fetch chunks and validated ranges.
 - HlsSegments.kt, DashSegments.kt, DashIndex.kt, StreamSegments.kt, StreamMuxer.kt, Transfers.kt: playlist expansion, DASH SIDX, parallel segment transfer, AES-128, discontinuity groups and platform remuxing.
 - AdRules.kt, RuleCache.kt, AdBlocker.kt, FilterUi.kt: ABP subset, indexed matching, lazy regex compilation, compiled cache, initial rule fetch, manual updates, opt-in launch/periodic updates and service-worker interception. BrowserTab applies grouped cosmetic CSS on page visibility.
-- ElementPicker.kt, assets/element-picker.js: native manual selection controls and per-site CSS rules.
+- ElementPicker.kt, assets/element-picker.js: native manual selection controls and per-site CSS rules. The right-end handle toggles the bar between the top and bottom of the web content.
 - PrivateSession.kt: per-session WebView profile or separate private-process data directory, with restricted legacy fallback.
 - IncognitoLock.kt: optional device-local private access gate using an opaque secure activity with Android biometric/device credential authentication, relock on background/mode exit, and tracked private dialogs. No added dependency or stored password.
-- SitePermissions.kt: per-origin camera, microphone, location and file-chooser callbacks.
+- SitePermissions.kt: per-origin camera, microphone, location and file-chooser callbacks. PermissionUi.kt provides Android denial guidance and an App info link for QR, site, legacy storage and notification permission flows; Settings exposes App permissions.
 - LibraryDb.kt, LibraryUi.kt, HistoryRetention.kt, SearchSuggestions.kt, GoogleSuggestions.kt: SQLite normal history and searches use a serial background writer, indexed kind/URL lookups and retention cleanup with first-run consent. Bookmarks, folders and shortcuts stay intact. Independent Google suggestion switches default on for normal and off for incognito. Online results stay in the active adapter, using cookie-free, cache-free HTTPS requests. Private navigation never records history or search terms.
 - PrivacyUi.kt: selective clearing of history and WebView data.
 - BrowserMenu.kt, PageContextMenu.kt, assets/context-menu.js, DownloadActions.kt and DownloadRefresh.kt: menu including Exit, link/image actions, transfer confirmation and original-link refresh/retry.
@@ -31,6 +31,7 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - res/layout/activity_main.xml: browser shell.
 - Ui.kt: theme colors, icon rows, buttons, rounded bottom sheets, full-screen dialogs, empty states and one-pass native inset handling. Handled inset types are dispatched as zeroes so web safe areas do not duplicate native padding. ShortcutIcons.kt: bounded local normal-only favicon cache.
 - MenuPager.kt, MenuOrder.kt and TabGestures.kt: compact animated menu pages, configurable rows/columns, editable saved action order backed up with Settings, current-mode tab tap/hold/swipe handling and lightweight transitions. TabSets updates local mode/close changes in-place; legacy separate-process switching suppresses sheet animations. BrowserTab provides default page zoom.
+- ShortcutSort.kt and LibraryUi.kt: compact home sort control, oldest/newest/custom order, hold-and-drag grid editing with Done. SQLite schema v3 adds shortcut_position, preserving creation times during edits; positions and sort mode survive selective Shortcuts/Settings backups. MainActivity long-press Menu refreshes the selected tab.
 - app/src/main/assets: web page scripts.
 
 Build on Windows with JDK 21; SDK location in ignored local.properties. Device testing is manual only.

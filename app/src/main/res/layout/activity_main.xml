@@ -17,7 +17,11 @@
                 <ImageView android:id="@+id/startLogo" android:layout_width="78dp" android:layout_height="78dp" android:src="@mipmap/icon_1" android:scaleType="fitCenter" android:contentDescription="Remmium app icon"/>
                 <TextView android:text="Remmium" android:textSize="25sp" android:textStyle="bold" android:textColor="?attr/uiText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp"/>
                 <AutoCompleteTextView android:id="@+id/startSearch" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginTop="24dp" android:singleLine="true" android:hint="Search the web" android:imeOptions="actionSearch" android:inputType="textUri" android:completionThreshold="1" android:background="@drawable/search_pill" android:paddingStart="20dp" android:paddingEnd="20dp" android:textSize="16sp" android:textColor="?attr/uiText" android:textColorHint="?attr/uiSecondary"/>
-                <LinearLayout android:id="@+id/shortcuts" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp"/>
+                <LinearLayout android:id="@+id/shortcutSortRow" android:orientation="horizontal" android:gravity="end|center_vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp">
+                    <TextView android:id="@+id/shortcutSort" android:layout_width="wrap_content" android:layout_height="32dp" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="4dp" android:drawablePadding="4dp" android:background="?android:attr/selectableItemBackground" android:textSize="11sp" android:textColor="?attr/uiSecondary" android:focusable="true"/>
+                    <TextView android:id="@+id/shortcutSortDone" android:layout_width="wrap_content" android:layout_height="32dp" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="4dp" android:text="Done" android:textSize="12sp" android:textColor="?attr/uiAccent" android:background="?android:attr/selectableItemBackground" android:visibility="gone" android:focusable="true"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/shortcuts" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"/>
                 <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="2"/>
             </LinearLayout>
         </ScrollView>
@@ -29,6 +33,6 @@
         <FrameLayout android:id="@+id/tabs" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="Tabs" android:focusable="true">
             <TextView android:id="@+id/tabCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="20dp" android:minHeight="20dp" android:layout_gravity="center" android:paddingStart="3dp" android:paddingEnd="3dp" android:gravity="center" android:background="@drawable/tab_count" android:text="1" android:textSize="11sp" android:textStyle="bold" android:textColor="?attr/uiText" android:importantForAccessibility="no"/>
         </FrameLayout>
-        <ImageButton android:id="@+id/menu" android:src="@drawable/ic_menu" android:contentDescription="Menu" style="@style/BrowserAction"/>
+        <ImageButton android:id="@+id/menu" android:src="@drawable/ic_menu" android:contentDescription="Menu. Long press to refresh current tab" style="@style/BrowserAction"/>
     </LinearLayout>
 </LinearLayout>

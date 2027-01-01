@@ -143,6 +143,11 @@ open class MainActivity : Activity() {
         binding.tabs.setOnLongClickListener { newTab(); animateTabContent(1); true }
         TabGestures.bind(binding.tabs) { direction -> switchAdjacentTab(direction) }
         binding.menu.setOnClickListener { menu() }
+        binding.menu.setOnLongClickListener {
+            if (current.url == "about:blank") libraryUi.renderShortcuts()
+            else if (!current.loadDeferred()) current.web.reload()
+            true
+        }
         binding.startQr.setOnClickListener { startActivityForResult(Intent(this, QrActivity::class.java), 940) }
         binding.security.setOnClickListener { notice((if (current.privateTab) "Incognito · " else "") + if (current.secure) "Verified HTTPS connection" else "Connection is not verified as secure") }
         binding.blocked.setOnClickListener { FilterUi(this).show() }
@@ -542,10 +547,14 @@ open class MainActivity : Activity() {
         sitePermissions.permissionResult(requestCode, grantResults)
         if (!privateWindow) updates.permissionResult(requestCode)
         if (requestCode == 920) {
-            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) pendingDownload?.invoke()
-            else notice("Storage permission is required")
+            val action = pendingDownload
             pendingDownload = null
+            if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                action?.invoke()
+                requestDownloadNotifications()
+            } else PermissionUi.denied(this, "Storage", "Storage access is required to save downloads on this Android version.")
         }
+        if (requestCode == 921 && !PermissionUi.notificationsEnabled(this)) PermissionUi.notificationsDenied(this)
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)

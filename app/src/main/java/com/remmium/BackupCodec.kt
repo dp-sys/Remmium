@@ -16,7 +16,7 @@ object BackupCodec {
     private val numbers = mapOf("threads" to 1..16, "simultaneous" to 0..10, "speed" to 0..1_000_000, "appIcon" to 1..LauncherIcons.count, "menuRows" to 1..3, "menuCols" to 3..5, "zoom" to 50..150)
     private fun validHost(host: String) = host.length in 1..253 && host.none { it.isWhitespace() || it in "/?#@" } && !Uri.parse("https://$host").host.isNullOrBlank()
     private fun validSiteKey(key: String) = key.startsWith("site:") && key.substringAfterLast(':') in setOf("adOff", "darkOff", "desktop") && validHost(key.removePrefix("site:").substringBeforeLast(':'))
-    private fun setting(key: String) = key in flags || key in numbers || key in listOf("theme", "search", MenuOrder.KEY, UpdateFrequency.KEY, HistoryRetention.KEY) || validSiteKey(key)
+    private fun setting(key: String) = key in flags || key in numbers || key in listOf("theme", "search", MenuOrder.KEY, UpdateFrequency.KEY, HistoryRetention.KEY, ShortcutSort.KEY) || validSiteKey(key)
     private fun validateSetting(key: String, value: Any): Any {
         return when {
             key == "theme" -> (value as String).also { require(it in listOf("system", "light", "dark")) }
@@ -24,6 +24,7 @@ object BackupCodec {
             key == MenuOrder.KEY -> (value as String).also { MenuOrder.decode(it) }
             key == UpdateFrequency.KEY -> (value as String).also { require(UpdateFrequency.entries.any { item -> item.key == it }) }
             key == HistoryRetention.KEY -> (value as String).also { require(HistoryRetention.entries.any { item -> item.key == it }) }
+            key == ShortcutSort.KEY -> (value as String).also { require(ShortcutSort.entries.any { item -> item.key == it }) }
             key in flags || validSiteKey(key) -> value as Boolean
             key in numbers -> (value as Number).toInt().also { require(it.toDouble() == value.toDouble() && it in numbers.getValue(key)) }
             else -> error("Unknown setting")
@@ -46,6 +47,7 @@ object BackupCodec {
             settings.put(GoogleSuggestions.NORMAL_KEY, GoogleSuggestions.enabled(activity.store, false))
             settings.put(GoogleSuggestions.INCOGNITO_KEY, GoogleSuggestions.enabled(activity.store, true))
             settings.put(HistoryRetention.KEY, HistoryRetention.selected(activity.store).key)
+            settings.put(ShortcutSort.KEY, ShortcutSort.selected(activity.store).key)
             settings.put("appIcon", LauncherIcons.selected(activity))
             root.put("settings", settings)
         }
@@ -56,7 +58,12 @@ object BackupCodec {
             }
             root.put("elements", elements)
         }
-        fun entries(kind: String) = JSONArray(activity.library.entries(kind).map { JSONObject().put("title", it.title).put("url", it.url).put("folder", it.folder).put("time", it.time) })
+        fun entries(kind: String) = JSONArray(
+            (if (kind == "shortcut") ShortcutSort.OLDEST.ordered(activity.library.entries(kind)) else activity.library.entries(kind)).map {
+                JSONObject().put("title", it.title).put("url", it.url).put("folder", it.folder).put("time", it.time).apply {
+                    if (kind == "shortcut") put("position", it.shortcutPosition)
+                }
+            })
         if (BackupPart.BOOKMARKS in parts) root.put("folders", JSONArray(activity.library.folders().filter { it.isNotBlank() })).put("bookmarks", entries("bookmark"))
         if (BackupPart.SHORTCUTS in parts) root.put("shortcuts", entries("shortcut"))
         if (BackupPart.HISTORY in parts) root.put("history", entries("history")).put("searches", entries("search"))
@@ -84,7 +91,8 @@ object BackupCodec {
                 val title = item.getString("title"); require(title.length in 1..1000)
                 val folder = item.optString("folder"); require(folder.isBlank() || kind == "bookmark" && folder in folders.orEmpty())
                 val time = item.optLong("time", System.currentTimeMillis()).also { require(it >= 0) }
-                LibraryEntry(0, kind, title, url(item.getString("url")), folder, time)
+                val position = if (kind == "shortcut") item.optInt("position", 0).also { require(it >= 0) } else 0
+                LibraryEntry(0, kind, title, url(item.getString("url")), folder, time, position)
             }
         }
         val filters = if (root.has("filters")) root.getJSONArray("filters").let { array ->

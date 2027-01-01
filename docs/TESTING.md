@@ -189,3 +189,14 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Pause and resume a parallel file download, force app restart during a range, change thread count, resume a legacy partial, and verify the final file, storage usage and single-connection fallback — untested
 - Confirm incognito Google suggestions default off on a fresh install and existing switch choices survive upgrade — untested
 - Upgrade with older history, select each retention option, restart, restore history backups and verify normal history/search age limits. Bookmarks, shortcuts, folders and downloads remain intact — untested
+
+## 1.3.2 permissions, shortcuts and controls
+
+- Deny camera once, reopen QR scanner from the menu or home address bar, deny again, and reopen. Confirm an Android prompt when available and a visible permission dialog every time access is denied. Use App info > Permissions > Camera, allow access and reopen to scan — untested
+- Deny and re-request site camera/microphone/location permissions on HTTPS sites; confirm app permission guidance, approximate location acceptance and separate saved per-site Allow/Block behavior — untested
+- Deny Android 13+ notification permission twice while starting downloads, then start another download. Confirm downloads continue and App info/Notifications guidance appears. Re-enable notifications. Check the update alert with notifications blocked and older Android app-level notification settings — untested
+- On Android 8–9, deny storage permission for transfers and update downloads, retry, and grant through App info. Verify the download succeeds and Notifications remain optional — untested
+- Upgrade an existing shortcut library; default Old to new shows newest entries last. Add from the menu, home and bookmarks, edit existing shortcuts, choose New to old, then Custom. Hold and drag across rows, confirm Done restores normal tap/hold actions, add a new shortcut and restart — untested
+- Export and restore Settings and Shortcuts separately and together; confirm chronological sorting, custom positions and previous shortcut backups remain usable — untested
+- Use Block element with an obscured element near the bottom and top of a page. Toggle the three-line handle between top and bottom, complete Widen/Narrow/Preview/Block or Cancel, and confirm Blocked elements undo still works — untested
+- Hold Menu on a loaded web page, an actively loading page and the start page; verify the current tab refreshes and a normal tap still opens the menu — untested

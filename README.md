@@ -1,18 +1,18 @@
-# Remmium
+﻿# Remmium
 
-Remmium is a lightweight Android browser with a compact interface, video and file downloads, ad blocking and private browsing. It uses your device's system WebView and runs on Android 8.0 or newer.
+Lightweight Android browser powered by the system WebView. Compact controls, built-in ad blocking, private browsing, and automatic video detection with a floating download button similar to Internet Download Manager (IDM).
 
-**Automatic video detection with a floating download button over playing video, similar to Internet Download Manager (IDM).**
+Android 8.0+ · Small universal APK · No native libraries
 
-## Download
+## 📥 Download
 
 <a href="https://github.com/dp-sys/Remmium/releases/latest">
   <img src="screenshots/download.webp" alt="Download Remmium APK from GitHub Releases" width="420">
 </a>
 
-[Latest release](https://github.com/dp-sys/Remmium/releases/latest)
+[Latest signed APK](https://github.com/dp-sys/Remmium/releases/latest). Install the APK on your phone and allow installation if Android asks. Updates preserve existing browser data and settings.
 
-## Screenshots
+## 📱 Screenshots
 
 <table>
   <tr>
@@ -25,78 +25,113 @@ Remmium is a lightweight Android browser with a compact interface, video and fil
   </tr>
 </table>
 
-## Get started
+## 🌐 Browser controls
 
-1. Download the signed release APK and open it on your Android device. Allow installation from the app you opened it with if Android asks.
-2. Open Remmium and type a website or search term in the address bar or home search box.
-3. Open the menu and choose **Settings** to change your search engine, theme, browser icon or download preferences. Choose **Set as default browser** if you want links from other apps to open in Remmium.
+| Control | Features |
+| --- | --- |
+| 🔎 Address bar | Search or enter a URL, view page title and URL, tap to edit, reload/stop, HTTPS security indicator, blocked-request count and home QR scanner. |
+| ⬅️ Back / Forward | Navigate page history; exhausted Back selects an adjacent same-mode tab. |
+| 🏠 Home | Open the start page; hold to focus the address bar and keyboard. |
+| 🗂️ Tabs | Tap to view Normal and Incognito tabs; hold for a new tab in the current mode; swipe left/right to switch adjacent tabs. Close tabs individually or close all private tabs. |
+| ☰ Menu | Tap to open the customizable paged menu; **long-press to refresh the current tab**. Swipe the menu for more actions; tap the pencil to drag or move items and save their order. |
+| 🔗 Link / image | Long-press for new, background or incognito tabs, copy link/text/image address, share, download link or save image (as applicable). |
 
-Updates install over the existing signed version and retain settings, bookmarks, history and downloads.
+- Fresh launches open a blank tab while retaining earlier normal tabs. Saved tabs load on selection and recover Back history when available. Rotation and Recent Apps restore the ongoing task, including private tabs.
+- Both search fields offer matching normal history, recent searches, bookmarks, shortcuts and optional live Google suggestions. The selected search engine handles submitted searches.
+- Fullscreen video, file uploads, per-site camera/microphone/location prompts, HTTPS-first fallback confirmation and default-browser support.
 
-## App updates
+## 🏠 Home shortcuts
 
-Open **Settings → About → Update** to check the installed version against the latest GitHub release. Choose **Daily** (default, every app open), **Once a week** or **Once a month**. Automatic checks run on app open in normal browsing when due. Incognito suspends checks and update popups.
+- Four-column shortcut grid with circular site icons or colored initials. Tap **+** to add, tap a shortcut to open, or hold it to edit/remove. Bookmark folders and the bookmark editor can also add shortcuts.
+- The small sort label and icon below **Search the web** offer **Old to new** (default, new shortcuts at the end), **New to old** and **Custom**.
+- Choose **Custom**, hold and drag shortcuts to the desired positions, then tap **Done**. Order persists across restarts; newly added shortcuts append to the custom order. Shortcut backups preserve the custom arrangement.
 
-When a newer release is available, Remmium shows an update notification (if permitted) and a popup. Choose **Ignore today** to suppress automatic alerts until tomorrow. Manual **Check for update** remains available. Tap **Update** to open the update settings, then **Update now** to download the signed APK to Downloads and launch Android's installer. If permission to install apps is unavailable, the APK remains in Downloads and Remmium explains how to allow installation.
+## ☰ Menu features
 
-## Browsing and tabs
+| Action | Feature |
+| --- | --- |
+| 🔖 Bookmarks | Browse bookmark folders; add, edit, delete and add entries to home. |
+| ⭐ Bookmark page | Save a page with a title, URL, folder and optional home shortcut. |
+| ➕ Add shortcut | Save a home shortcut; sorting and custom drag order are available on Home. |
+| 📥 Downloads | Manage active, queued, paused, failed and completed transfers. |
+| 🕘 History | Browse normal history and clear browsing data. |
+| 📤 Share | Share the current page URL. |
+| ▦ Share url qr | Generate a large offline QR code for the current page URL. |
+| 📋 Copy link | Copy the current URL. |
+| 🔍 Find | Find text in the page with previous/next match navigation. |
+| 📷 Scan QR | Scan, tap to focus, then Cancel, Copy or Open the result. If camera access is denied, retry or use App info to grant it. |
+| 🕶️ Incognito | Start a private session or close all private tabs. |
+| 🎚️ Site settings | Per-site ad-blocking and dark-content opt-outs, desktop mode. |
+| 🚫 Block element | Tap an element, Widen/Narrow the selection, Preview, Block or Cancel. Tap the **☰** handle beside Cancel to move controls between the top and bottom of the page. |
+| 🧱 Blocked elements | View and undo saved element rules for the current site. |
+| 🖥️ Desktop | Toggle desktop mode for the current site. |
+| ⚙️ Settings | Personalize appearance, privacy, downloads, browser permissions and backup. |
+| 🧹 Clear data | Select browsing data to clear and a history time range. |
+| 🛡️ Filters | Manage ad-block filter lists and updates. |
+| 🎬 Media | Open the media picker for detected playback/request sources. |
+| 📑 New tab | Open a new tab in the current mode. |
+| ↩️ Reopen closed tab | Reopen up to ten recently closed normal tabs, including Back history where available. |
+| 🚪 Exit / Close | Exit the browser with normal tab restoration and background transfers; Close dismisses the menu. |
 
-- Use the compact bottom bar for Back, Forward, Home, Tabs and Menu. The address bar shows the page title and URL. Tap it or long-press Home to edit the URL. Both search fields suggest matching normal history, recent searches, bookmarks and shortcuts, followed by live Google search suggestions when connected and enabled. Selecting a search suggestion uses your chosen search engine.
-- Tap the tab count to see Normal and Incognito tabs. Titles and URLs each occupy a single line. Long-press the count for a new tab or swipe left/right to switch between adjacent tabs. Closing a tab or reaching the end of its Back history selects an adjacent tab in the same mode, opening a fresh tab when needed.
-- A fresh launch opens a new blank tab and keeps previous tabs in the tab list. Saved tabs load only when selected. Return through Recent Apps or rotate the screen to resume the active tab. Normal tabs retain their Back history when WebView state is available.
-- Use **Reopen closed tab** in the menu or normal tab list to reopen the last closed normal tab, up to ten recent closures. Clearing browsing data also clears saved Back history and closed tabs.
-- Swipe the menu to reveal more actions. Tap the pencil to reorder them, and adjust the rows and columns in Settings. Use **Exit** to close the browser.
-- Long-press a link to open it in a new, background or incognito tab, copy its address or text, share it or download it. Long-press an image to open, save, copy its address or share it. New tabs opened in incognito stay private.
-- Use **Find**, **Desktop**, **Site settings**, **Share** or **Copy link** in the menu. Remmium supports fullscreen video, file uploads, site permission prompts and HTTPS-first navigation. Popup and automatic redirect blocking, links to other apps and English-language requests are configurable.
+Menu layout is customizable from 1–3 rows and 3–5 columns (default 2 × 5). Long-press the Menu button itself to refresh.
 
-## Private browsing
+## ⚙️ Settings features
 
-- Tap **Incognito** in the menu to start a private session. Tap it again to close all private tabs, or use the Incognito section of the tab sheet to manage them individually.
-- Private tabs have a purple indicator and can use normal browsing suggestions and live Google suggestions. When online suggestions are enabled, Google receives the text you type, including in incognito. Remmium sends these suggestion requests without cookies, keeps results in the current input only, and excludes private searches and browsing from saved history, other tabs' suggestions and form learning. Cookies and storage are isolated where the WebView supports it, and ending the session clears its private data. Private downloads save the requested files without leaving completed download history.
-- For extra privacy, set an Android screen lock, then choose **Settings → Incognito lock** and confirm. Remmium locks private pages when you switch to normal tabs or leave the app. Unlock with your Android fingerprint/compatible biometric or screen PIN, pattern or password. Older Android versions use the screen lock. You can return to normal tabs or close all private tabs from the lock screen. Turning the lock off also requires Android authentication.
-- Use **Clear browsing data** to select what to clear and the time range where supported. **Reset site permissions** clears permission decisions for the current site.
+| Section | Options |
+| --- | --- |
+| 🎨 Appearance | Theme (Follow system, Light, Dark), Dark web content (shown with Dark), 13 launcher icons, menu rows/cols, default zoom 50–150% with reset to 100%. |
+| 🔎 General | Google, DuckDuckGo, Bing, Brave or custom search URL; Google suggestions (Normal, default on); Google suggestions (Incognito, default off); Media grabber and Request sites in English (default on). |
+| 🔒 Privacy | Allow links to open other apps (default off); Ad blocking and Block popups and automatic redirects (default on); Keep history for 30 days, 90 days (default), 1 year or Forever. Existing installations confirm their retention limit before first cleanup. |
+| 📥 Downloads | Download threads 1–16 (default 4), simultaneous downloads 0–10 (0 unlimited, default 3), global speed limit in KB/s (0 off), Download folder (Downloads or system folder picker). |
+| 🕶️ Incognito privacy | Optional device-local Incognito lock using Android biometric or screen lock authentication. |
+| 🌐 Browser | Set as default browser, Filter lists, Clear browsing data, Reset site permissions, App permissions (opens Android App info). |
+| 💾 Backup | Export backup and Restore backup with independently selectable categories. |
+| ℹ️ About | Developer, installed version, GitHub profile and Update settings. |
 
-## Personalize your browser
+### 🔔 Android permissions
 
-- Change the launcher icon in **Settings → App icon**. Choose from 13 app icons in numeric order, with Icon 1 as the default.
-- Choose Light, Dark or Follow system. Dark theme can darken web content while preserving media colors, with a per-site opt-out.
-- Adjust default page zoom from 50% to 150%, or reset it to 100%.
-- Choose Google, DuckDuckGo, Bing, Brave or a custom search URL.
-- Under Settings → General, independently enable or disable **Google suggestions (Normal)** (on by default) and **Google suggestions (Incognito)** (off by default). Local suggestions remain available in either mode.
-- Under Settings → Privacy, choose **Keep history for** 30 days, 90 days (default), 1 year or Forever. Older browsing history and recent searches are removed automatically. Existing installations ask you to choose a limit before the first cleanup.
-- Save sites using **Bookmark page**, organize them into bookmark folders or check **Add to shortcut** while bookmarking. Home shortcuts appear in a four-column grid with site icons or initials. Long-press a shortcut to edit or remove it. History and bookmarks can be viewed from the menu.
-- Use **Scan QR** to scan a code; tap the preview to refocus for small codes, then **Copy** the result or **Open** it. **Share url qr** creates a large, offline QR code of the current page, ready for another device to scan.
+Camera (QR and websites), microphone, location, notifications and legacy storage access are requested as needed. If access is denied, retry the feature. If Android stops showing the permission prompt, tap **App info** or open **Settings → Apps → Remmium → Permissions**, select the permission and allow access. Notifications can also be enabled in App info → Notifications. Downloads can continue with notifications disabled. Site permission decisions can be reset separately in Settings.
 
-## Ad and element blocking
+### 🔄 App updates
 
-- Ad blocking uses EasyList, AdGuard filters 2 and 11, and uBlock Origin filters. Rules compile on demand, and element hiding begins when the page first becomes visible. Open **Filters** or Settings → **Filter lists** to add, remove, enable or disable URLs, including custom lists.
-- Automatic filter updates are off by default. Tap **Update** to refresh enabled lists manually or turn on **Auto update on launch**. New lists receive their initial rules automatically.
-- The blocked-request counter opens filter management. Use **Block element** to highlight an unwanted page element, adjust the selection, preview and confirm. Use **Blocked elements** to undo saved rules. **Site settings** lets you disable ad blocking on an individual site.
+**Settings → About → Update** offers Daily (default, each app open), Once a week or Once a month checks, plus Check for update and Update now. Automatic checks run on app open when due and pause during incognito. A new release displays an alert and a notification when permitted. Ignore today suppresses automatic alerts until tomorrow; Update opens the update page. Update now downloads the signed APK to public Downloads and opens Android's installer. If installation permission is denied, the APK is retained with permission guidance.
 
-## Download videos and files
+## 🎬 Media and downloads
 
-1. Play a video on a supported website. A small download icon appears for the most recently played video and stays available while it is paused, including in fullscreen.
-2. Tap the icon, wait for the media details to load, and choose a filename, available quality, audio or subtitle track. Select **Download** or **Record** for a supported live stream. The **Media** menu can also list detected sources.
-3. Open **Downloads** to see transfer speed, downloaded and total size, progress, pause/resume and bulk controls. The displayed total retains a known media size estimate (marked ≈) until the actual size is available. Tap a transfer for its available actions, including Retry, Refresh link from page, rename, open, share or delete.
-4. In Settings, choose a download folder (Downloads by default), 1–16 threads, simultaneous downloads (0 = Unlimited), or a global speed limit.
+- Play a video on a supported site. A tiny floating download icon follows the latest played video, including paused playback, embedded players and fullscreen. Drag it horizontally to uncover player controls; tap to open the loading-first picker. **Media** in the menu also lists detected sources.
+- Choose a filename, available resolution, codec, audio track and subtitles where available. Sizes are exact when known, approximate (≈) when estimated, or unknown. Download ordinary files, progressive MP4/WebM, HLS/DASH, audio and supported blob media, or Record/Stop supported live streams. Compatible audio/video tracks are merged without re-encoding; usable source files are retained if merging fails.
+- Parallel Range downloads use one temporary file with durable checkpoints, single-connection fallback, original-link recovery and supported WebView fallback for certain HTTP errors. HLS/DASH segments transfer in parallel. Existing download links and request context are reused where available.
+- Downloads continue in the background; the manager displays live speed, progress, downloaded/total size, inline pause/resume/record-stop, pause all/resume all, retry, Refresh link from page, open, share, rename and delete. Transfers persist across restart and pause when offline or short on storage. Free space is checked before starting. Completed transfers display actual output sizes.
+- DRM-protected streams and YouTube downloads are unsupported. Playback detection, codec support and WebView fallback vary by website/device.
 
-Remmium supports ordinary files, progressive video, HLS and DASH, and combines supported audio/video streams where possible. Parallel file downloads write directly into a single temporary file with validated range checkpoints, saving temporary storage and supporting resume after restart. Remmium can fall back to a single connection and use an available WebView source for certain HTTP errors. Downloads can continue in the background with a notification. If internet or storage runs out, transfers pause. Free space is checked before starting. DRM-protected streams and YouTube downloading are unsupported.
+## 🛡️ Ad blocking and page appearance
 
-## Backup and restore
+- EasyList, AdGuard filters 2 and 11, and uBlock Origin filters are included. Supported ABP rules block network/service-worker requests and hide elements, with lazy rule compilation and a blocked-request counter.
+- Add custom filter URLs (including GitHub text links), toggle/remove lists and update manually. New lists fetch their initial rules automatically. Optional Auto update on launch is off by default; the last good rules are kept if an update fails.
+- Block element provides selectable, adjustable, previewable per-site rules with movable controls. Blocked elements lets you undo them. Site settings controls ad blocking, dark content and desktop mode per site.
+- Dark web content follows the browser theme, respects authored dark pages, preserves media colors and suspends darkening during fullscreen video. English-language requests use English preferences; websites can still choose their language.
 
-Open **Settings → Export backup**, select Settings, Bookmarks, Shortcuts, Filter list URLs, Blocked elements or History, and save the JSON file. History is unchecked by default. **Restore backup** imports only categories present in the selected file, supports older Remmium backups and respects the active history retention limit. Cookies, private browsing data, device permissions and the device-local incognito lock are excluded.
+## 🕶️ Privacy and recovery
 
-## About and development
+- Normal and Incognito tab sets coexist with separate counts and a purple private indicator. Private history, search terms and form learning are suppressed; private task recovery uses encrypted Android task state. Cookies and storage are isolated where supported and cleared when the private session ends. Older WebViews use a separate or restricted private mode.
+- Enable Incognito lock to authenticate on returning to private pages after switching modes or leaving the app. Android biometrics or device credentials unlock it. Normal tabs remain accessible, and private sessions can be closed from the lock screen. Enabling/disabling requires authentication.
+- Local suggestions remain available in both modes. Live Google suggestions send typed text to Google without browser cookies or credentials when enabled, with memory-only results scoped to the active input. Private searches are excluded from saved history and backups.
+- Private downloads save explicitly requested files, with private-session-scoped transfer records and no completed private history.
+- Clear browsing data by type (history, cookies, cache, site storage, form/site permissions or all supported WebView data). History ranges are Last hour, Last 24 hours, Last 7 days and All time; WebView data clearing is all-time. Clearing browsing data also clears saved Back states and recently closed tabs.
 
-**Settings → About** shows the installed version and includes the Update page.
+## 💾 Backup and restore
 
-Build with JDK 21 and Android SDK 37.2 using the Gradle wrapper.
+Export selected Settings, Bookmarks, Shortcuts, Filter list URLs, Blocked elements or History to JSON. History is unchecked by default. Restore imports included categories, supports older backups and respects history retention. Cookies, incognito data, device permissions and the device-local incognito lock are excluded.
+
+## 🛠️ About and development
+
+Developed by [Mariappan](https://github.com/dp-sys). Build with JDK 21, Android SDK 37.2 and the Gradle wrapper.
 
 ```powershell
 .\gradlew.bat -q assembleDebug
 .\gradlew.bat -q assembleRelease
 ```
 
-On macOS/Linux, use `./gradlew`. Release signing uses local signing properties and a private keystore; keep both backed up securely. Built APKs are copied to the git-ignored `dist/` folder.
+On macOS/Linux, use `./gradlew`. Release signing uses local signing properties and a private keystore; back up both securely. APKs are delivered in the git-ignored `dist/` folder.
 
-For contributors, see [SPEC.md](SPEC.md), [AGENTS.md](AGENTS.md), [progress](docs/PROGRESS.md) and [manual testing](docs/TESTING.md). Website and WebView compatibility vary by device.
+[Specification](SPEC.md) · [Agent instructions](AGENTS.md) · [Progress](docs/PROGRESS.md) · [Manual testing](docs/TESTING.md)

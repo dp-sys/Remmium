@@ -38,9 +38,15 @@ private fun MainActivity.withDownloadPermission(action: () -> Unit) {
         requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 920)
     } else {
         action()
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 921)
+        requestDownloadNotifications()
     }
+}
+
+internal fun MainActivity.requestDownloadNotifications() {
+    if (PermissionUi.notificationsEnabled(this)) return
+    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 921)
+    else PermissionUi.notificationsDenied(this)
 }
 
 fun MainActivity.saveInlineImage(value: String) {

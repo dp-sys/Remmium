@@ -1,11 +1,15 @@
 package com.remmium
 
 import android.app.AlertDialog
+import android.content.ClipData
 import android.net.Uri
+import android.view.DragEvent
+import android.view.View
 import android.widget.*
 
 class LibraryUi(private val activity: MainActivity) {
     private val db get() = activity.library
+    private var reordering = false
 
     fun history() {
         val rows = db.entries("history")
@@ -101,16 +105,92 @@ class LibraryUi(private val activity: MainActivity) {
         val panel = activity.binding.shortcuts
         activity.binding.startLogo.setImageResource(LauncherIcons.image(activity))
         panel.removeAllViews()
+        val sortRow = activity.binding.shortcutSortRow
+        sortRow.visibility = if (activity.current.privateTab) View.GONE else View.VISIBLE
         if (activity.current.privateTab) {
+            reordering = false
             panel.addView(TextView(activity).apply { text = "Private browsing"; gravity = android.view.Gravity.CENTER })
             return
         }
-        val entries = db.entries("shortcut").map<LibraryEntry, LibraryEntry?> { it } + listOf(null)
+        val sort = ShortcutSort.selected(activity.store)
+        if (sort != ShortcutSort.CUSTOM) reordering = false
+        activity.binding.shortcutSort.apply {
+            text = sort.label
+            contentDescription = "Sort shortcuts, ${sort.label}"
+            val icon = activity.getDrawable(R.drawable.ic_sort)?.apply { setBounds(0, 0, activity.dips(14), activity.dips(14)) }
+            setCompoundDrawablesRelative(null, null, icon, null)
+            setOnClickListener { chooseSort() }
+        }
+        activity.binding.shortcutSortDone.apply {
+            visibility = if (reordering) View.VISIBLE else View.GONE
+            setOnClickListener { reordering = false; renderShortcuts() }
+        }
+        val entries = sort.ordered(db.entries("shortcut")).map<LibraryEntry, LibraryEntry?> { it } + listOf(null)
         entries.chunked(4).forEach { items ->
             val row = LinearLayout(activity)
-            items.forEach { entry -> row.addView(shortcut(entry), LinearLayout.LayoutParams(0, -2, 1f)) }
+            items.forEach { entry ->
+                val tile = shortcut(entry)
+                if (reordering) bindDrag(tile, entry)
+                row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
+            }
             repeat(4 - items.size) { row.addView(android.view.View(activity), LinearLayout.LayoutParams(0, 1, 1f)) }
             panel.addView(row)
+        }
+    }
+
+    private fun chooseSort() {
+        val modes = ShortcutSort.entries
+        BrowserAlert(activity).setTitle("Sort shortcuts")
+            .setSingleChoiceItems(modes.map { it.label }.toTypedArray(), ShortcutSort.selected(activity.store).ordinal) { dialog, index ->
+                val mode = modes[index]
+                activity.store.put(ShortcutSort.KEY, mode.key)
+                reordering = mode == ShortcutSort.CUSTOM
+                dialog.dismiss()
+                renderShortcuts()
+                if (reordering) activity.notice("Hold and drag shortcuts to reorder. Tap Done when finished.")
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun bindDrag(tile: View, entry: LibraryEntry?) {
+        tile.setOnClickListener(null)
+        tile.setOnLongClickListener(null)
+        if (entry != null) {
+            tile.contentDescription = "${entry.title}. Hold and drag to reorder"
+            tile.setOnLongClickListener {
+                tile.startDragAndDrop(ClipData.newPlainText("Shortcut", ""), View.DragShadowBuilder(tile), entry.id, 0)
+            }
+        }
+        tile.setOnDragListener { _, event ->
+            val id = event.localState as? Long ?: return@setOnDragListener false
+            when (event.action) {
+                DragEvent.ACTION_DRAG_ENTERED -> tile.background = Ui.rounded(activity, activity.uiColor(R.attr.uiMuted))
+                DragEvent.ACTION_DRAG_EXITED, DragEvent.ACTION_DRAG_ENDED -> tile.background = Ui.ripple(activity)
+                DragEvent.ACTION_DRAG_LOCATION -> scrollWhileDragging(tile, event.y)
+                DragEvent.ACTION_DROP -> {
+                    val order = ShortcutSort.CUSTOM.ordered(db.entries("shortcut")).map { it.id }.toMutableList()
+                    val from = order.indexOf(id)
+                    val to = entry?.let { order.indexOf(it.id) } ?: order.lastIndex
+                    if (from >= 0 && to >= 0 && from != to) {
+                        order.removeAt(from)
+                        order.add(to, id)
+                        db.orderShortcuts(order)
+                        tile.post { renderShortcuts() }
+                    }
+                }
+            }
+            true
+        }
+    }
+
+    private fun scrollWhileDragging(tile: View, y: Float) {
+        val scroll = activity.binding.startPage
+        val tileLocation = IntArray(2).also { tile.getLocationOnScreen(it) }
+        val scrollLocation = IntArray(2).also { scroll.getLocationOnScreen(it) }
+        val relativeY = tileLocation[1] + y - scrollLocation[1]
+        val edge = activity.dips(48)
+        when {
+            relativeY < edge -> scroll.scrollBy(0, -activity.dips(14))
+            relativeY > scroll.height - edge -> scroll.scrollBy(0, activity.dips(14))
         }
     }
 

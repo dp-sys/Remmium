@@ -10,16 +10,20 @@
 - [x] 8. Release
 
 ## Now
-Remmium 1.3.1 (versionCode 30) adds tap-to-refocus and Cancel/Copy/Open actions to QR scanning. Remmium 1.3.0 (versionCode 29) added lazy tab loading, fresh-launch blank tabs, normal Back-state restoration and reopening ten closed normal tabs. Ad rules compile lazily and cosmetic CSS is applied at first visibility. Parallel file transfers use one checkpointed temporary output with legacy migration. Incognito online suggestions default off; normal history uses configurable retention, a safe index upgrade and background writes.
+Remmium 1.3.2 (versionCode 31) adds Android permission denial guidance and App info access, home shortcut sorting (oldest first by default, newest first and custom drag order), movable element-blocking controls, long-press Menu refresh and a compact README inventory of menu, settings and browser features. The SQLite schema v3 migration preserves library records and adds a backed-up custom shortcut position.
 
-- dist/Remmium-1.3.1-release.apk — 1,365,030 bytes
+- dist/Remmium-1.3.2-release.apk — 1,369,354 bytes
+- dist/Remmium-1.3.2-debug.apk — 4,151,390 bytes
 
-Signed release build succeeded and its certificate matches 1.3.0. APK is below the 8 MB target. Device behavior remains untested.
+Debug and signed release builds succeeded. Release certificate matches 1.3.1, the APK contains no native libraries, and it is below the 8 MB target. Device behavior remains untested.
+
+GitHub release tag: 1.3.2. Release asset: Remmium-1.3.2-release.apk (package com.remmium, versionName 1.3.2, versionCode 31).
 
 ## Next
-Install the signed 1.3.1 release and verify tap-to-refocus on a small QR code and the Cancel/Copy/Open actions. Device testing belongs to the user.
+Install the signed 1.3.2 release and check repeated camera/notification denials, App info recovery, all shortcut sort modes and persistence, element controls top/bottom and Menu hold-to-refresh. Device testing belongs to the user.
 
 ## Known bugs
+User reported QR scanning silently closes after Android denies camera access repeatedly in 1.3.1. The 1.3.2 scanner shows permission recovery guidance whenever the request is denied, including suppressed prompts; retry the feature or grant the permission using App info. Site and download runtime denial paths also provide guidance. Device verification pending.
 Live Google suggestions depend on Google's unofficial autocomplete endpoint. Local suggestions remain available if it is unavailable.
 User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.
 User reported excess web bottom space and embedded download HTTP 403 in 1.1.8. Screenshots and code indicate duplicated system insets; 1.1.9 handles them once. Device was disconnected for this report, so exact server response and specific embedded site are unknown. Request-context and streaming fallback corrections are built, with manual verification pending.

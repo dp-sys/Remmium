@@ -27,7 +27,18 @@ class ElementPicker(private val activity: MainActivity) {
                     }
             }, LinearLayout.LayoutParams(-2, -2, 1f))
         }
-        bar.addView(HorizontalScrollView(activity).apply { isFillViewport = true; isHorizontalScrollBarEnabled = false; addView(buttons) })
+        val row = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+        row.addView(HorizontalScrollView(activity).apply { isFillViewport = true; isHorizontalScrollBarEnabled = false; addView(buttons) },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        var atTop = false
+        row.addView(Ui.iconButton(activity, R.drawable.ic_menu, "Move controls to top") {
+            atTop = !atTop
+            val params = bar.layoutParams as FrameLayout.LayoutParams
+            params.gravity = if (atTop) Gravity.TOP else Gravity.BOTTOM
+            bar.layoutParams = params
+            row.getChildAt(1).contentDescription = if (atTop) "Move controls to bottom" else "Move controls to top"
+        }.apply { setPadding(activity.dips(5), 0, activity.dips(5), 0) }, LinearLayout.LayoutParams(activity.dips(32), activity.dips(48)))
+        bar.addView(row)
         controls = bar
         activity.binding.content.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         activity.notice("Tap an element to highlight it")

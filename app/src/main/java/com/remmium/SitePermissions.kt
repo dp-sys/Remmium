@@ -89,8 +89,19 @@ class SitePermissions(private val activity: MainActivity) {
         if (code != 930) return
         val callback = pending
         pending = null
+        val permissions = requested
         requested = emptyList()
-        callback?.invoke(grants.any { it == PackageManager.PERMISSION_GRANTED })
+        if (callback == null) return
+        if (permissions.any { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+            callback(true)
+        } else {
+            val kind = when (permissions.firstOrNull()) {
+                Manifest.permission.CAMERA -> "Camera"
+                Manifest.permission.RECORD_AUDIO -> "Microphone"
+                else -> "Location"
+            }
+            dialog = PermissionUi.denied(activity, kind, "Android permission is required before a website can use your ${kind.lowercase()}.") { callback(false) }
+        }
     }
 
     fun chooser(callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean {

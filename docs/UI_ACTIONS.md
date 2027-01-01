@@ -42,3 +42,5 @@ Settings → About → Update has Auto check for update & notify (Daily, Once a 
 1.2.9 adds Settings → General → Google suggestions (Normal) and Google suggestions (Incognito), with individual switches saved through the existing Save action.
 
 1.3.0 adds Reopen closed tab to the menu and normal tab list, and Settings → Privacy → Keep history for (30 days, 90 days, 1 year, Forever), with a first-cleanup choice for existing installations. Incognito Google suggestions default off.
+
+1.3.2 adds hold Menu to refresh, home shortcut sort (Old to new, New to old, Custom) and Custom drag editing with Done. The Block element bar has a three-line top/bottom handle at the right. QR and other runtime permission denials provide visible retry instructions and an App info button; Settings → App permissions opens Android App info.

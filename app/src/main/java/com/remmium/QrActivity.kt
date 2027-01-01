@@ -57,7 +57,9 @@ class QrActivity : Activity(), SurfaceHolder.Callback {
     override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grants)
-        if (requestCode == 941 && grants.firstOrNull() == PackageManager.PERMISSION_GRANTED) startCamera() else finish()
+        if (requestCode != 941) return
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
+        else PermissionUi.denied(this, "Camera", "Camera access is required to scan QR codes.") { finish() }
     }
 
     private fun startCamera() {

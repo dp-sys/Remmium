@@ -116,6 +116,7 @@ class SettingsUi(private val activity: MainActivity) {
         action("Filter lists") { FilterUi(activity).show() }
         action("Clear browsing data") { PrivacyUi(activity).show() }
         action("Reset site permissions") { activity.sitePermissions.clearForSite() }
+        action("App permissions") { PermissionUi.openSettings(activity) }
         group("Backup")
         action("Export backup") { activity.backup.export() }
         action("Restore backup") { activity.backup.import() }

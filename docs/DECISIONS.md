@@ -56,3 +56,6 @@
 - Incognito online suggestions default off when no preference exists. Existing saved choices remain in effect.
 - Keep QR scanning lightweight by using the existing camera autofocus on preview taps and framework dialog buttons for Cancel/Copy/Open; add no dependency.
 - Normal history uses SQLite schema version 2 with a kind/URL index and serialized background writes, cleanup and backups. Existing installs confirm the 90-day default or select another retention period before cleanup.
+- 1.3.2 handles Android denial callbacks even when the system suppresses the prompt, with shared App info guidance. Notifications remain optional. The updater limits automatic permission prompts to once per release and displays guidance with the update alert.
+- SQLite schema version 3 adds shortcut_position with default zero for existing rows. Creation timestamps and IDs provide chronological order; custom positions are saved transactionally, unranked additions follow ranked entries, and selective backups preserve positions and sort preference.
+- Custom shortcut sorting opens drag editing directly on the home grid; Done restores the existing tap and hold actions. The element-picker handle toggles top/bottom, and holding Menu refreshes the current tab.

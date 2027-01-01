@@ -43,7 +43,8 @@ Create in the first commit and keep current:
 - Apply safe-area and keyboard padding once at the native root. Dispatch zero for those handled inset types to WebView, including when they change; avoid site-specific layout fixes.
 - Bottom: 34dp bar with vector Back, Forward, Home, Tabs (rounded count), Menu. Long-press the tab count to open a new tab in the current mode; swipe it left/right to select adjacent tabs in that mode. Menu is a compact rounded bottom sheet with configurable 1–3 rows and 3–5 columns (default 2×5), animated pages and page dots. A pencil opens persistent menu ordering. Default first page: Bookmarks, Bookmark page, Add shortcut, Downloads, History, Share, Share url qr, Copy link, Find, Scan QR. Exit and Close are fixed in its footer.
 - Exit closes the browser while preserving normal tab restoration and background downloads.
-- Start page: selected Remmium icon, name, pill search field that clears after search and returning home, editable four-column circular shortcuts, bounded normal-only favicon cache and colored-letter fallback. Settings, downloads, bookmark folders and entries, history, filters and blocked elements use full-screen pages, and tabs use a segmented rounded sheet. Preserve all labels, actions and settings.
+- Start page: selected Remmium icon, name, pill search field that clears after search and returning home, editable four-column circular shortcuts, bounded normal-only favicon cache and colored-letter fallback. Compact sort label/icon on the right below the search field: Old to new (default), New to old and Custom. Custom enables drag ordering on the grid with Done; new shortcuts append in oldest-first and custom modes. Edits preserve creation order and custom positions; backup both the sort setting and shortcut positions. Settings, downloads, bookmark folders and entries, history, filters and blocked elements use full-screen pages, and tabs use a segmented rounded sheet. Preserve all labels, actions and settings.
+- Long-press Menu to refresh the current tab, including the start page.
 - Bookmarks with folders, add to start page. Bookmark editor can also save a shortcut using the same name and URL.
 
 ## 4. Browser features
@@ -56,7 +57,7 @@ Create in the first commit and keep current:
 - Search engine choice, including custom URL.
 - Default browser support; open links and searches from other apps.
 - Setting "Allow links to open other apps", **off by default**. When off, block `intent://` and custom schemes and show a short notice.
-- Fullscreen video, file uploads, and camera, microphone and location prompts (per site, default deny until allowed).
+- Fullscreen video, file uploads, and camera, microphone and location prompts (per site, default deny until allowed). Retry denied Android runtime permissions when the feature is used again, and provide a visible App info > Permissions recovery action if Android denies or suppresses a prompt. Apply this to QR camera, site permissions, notifications and legacy storage. Notifications are optional for downloads and updates. Settings includes an App permissions entry.
 - Popup and redirect blocker that still allows user-initiated navigation.
 - HTTPS-first with fallback prompt. Never silently proceed past SSL errors.
 - Per-site switches: ad blocking off, dark content off, desktop mode.
@@ -73,7 +74,7 @@ Create in the first commit and keep current:
 - Default lists: `https://easylist.to/easylist/easylist.txt`, `https://filters.adtidy.org/extension/ublock/filters/2.txt`, `https://filters.adtidy.org/extension/ublock/filters/11.txt`, `https://ublockorigin.github.io/uAssets/filters/filters.min.txt`. Migrate existing installs from EasyPrivacy, preserve custom lists and remove duplicates. User can add, toggle, update and remove filter URLs, including GitHub `.txt` links (convert `blob` URLs to raw).
 - Fast indexed matching off the main thread with regex compilation on first match attempt, cached compiled form, manual updates and optional launch/periodic updates (off by default), keep the last good copy on failure. Rebuild the index only when filter data changes after the initial load. Download initial rules for new lists even when auto updates are disabled. Apply cosmetic styles when a page becomes visible and insert about 100 selectors per CSS rule, with individual fallback and duplicate-application protection.
 - Intercept both page and service worker requests. Show a blocked count.
-- Manual element blocker like Brave: "Block element" mode, tap to highlight, widen or narrow selection, preview, confirm. Saved per site, with a list to undo.
+- Manual element blocker like Brave: "Block element" mode, tap to highlight, widen or narrow selection, preview, confirm. A three-line handle at the right of the controls moves the bar between top and bottom to expose obscured elements. Saved per site, with a list to undo.
 
 ## 6. Media grabber (most important, do it well)
 
