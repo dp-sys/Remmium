@@ -43,11 +43,20 @@ fun MainActivity.grid(title: String, actions: List<Pair<String, () -> Unit>>) {
     val header = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
     header.addView(Ui.text(this, title, 14f).apply { setTypeface(null, android.graphics.Typeface.BOLD); setPadding(dips(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
     val profile = Profiles(this).get(ProfileStorage.id(this))
-    header.addView(profileIcon(profile, 32).apply { setOnClickListener { dialog.dismiss(); switchProfiles() } })
-    header.addView(Ui.text(this, profile.name, 14f).apply {
-        setPadding(dips(6), 0, dips(6), 0)
+    header.addView(LinearLayout(this).apply {
+        gravity = android.view.Gravity.CENTER_VERTICAL
+        minimumHeight = dips(44)
+        setPadding(dips(8), 0, dips(8), 0)
+        background = Ui.ripple(this@grid)
+        addView(profileIcon(profile, 32))
+        addView(Ui.text(this@grid, profile.name, 14f).apply {
+            setPadding(dips(8), 0, 0, 0)
+            maxWidth = dips(120)
+            setSingleLine()
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
         setOnClickListener { dialog.dismiss(); switchProfiles() }
-    })
+    }, LinearLayout.LayoutParams(-2, -2))
     header.addView(Ui.iconButton(this, R.drawable.ic_edit, "Customize menu") {
         dialog.dismiss()
         MenuOrder.edit(this, ordered.map { it.first }) { menu() }

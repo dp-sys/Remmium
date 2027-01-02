@@ -70,7 +70,7 @@ Create in the first commit and keep current:
 
 ## 4a. Profiles
 
-- Main retains existing storage and starts as default. Full-screen startup chooser with icons, names, add tile and a checked-by-default Show at startup toggle. External links use the chosen or default profile after PIN authentication.
+- Main retains existing storage and starts as default. Full-screen startup chooser with a centered, scrollable four-column grid, centered partial rows, aligned icons/names and add tile, and a checked-by-default Show at startup toggle at the bottom. External links use the chosen or default profile after PIN authentication.
 - Create/edit names up to eight characters, color with hue/random controls or a private 128 px image from the picker. Optional matching four-digit PIN. Use salted PBKDF2, persistent exponential retry delay after five failures, relock after 60 seconds backgrounded and secure windows/recents.
 - Settings manages profiles, default and chooser; PIN changes/removal require the old PIN. Removal requires confirmation and the profile or default PIN if configured. Main, active and default profiles cannot be removed.
 - Profile-specific WebView suffix, prefs, databases, files, cache and task state; bootstrap in a separate lightweight chooser process and restart browser/private processes on switch. Cancel old jobs/notifications, restore selected tabs, close private sessions. Share URL-keyed filter files. Disable web autofill when multiple profiles exist; require supported WebView directory isolation.

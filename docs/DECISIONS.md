@@ -62,3 +62,5 @@
 
 - 1.4.0 keeps Main storage names and WebView directory intact; additional profiles use UUID-prefixed preferences/databases and folders, and suffix-based WebView isolation. A lightweight chooser process cancels old work and restarts the browser/private processes, with an atomic locked registry and profile-tagged saved task state/jobs.
 - PINs use 120,000-round PBKDF2-HMAC-SHA256 with random salts, a 30-second delay after five failures doubling thereafter (capped at 16 doublings), and secure windows. Shared filter cache uses URL hashes and file modification times; public exported download files remain user-owned.
+
+- 1.4.1 centers the profile chooser in a fill-viewport scroll area with four equal column slots, centers partial rows and aligns the Add tile with profile icons. Management rows, icon editing, PIN fields and the menu profile control use consistent spacing.

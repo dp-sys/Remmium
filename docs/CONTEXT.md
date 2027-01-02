@@ -3,7 +3,7 @@
 Single Kotlin Android application (com.remmium), system WebView, platform Views and ViewBinding.
 
 - app/build.gradle: SDK, dependencies and signing.
-- Profiles.kt, ProfileActivity.kt and EntryActivity.kt: atomic cross-process profile registry, salted PIN and backoff, chooser and management, isolated storage names/directories and WebView suffixes, external intent routing, browser/private process restart. Main uses original storage; filters remain shared.
+- Profiles.kt, ProfileActivity.kt and EntryActivity.kt: atomic cross-process profile registry, salted PIN and backoff, centered four-column chooser and management, isolated storage names/directories and WebView suffixes, external intent routing, browser/private process restart. Main uses original storage; filters remain shared.
 - MainActivity.kt, TabSets.kt, BrowserNavigation.kt: native browser UI, mode-specific tabs, intents, navigation and fullscreen. TaskTabs.kt encrypts private tab/session recovery in Android saved activity state, scoped to the existing recent-apps task. Normal tabs and the ten most recent closed tabs use stable IDs. Fresh launch opens a new blank tab; profile switch restores the selected tab; saved/renderer-reclaimed entries create WebViews only on selection.
 - BrowserTab.kt and DownloadOrigins.kt: WebView settings, HTTPS-first navigation, original link/source-page tracking across redirects.
 - BrowserWebView.kt: per-tab WebView and private IME flag.

@@ -210,3 +210,8 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Verify PIN changes/removal need old PIN, five incorrect attempts trigger persistent doubling delay, background 59/61 seconds, screenshot/recents protection, protected QR and dialogs, protected external links and task recreation — untested
 - Check deletion confirmation and either PIN if configured, restrictions on Main/default/active, private storage removal and public file retention; verify unsupported WebView disables profile creation — untested
 - Upgrade custom menu order containing Settings; profile switch header and Exit | Settings | Close footer; confirm earlier tabs remain lazy on fresh start — untested
+
+## 1.4.1 profile layout
+
+- Open the chooser with one through nine profiles, including the Add tile. Verify centered four-column rows, centered partial rows and names, equal icon sizes, vertical centering, startup checkbox at the bottom, and scrolling in landscape or large font sizes — untested
+- Verify profile manager row spacing, default label, centered edit preview, Random slider position, equal-width image/color actions, centered and spaced PIN fields, and menu header profile alignment — untested

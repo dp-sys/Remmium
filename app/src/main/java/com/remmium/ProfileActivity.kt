@@ -19,13 +19,17 @@ import android.view.WindowManager
 import android.widget.*
 import android.text.InputFilter
 import android.text.InputType
+import android.text.TextUtils
+import android.view.View
 import java.io.File
 import java.util.UUID
 
 internal fun Activity.profilePin(id: String, success: () -> Unit, cancel: () -> Unit = {}) {
     val profiles = Profiles(this)
     if (!profiles.get(id).protected) { success(); return }
-    val input = EditText(this).apply {
+    val input = Ui.field(this, "4-digit PIN").apply {
+        gravity = Gravity.CENTER
+        setSingleLine()
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         filters = arrayOf(InputFilter.LengthFilter(4))
         importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
@@ -77,41 +81,93 @@ class ProfileActivity : Activity() {
     }
 
     private fun render() {
-        val root = Ui.column(this, 16)
+        val root = Ui.column(this)
         panel = Ui.column(this, 12)
-        root.addView(Ui.text(this, if (management) "Profiles" else "Choose profile", 24f))
-        root.addView(Ui.scroll(this, panel), LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(CheckBox(this).apply {
+        if (management) {
+            root.addView(Ui.text(this, "Profiles", 24f).apply {
+                setPadding(dips(20), dips(12), dips(20), dips(8))
+            })
+            renderManagement()
+        } else {
+            panel.gravity = Gravity.CENTER
+            panel.addView(Ui.text(this, "Choose profile", 24f).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dips(12), 0, dips(20))
+            }, LinearLayout.LayoutParams(-1, -2))
+            renderChooser()
+        }
+        root.addView(Ui.scroll(this, panel).apply {
+            isFillViewport = !management
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        val footer = Ui.column(this, 8).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        footer.addView(CheckBox(this).apply {
             text = "Show at startup"; isChecked = profiles.showStartup
+            minHeight = dips(48)
+            setPadding(dips(8), 0, dips(8), 0)
             setOnCheckedChangeListener { _, checked -> profiles.showStartup = checked }
-        })
-        if (switching || management) root.addView(Ui.button(this, "Close") { finish() })
+        }, LinearLayout.LayoutParams(-2, -2))
+        if (switching || management) footer.addView(Ui.button(this, "Close") { finish() },
+            LinearLayout.LayoutParams(-1, -2))
+        root.addView(footer)
         setContentView(root)
         Ui.insets(root)
-        val items = profiles.all
-        if (management) items.forEach { profile ->
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            row.addView(profileIcon(profile))
-            row.addView(Ui.text(this, profile.name + if (profile.id == profiles.default) " (default)" else "", 16f),
-                LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(Ui.button(this, "Edit") { editOptions(profile.id) })
-            panel.addView(row)
-        } else {
-            (items.map<BrowserProfile, BrowserProfile?> { it } + listOf(null)).chunked(3).forEach { group ->
-                val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
-                group.forEach { profile ->
-                    row.addView(Ui.column(this, 10).apply {
-                        gravity = Gravity.CENTER
-                        if (profile != null) addView(profileIcon(profile, 64))
-                        else addView(Ui.text(this@ProfileActivity, "+", 48f))
-                        addView(Ui.text(this@ProfileActivity, profile?.name ?: "Add", 16f))
-                        setOnClickListener { if (profile == null) addProfile() else choose(profile.id) }
-                    }, LinearLayout.LayoutParams(0, -2, 1f))
-                }
-                panel.addView(row)
+    }
+
+    private fun renderChooser() {
+        (profiles.all.map<BrowserProfile, BrowserProfile?> { it } + listOf(null)).chunked(4).forEach { group ->
+            val row = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
+                weightSum = 4f
             }
+            group.forEach { profile ->
+                val tile = Ui.column(this).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(dips(3), dips(8), dips(3), dips(8))
+                    background = Ui.ripple(this@ProfileActivity)
+                    val icon = if (profile != null) profileIcon(profile, 56) else FrameLayout(this@ProfileActivity).apply {
+                        background = Ui.rounded(this@ProfileActivity, uiColor(R.attr.uiMuted), 28)
+                        addView(Ui.icon(this@ProfileActivity, R.drawable.ic_plus, uiColor(R.attr.uiAccent)),
+                            FrameLayout.LayoutParams(dips(28), dips(28), Gravity.CENTER))
+                    }
+                    icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    addView(icon, LinearLayout.LayoutParams(dips(56), dips(56)))
+                    addView(Ui.text(this@ProfileActivity, profile?.name ?: "Add", 14f).apply {
+                        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                        minLines = 2; maxLines = 2
+                        ellipsize = TextUtils.TruncateAt.END
+                        setPadding(0, dips(8), 0, 0)
+                    }, LinearLayout.LayoutParams(-1, -2))
+                    setOnClickListener { if (profile == null) addProfile() else choose(profile.id) }
+                }
+                row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            panel.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
-        if (management) panel.addView(Ui.button(this, "Add profile") { addProfile() })
+    }
+
+    private fun renderManagement() {
+        profiles.all.forEach { profile ->
+            val row = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dips(68)
+                setPadding(dips(8), dips(6), dips(8), dips(6))
+            }
+            row.addView(profileIcon(profile))
+            row.addView(Ui.column(this).apply {
+                setPadding(dips(12), 0, dips(8), 0)
+                addView(Ui.text(this@ProfileActivity, profile.name, 16f).apply {
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+                if (profile.id == profiles.default) addView(Ui.text(this@ProfileActivity, "Default", 12f,
+                    uiColor(R.attr.uiSecondary)))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Ui.button(this, "Edit") { editOptions(profile.id) })
+            panel.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+        panel.addView(Ui.button(this, "Add profile") { addProfile() }, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dips(8)
+        })
     }
 
     private fun addProfile() {
@@ -167,14 +223,20 @@ class ProfileActivity : Activity() {
         val body = Ui.column(this, 16)
         val name = Ui.field(this, "Name").apply { filters = arrayOf(InputFilter.LengthFilter(8)); setText(profile.name); setSingleLine() }
         val preview = profileIcon(profile, 72)
-        body.addView(name); body.addView(preview)
+        body.addView(name, LinearLayout.LayoutParams(-1, -2))
+        body.addView(preview, LinearLayout.LayoutParams(dips(72), dips(72)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dips(16); bottomMargin = dips(16)
+        })
         fun refresh() {
             preview.background = Ui.rounded(this, color, 36)
             if (useImage) preview.setImageBitmap(image ?: BitmapFactory.decodeFile(profiles.icon(profile.id).path))
             else preview.setImageDrawable(null)
         }
-        body.addView(SeekBar(this).apply {
+        body.addView(Ui.text(this, "Hue", 14f, uiColor(R.attr.uiSecondary)))
+        val hue = SeekBar(this).apply {
             max = 359
+            minHeight = dips(48)
             val hsv = FloatArray(3); Color.colorToHSV(color, hsv); progress = hsv[0].toInt()
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, user: Boolean) {
@@ -183,12 +245,19 @@ class ProfileActivity : Activity() {
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
                 override fun onStopTrackingTouch(bar: SeekBar?) {}
             })
-        })
-        body.addView(Ui.button(this, "Random") { color = randomColor(); useImage = false; refresh() })
-        body.addView(Ui.button(this, "Choose image") {
+        }
+        body.addView(hue, LinearLayout.LayoutParams(-1, -2))
+        val actions = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        actions.addView(Ui.button(this, "Random") {
+            color = randomColor(); useImage = false
+            val hsv = FloatArray(3); Color.colorToHSV(color, hsv); hue.progress = hsv[0].toInt()
+            refresh()
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dips(4) })
+        actions.addView(Ui.button(this, "Choose image") {
             picked = { image = it; useImage = true; refresh() }
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), 1)
-        })
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dips(4) })
+        body.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dips(8) })
         val dialog = secureAlert().setTitle(if (creating) "Create profile" else "Edit profile")
             .setView(body).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
         dialog.show()
@@ -210,12 +279,14 @@ class ProfileActivity : Activity() {
 
     private fun setPin(profile: BrowserProfile, optional: Boolean, done: () -> Unit) {
         val body = Ui.column(this, 16)
-        fun field(hint: String) = EditText(this).apply {
-            this.hint = hint; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        fun field(hint: String) = Ui.field(this, hint).apply {
+            gravity = Gravity.CENTER
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             filters = arrayOf(InputFilter.LengthFilter(4))
             importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
             imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-            body.addView(this)
+            body.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dips(12) })
         }
         val first = field("4-digit PIN")
         val second = field("Repeat PIN")

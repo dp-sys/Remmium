@@ -10,6 +10,12 @@
 - [x] 8. Release
 
 ## Now
+1.4.1 (versionCode 33) centers the startup/switch profile grid in four columns with centered partial rows and aligned names, and improves manager, editor, PIN and menu spacing. Debug and signed release builds passed; release has no lib/ entries. Device layout remains untested.
+
+- dist/Remmium-1.4.1-release.apk: 1,385,910 bytes (+828 vs 1.4.0).
+- dist/Remmium-1.4.1-debug.apk: 4,184,542 bytes.
+
+### Profile implementation
 1.4.0 (versionCode 32) adds isolated browser profiles, startup chooser, PIN access, profile management and profile-aware menu, tab and transfer behavior. Main retains existing storage. Debug and signed release builds passed. Release has no lib/ entries and remains below 8 MB. Device behavior is untested.
 
 - dist/Remmium-1.4.0-release.apk: 1,385,082 bytes (+15,728 vs main 1.3.2).
@@ -26,7 +32,7 @@ Debug and signed release builds succeeded. Release certificate matches 1.3.1, th
 GitHub release tag: 1.3.2. Release asset: Remmium-1.3.2-release.apk (package com.remmium, versionName 1.3.2, versionCode 31).
 
 ## Next
-Manually verify the 1.4.0 profile checklist in docs/TESTING.md using an upgrade from 1.3.2 and a fresh installation.
+Manually verify the 1.4.1 layout and 1.4.0 profile checklists in docs/TESTING.md using an upgrade from 1.3.2 and a fresh installation.
 
 Install the signed 1.3.2 release and check repeated camera/notification denials, App info recovery, all shortcut sort modes and persistence, element controls top/bottom and Menu hold-to-refresh. Device testing belongs to the user.
 

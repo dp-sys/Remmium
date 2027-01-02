@@ -42,7 +42,7 @@ Android 8.0+ · Small universal APK · No native libraries
 
 ## Profiles
 
-- Existing installations retain browser data in Main. Create profiles from the startup chooser or Settings > Profiles, with a name of up to eight characters, color or 128 px image, and optional four-digit PIN.
+- The startup chooser centers profiles in rows of up to four icons, with centered names and an Add tile. Existing installations retain browser data in Main. Create profiles from the startup chooser or Settings > Profiles, with a name of up to eight characters, color or 128 px image, and optional four-digit PIN.
 - Each profile has its own web sessions, tabs, history, library, settings, permissions, filters and download list. Filter files are shared. Choose a default profile and whether to show the chooser at startup.
 - Tap the profile icon/name in the menu to switch. Switching restarts the browser processes and restores the chosen profile's selected normal tab. PIN-protected profiles relock after 60 seconds in the background and block screenshots and Recent Apps previews.
 - Adding profiles requires a WebView that supports separate data directories. Web page autofill is disabled when multiple profiles exist.
