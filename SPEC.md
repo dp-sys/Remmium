@@ -11,6 +11,7 @@ You are building **Remmium**, a lightweight Android browser on the system WebVie
 - **I am the tester.** Don't write tests, test servers or test scripts, and don't try to test features. Only compile, and fix build errors.
 - After each task: build and update docs. Commit and push after the user releases the current explicit no-commit/no-push hold. Never commit a broken build.
 - No GitHub Actions or other CI. Build locally.
+- Keep one next-patch version name and versionCode throughout an unreleased feature branch, based on the last published release. Change them only for a new release cycle after the user explicitly authorizes merging and publishing. Preserve compatibility with already-built branch APKs.
 
 ## 1. Handoff docs (mandatory, so any AI can continue)
 

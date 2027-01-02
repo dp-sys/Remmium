@@ -201,7 +201,7 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Use Block element with an obscured element near the bottom and top of a page. Toggle the three-line handle between top and bottom, complete Widen/Narrow/Preview/Block or Cancel, and confirm Blocked elements undo still works — untested
 - Hold Menu on a loaded web page, an actively loading page and the start page; verify the current tab refreshes and a normal tap still opens the menu — untested
 
-## 1.4.0 profiles
+## 1.3.3 profiles
 
 - Upgrade 1.3.2 with cookies, logins, tabs, history, searches, bookmarks/folders, shortcuts, permissions, blocked elements, filter settings, downloads and custom settings; verify Main keeps every record in place — untested
 - Create, rename and edit Main/other profiles with eight-character names, color slider/random, image picker/crop and optional PIN; check startup checkbox/default and external HTTP/search intents — untested
@@ -211,7 +211,7 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Check deletion confirmation and either PIN if configured, restrictions on Main/default/active, private storage removal and public file retention; verify unsupported WebView disables profile creation — untested
 - Upgrade custom menu order containing Settings; profile switch header and Exit | Settings | Close footer; confirm earlier tabs remain lazy on fresh start — untested
 
-## 1.4.1 profile layout
+## 1.3.3 profile layout
 
 - Open the chooser with one through nine profiles, including the Add tile. Verify centered four-column rows, centered partial rows and names, equal icon sizes, vertical centering, startup checkbox at the bottom, and scrolling in landscape or large font sizes — untested
 - Verify profile manager row spacing, default label, centered edit preview, Random slider position, equal-width image/color actions, centered and spaced PIN fields, and menu header profile alignment — untested
