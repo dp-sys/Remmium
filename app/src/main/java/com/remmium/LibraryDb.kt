@@ -11,7 +11,7 @@ import java.util.concurrent.Executors
 
 data class LibraryEntry(val id: Long, val kind: String, val title: String, val url: String, val folder: String, val time: Long, val shortcutPosition: Int = 0)
 
-class LibraryDb(private val context: Context) : SQLiteOpenHelper(context, "library.db", null, 3) {
+class LibraryDb(private val context: Context) : SQLiteOpenHelper(context, ProfileStorage.name(context, "library.db"), null, 3) {
     private val writer = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 

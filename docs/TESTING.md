@@ -183,7 +183,7 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Change a switch and Cancel, then reopen Settings to confirm the saved value was retained — untested
 ## 1.3.0 tab, download and history improvements
 
-- Open several normal and private tabs; fresh launch selects one blank normal tab, older entries load only when selected, repeated launches discard unused blanks, external links use the fresh tab — untested
+- Open several normal and private tabs; fresh launch selects one blank normal tab, older entries load only when selected, repeated launches retain earlier tabs, external links use the fresh tab — untested
 - Switch apps, rotate, and restore a reclaimed task; selected tab/mode and normal Back history survive. Close and reopen up to ten normal tabs, and clear browsing data to remove saved histories and closed tabs. Confirm private closures never appear — untested
 - Compare blocked requests and element hiding on slow-loading pages, including invalid selectors and per-site edits — untested
 - Pause and resume a parallel file download, force app restart during a range, change thread count, resume a legacy partial, and verify the final file, storage usage and single-connection fallback — untested
@@ -200,3 +200,13 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Export and restore Settings and Shortcuts separately and together; confirm chronological sorting, custom positions and previous shortcut backups remain usable — untested
 - Use Block element with an obscured element near the bottom and top of a page. Toggle the three-line handle between top and bottom, complete Widen/Narrow/Preview/Block or Cancel, and confirm Blocked elements undo still works — untested
 - Hold Menu on a loaded web page, an actively loading page and the start page; verify the current tab refreshes and a normal tap still opens the menu — untested
+
+## 1.4.0 profiles
+
+- Upgrade 1.3.2 with cookies, logins, tabs, history, searches, bookmarks/folders, shortcuts, permissions, blocked elements, filter settings, downloads and custom settings; verify Main keeps every record in place — untested
+- Create, rename and edit Main/other profiles with eight-character names, color slider/random, image picker/crop and optional PIN; check startup checkbox/default and external HTTP/search intents — untested
+- Confirm separate logins, cookies, site storage, WebView cache, permissions, history, searches/suggestions, normal and closed tabs, selected tab, settings, favicons, downloads and filters; verify shared filter cache and disabled page autofill — untested
+- Switch repeatedly during playback, downloads, filter updates and incognito; verify old notifications/jobs end, downloads recover on return, selected tabs restore, private tabs close, task state cannot cross profiles — untested
+- Verify PIN changes/removal need old PIN, five incorrect attempts trigger persistent doubling delay, background 59/61 seconds, screenshot/recents protection, protected QR and dialogs, protected external links and task recreation — untested
+- Check deletion confirmation and either PIN if configured, restrictions on Main/default/active, private storage removal and public file retention; verify unsupported WebView disables profile creation — untested
+- Upgrade custom menu order containing Settings; profile switch header and Exit | Settings | Close footer; confirm earlier tabs remain lazy on fresh start — untested

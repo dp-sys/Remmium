@@ -46,7 +46,7 @@ data class TransferSpec(val name: String, val resource: MediaResource, val repre
 data class DownloadRecord(val id: Long, val spec: TransferSpec, val state: String, val done: Long, val total: Long,
     val validator: String, val result: List<String>, val reason: String)
 
-class DownloadDb(context: Context) : SQLiteOpenHelper(context, "downloads.db", null, 1) {
+class DownloadDb(context: Context) : SQLiteOpenHelper(context, ProfileStorage.name(context, "downloads.db"), null, 1) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE downloads (id INTEGER PRIMARY KEY AUTOINCREMENT, spec TEXT NOT NULL, state TEXT NOT NULL, done INTEGER DEFAULT 0, total INTEGER DEFAULT -1, validator TEXT DEFAULT '', result TEXT DEFAULT '[]', reason TEXT DEFAULT '')")
     }

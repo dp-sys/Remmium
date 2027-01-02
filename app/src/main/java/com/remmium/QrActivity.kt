@@ -26,12 +26,17 @@ class QrActivity : Activity(), SurfaceHolder.Callback {
     private var camera: Camera? = null
     private var ready = false
     private var resolved = false
+    private var pausedAt = 0L
     private val busy = AtomicBoolean(false)
     private val worker = Executors.newSingleThreadExecutor()
 
     override fun onCreate(state: Bundle?) {
         setTheme(R.style.AppThemeDark)
         super.onCreate(state)
+        if (Profiles(this).get(ProfileStorage.id(this)).protected) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
+        }
         surface = SurfaceView(this)
         val root = FrameLayout(this).apply { addView(surface, FrameLayout.LayoutParams(-1, -1)) }
         root.addView(Ui.column(this, 16).apply {
@@ -52,8 +57,12 @@ class QrActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceCreated(holder: SurfaceHolder) { ready = true; startCamera() }
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
     override fun surfaceDestroyed(holder: SurfaceHolder) { ready = false; stopCamera() }
-    override fun onResume() { super.onResume(); startCamera() }
-    override fun onPause() { stopCamera(); super.onPause() }
+    override fun onResume() {
+        super.onResume()
+        if (pausedAt > 0 && android.os.SystemClock.elapsedRealtime() - pausedAt >= 60_000 && Profiles(this).get(ProfileStorage.id(this)).protected) finish()
+        else startCamera()
+    }
+    override fun onPause() { pausedAt = android.os.SystemClock.elapsedRealtime(); stopCamera(); super.onPause() }
     override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grants)
@@ -122,7 +131,12 @@ class QrActivity : Activity(), SurfaceHolder.Callback {
     private fun showResult(text: String) {
         resolved = true
         stopCamera()
-        AlertDialog.Builder(this).setTitle("QR result").setMessage(text.take(8000))
+        object : AlertDialog.Builder(this) {
+            override fun create(): AlertDialog = super.create().also { dialog ->
+                if (Profiles(this@QrActivity).get(ProfileStorage.id(this@QrActivity)).protected) dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            override fun show(): AlertDialog = create().apply { show() }
+        }.setTitle("QR result").setMessage(text.take(8000))
             .setNegativeButton("Cancel") { _, _ -> finish() }
             .setNeutralButton("Copy") { _, _ ->
                 (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)

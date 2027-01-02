@@ -21,7 +21,7 @@ object ShortcutIcons {
         MessageDigest.getInstance("SHA-256").digest(host.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 
-    private fun directory(context: Context) = File(context.cacheDir, "shortcut-icons")
+    private fun directory(context: Context) = File(ProfileStorage.directory(context, context.cacheDir), "shortcut-icons")
 
     fun get(context: Context, url: String): Bitmap? {
         val key = key(url) ?: return null

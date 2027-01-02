@@ -40,6 +40,13 @@ Android 8.0+ · Small universal APK · No native libraries
 - Both search fields offer matching normal history, recent searches, bookmarks, shortcuts and optional live Google suggestions. The selected search engine handles submitted searches.
 - Fullscreen video, file uploads, per-site camera/microphone/location prompts, HTTPS-first fallback confirmation and default-browser support.
 
+## Profiles
+
+- Existing installations retain browser data in Main. Create profiles from the startup chooser or Settings > Profiles, with a name of up to eight characters, color or 128 px image, and optional four-digit PIN.
+- Each profile has its own web sessions, tabs, history, library, settings, permissions, filters and download list. Filter files are shared. Choose a default profile and whether to show the chooser at startup.
+- Tap the profile icon/name in the menu to switch. Switching restarts the browser processes and restores the chosen profile's selected normal tab. PIN-protected profiles relock after 60 seconds in the background and block screenshots and Recent Apps previews.
+- Adding profiles requires a WebView that supports separate data directories. Web page autofill is disabled when multiple profiles exist.
+
 ## 🏠 Home shortcuts
 
 - Four-column shortcut grid with circular site icons or colored initials. Tap **+** to add, tap a shortcut to open, or hold it to edit/remove. Bookmark folders and the bookmark editor can also add shortcuts.
@@ -65,13 +72,12 @@ Android 8.0+ · Small universal APK · No native libraries
 | 🚫 Block element | Tap an element, Widen/Narrow the selection, Preview, Block or Cancel. Tap the **☰** handle beside Cancel to move controls between the top and bottom of the page. |
 | 🧱 Blocked elements | View and undo saved element rules for the current site. |
 | 🖥️ Desktop | Toggle desktop mode for the current site. |
-| ⚙️ Settings | Personalize appearance, privacy, downloads, browser permissions and backup. |
 | 🧹 Clear data | Select browsing data to clear and a history time range. |
 | 🛡️ Filters | Manage ad-block filter lists and updates. |
 | 🎬 Media | Open the media picker for detected playback/request sources. |
 | 📑 New tab | Open a new tab in the current mode. |
 | ↩️ Reopen closed tab | Reopen up to ten recently closed normal tabs, including Back history where available. |
-| 🚪 Exit / Close | Exit the browser with normal tab restoration and background transfers; Close dismisses the menu. |
+| Exit / Settings / Close | Fixed footer for Exit, Settings and Close. |
 
 Menu layout is customizable from 1–3 rows and 3–5 columns (default 2 × 5). Long-press the Menu button itself to refresh.
 
@@ -79,6 +85,7 @@ Menu layout is customizable from 1–3 rows and 3–5 columns (default 2 × 5). 
 
 | Section | Options |
 | --- | --- |
+| Profiles | Add, edit, remove, PIN, default profile and startup chooser. |
 | 🎨 Appearance | Theme (Follow system, Light, Dark), Dark web content (shown with Dark), 13 launcher icons, menu rows/cols, default zoom 50–150% with reset to 100%. |
 | 🔎 General | Google, DuckDuckGo, Bing, Brave or custom search URL; Google suggestions (Normal, default on); Google suggestions (Incognito, default off); Media grabber and Request sites in English (default on). |
 | 🔒 Privacy | Allow links to open other apps (default off); Ad blocking and Block popups and automatic redirects (default on); Keep history for 30 days, 90 days (default), 1 year or Forever. Existing installations confirm their retention limit before first cleanup. |

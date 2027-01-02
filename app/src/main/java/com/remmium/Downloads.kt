@@ -113,14 +113,15 @@ object Downloads {
             val scheduler = context.getSystemService(JobScheduler::class.java)
             if (scheduler.getPendingJob(JOB_ID) != null || queueRunning) return
             val job = JobInfo.Builder(JOB_ID, ComponentName(context, TransferJobService::class.java))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setUserInitiated(true).build()
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setUserInitiated(true)
+                .setExtras(android.os.PersistableBundle().apply { putString("profile", ProfileStorage.id(context)) }).build()
             runCatching {
                 check(scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS)
             }.onFailure {
                 db.queued().forEach { db.state(it.id, "paused", "Open Downloads and resume while Remmium is visible") }
             }
         } else {
-            runCatching { context.startForegroundService(Intent(context, TransferService::class.java)) }
+            runCatching { context.startForegroundService(Intent(context, TransferService::class.java).putExtra("profile", ProfileStorage.id(context))) }
                 .onFailure { db.queued().forEach { db.state(it.id, "paused", "Open Downloads and resume") } }
         }
     }

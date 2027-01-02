@@ -110,7 +110,7 @@ class PageContextMenu(private val tab: BrowserTab) {
         }
         scope.launch {
             val result = withContext(Dispatchers.IO) { runCatching {
-                val folder = File(activity.cacheDir, "shared_images").apply { mkdirs() }
+                val folder = File(activity.cacheDir, if (ProfileStorage.id(activity) == "main") "shared_images" else "shared_images/profile_${ProfileStorage.id(activity)}").apply { mkdirs() }
                 folder.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 3_600_000 }?.forEach { it.delete() }
                 fun file(mime: String) = File(folder, UUID.randomUUID().toString() + "." + (MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "img"))
                 if (value.startsWith("data:image/")) {

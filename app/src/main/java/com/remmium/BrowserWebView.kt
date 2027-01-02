@@ -6,6 +6,7 @@ import android.view.inputmethod.InputConnection
 import android.webkit.WebView
 
 class BrowserWebView(context: Context, val privateTab: Boolean = false) : WebView(context) {
+    init { if (Profiles(context).all.size > 1) importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS }
     var lastTouch = 0L
         private set
     var touchX = 0f

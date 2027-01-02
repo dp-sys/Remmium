@@ -31,6 +31,8 @@ class SettingsUi(private val activity: MainActivity) {
             setSelection(index.coerceIn(items.indices)); panel.addView(this, LinearLayout.LayoutParams(-1, -2))
         }
         val themes = listOf("system", "light", "dark")
+        group("Profiles")
+        panel.addView(Ui.row(activity, "Manage profiles") { activity.switchProfiles(true) })
         group("Appearance")
         label("Theme")
         val theme = spinner(listOf("Follow system", "Light", "Dark"), themes.indexOf(store.text("theme", "system")))

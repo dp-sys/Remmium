@@ -20,7 +20,7 @@ object DownloadStorage {
     fun extension(resource: MediaResource): String = Uri.parse(resource.url).lastPathSegment?.substringAfterLast('.', "")
         ?.takeIf { it.matches(Regex("[a-zA-Z0-9]{1,8}")) } ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(resource.mime.substringBefore(';')) ?: "bin"
 
-    fun folder(context: Context, id: Long) = File(context.filesDir, "transfers/$id").apply { mkdirs() }
+    fun folder(context: Context, id: Long) = File(ProfileStorage.directory(context, context.filesDir), "transfers/$id").apply { mkdirs() }
     fun publish(context: Context, file: File, name: String, destination: Uri? = null, checkState: () -> Unit = {}): String {
         val display = safeName(name)
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(display.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"

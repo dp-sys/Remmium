@@ -26,10 +26,19 @@ object LauncherIcons {
         else -> false
     }
 
-    fun selected(context: Context): Int = (1..images.size).firstOrNull { enabled(context, it) } ?: 1
+    private fun installed(context: Context): Int = (1..images.size).firstOrNull { enabled(context, it) } ?: 1
+    fun selected(context: Context): Int = BrowserStore(context).prefs.getInt("profileLauncherIcon",
+        if (ProfileStorage.id(context) == "main") installed(context) else 1).coerceIn(1, images.size)
+    fun captureLegacy(context: Context) {
+        if (ProfileStorage.id(context) != "main") return
+        val prefs = BrowserStore(context).prefs
+        if (!prefs.contains("profileLauncherIcon")) prefs.edit().putInt("profileLauncherIcon", installed(context)).commit()
+    }
+    fun restore(context: Context) = set(context, selected(context))
 
     @Synchronized fun set(context: Context, number: Int) {
         require(number in 1..images.size)
+        BrowserStore(context).prefs.edit().putInt("profileLauncherIcon", number).commit()
         val pm = context.packageManager
         val previous = (1..images.size).filter { enabled(context, it) }
         if (previous == listOf(number)) return

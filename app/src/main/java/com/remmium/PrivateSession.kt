@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.webkit.*
 import androidx.webkit.Profile
 import androidx.webkit.ProfileStore
-import androidx.webkit.ProcessGlobalConfig
 import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -115,14 +114,13 @@ class PrivateSession(private val activity: MainActivity, retained: State? = null
 
 class PrivateActivity : MainActivity() {
     override val privateWindow = true
-    companion object { private var configured = false; private const val SUFFIX = "remmium_private" }
+    companion object { private var configured = false }
     override fun onCreate(savedInstanceState: Bundle?) {
         val restoring = TaskTabs.restore(this, savedInstanceState) != null || lastNonConfigurationInstance != null
         if (!configured) {
-            if (Build.VERSION.SDK_INT >= 28) WebView.setDataDirectorySuffix(SUFFIX)
-            else if (WebViewFeature.isStartupFeatureSupported(this, WebViewFeature.STARTUP_FEATURE_SET_DATA_DIRECTORY_SUFFIX))
-                ProcessGlobalConfig.apply(ProcessGlobalConfig().setDataDirectorySuffix(this, SUFFIX))
-            if (!restoring) File(applicationInfo.dataDir, "app_webview_$SUFFIX").deleteRecursively()
+            val suffix = ProfileStorage.privateSuffix(ProfileStorage.id(this))
+            if (!restoring) File(applicationInfo.dataDir, "app_webview_$suffix").deleteRecursively()
+            ProfileStorage.configure(this, true)
             configured = true
         } else if (!restoring) clearPrivateData()
         super.onCreate(savedInstanceState)

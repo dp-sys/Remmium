@@ -8,7 +8,7 @@ import android.webkit.WebBackForwardList
 import java.io.File
 
 internal class TabStateStore(context: Context) {
-    private val directory = File(context.noBackupFilesDir, "tab-states")
+    private val directory = File(ProfileStorage.directory(context, context.noBackupFilesDir), "tab-states")
     private fun file(id: String) = AtomicFile(File(directory, id))
     fun exists(id: String): Boolean {
         val target = file(id).baseFile

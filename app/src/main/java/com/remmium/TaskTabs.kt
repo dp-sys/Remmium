@@ -16,7 +16,7 @@ import javax.crypto.spec.GCMParameterSpec
 internal object TaskTabs {
     data class PrivateTabs(val urls: List<String>, val selected: Int, val active: Boolean, val session: PrivateSession.State)
 
-    private fun alias(activity: Activity) = "remmium-task-${activity.taskId}-${if (activity is PrivateActivity) "private" else "normal"}"
+    private fun alias(activity: Activity) = "remmium-task-${ProfileStorage.id(activity).takeUnless { it == "main" }?.plus("-").orEmpty()}${activity.taskId}-${if (activity is PrivateActivity) "private" else "normal"}"
     private fun keys() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     private fun key(activity: Activity, create: Boolean): SecretKey? {
         val name = alias(activity)

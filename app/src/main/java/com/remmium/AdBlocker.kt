@@ -49,7 +49,8 @@ object AdBlocker {
         val scheduler = context.getSystemService(JobScheduler::class.java)
         if (!autoUpdate()) { scheduler.cancel(813); return }
         val job = JobInfo.Builder(813, ComponentName(context, FilterUpdateJob::class.java))
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(PERIOD).build()
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(PERIOD)
+            .setExtras(android.os.PersistableBundle().apply { putString("profile", ProfileStorage.id(context)) }).build()
         if (scheduler.getPendingJob(813) == null) scheduler.schedule(job)
     }
 
@@ -95,7 +96,7 @@ object AdBlocker {
     suspend fun update(force: Boolean, missingOnly: Boolean = false): Int = withContext(Dispatchers.IO) {
         lock.withLock {
             var succeeded = 0
-            val targets = lists().filter { it.enabled && (force || !cache(it.url).exists() || !missingOnly && autoUpdate() && System.currentTimeMillis() - it.updated >= PERIOD) }
+            val targets = lists().filter { it.enabled && (force || !cache(it.url).exists() || !missingOnly && autoUpdate() && System.currentTimeMillis() - maxOf(it.updated, cache(it.url).lastModified()) >= PERIOD) }
             targets.forEach { filter ->
                 val result = runCatching {
                     val response = MediaHttp.client.newCall(MediaHttp.request(filter.url, emptyMap()).build()).execute()
@@ -154,6 +155,7 @@ object AdBlocker {
 class FilterUpdateJob : JobService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     override fun onStartJob(params: JobParameters): Boolean {
+        if (params.extras.getString("profile", "main") != ProfileStorage.id(this)) return false
         AdBlocker.init(this)
         if (!AdBlocker.autoUpdate()) return false
         scope.launch { AdBlocker.update(false); jobFinished(params, false) }

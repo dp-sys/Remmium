@@ -23,25 +23,26 @@ internal class IncognitoLock(private val activity: MainActivity) {
     private var leaving = false
     private val dialogs = WeakHashMap<Dialog, Unit>()
     @Suppress("DEPRECATION")
-    private fun prefs() = activity.getSharedPreferences("incognito_lock", Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
+    private fun prefs() = activity.getSharedPreferences(ProfileStorage.name(activity, "incognito_lock"), Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
     val enabled get() = prefs().getBoolean("enabled", false)
     val locked get() = enabled && !unlocked
 
     fun track(dialog: Dialog) {
-        if (!activity.hasPrivateSelection()) return
         dialogs[dialog] = Unit
-        if (enabled) dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (activity.profileProtected() || enabled && activity.hasPrivateSelection()) dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
+    internal fun dismissProfileDialogs() = dialogs.keys.toList().forEach { if (it.isShowing) it.dismiss() }
     private fun dismissPrivateDialogs() = dialogs.keys.toList().forEach { if (it.isShowing) it.cancel() }
 
     fun selected(privateMode: Boolean) {
         if (!privateMode) unlocked = false
         val protected = privateMode && enabled
-        if (protected) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (protected || activity.profileProtected()) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        if (Build.VERSION.SDK_INT >= 33) activity.setRecentsScreenshotEnabled(!protected)
-        activity.binding.root.visibility = if (protected && locked) View.INVISIBLE else View.VISIBLE
+        if (Build.VERSION.SDK_INT >= 33) activity.setRecentsScreenshotEnabled(!protected && !activity.profileProtected())
+        if (protected || activity.profileProtected()) dialogs.keys.toList().forEach { it.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        activity.binding.root.visibility = if (activity.profileNeedsUnlock() || protected && locked) View.INVISIBLE else View.VISIBLE
         if (protected && locked && activity.isForeground) activity.binding.root.post { requestIfLocked() }
     }
 

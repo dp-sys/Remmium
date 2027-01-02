@@ -65,7 +65,7 @@ internal object ReleaseClient {
         client.newCall(Request.Builder().url(release.url).header("User-Agent", "Remmium").build())
 
     fun download(context: Context, release: AppRelease, call: Call): String {
-        val temp = File.createTempFile("remmium-update-", ".apk", context.cacheDir)
+        val temp = File.createTempFile("remmium-update-", ".apk", ProfileStorage.directory(context, context.cacheDir))
         try {
             call.execute().use { response ->
                 if (!response.isSuccessful) throw IOException("Download returned HTTP ${response.code}")

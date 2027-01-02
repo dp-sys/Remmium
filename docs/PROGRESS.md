@@ -10,6 +10,12 @@
 - [x] 8. Release
 
 ## Now
+1.4.0 (versionCode 32) adds isolated browser profiles, startup chooser, PIN access, profile management and profile-aware menu, tab and transfer behavior. Main retains existing storage. Debug and signed release builds passed. Release has no lib/ entries and remains below 8 MB. Device behavior is untested.
+
+- dist/Remmium-1.4.0-release.apk: 1,385,082 bytes (+15,728 vs main 1.3.2).
+- dist/Remmium-1.4.0-debug.apk: 4,698,840 bytes (+547,450 vs main 1.3.2).
+
+### Previous release
 Remmium 1.3.2 (versionCode 31) adds Android permission denial guidance and App info access, home shortcut sorting (oldest first by default, newest first and custom drag order), movable element-blocking controls, long-press Menu refresh and a compact README inventory of menu, settings and browser features. The SQLite schema v3 migration preserves library records and adds a backed-up custom shortcut position.
 
 - dist/Remmium-1.3.2-release.apk — 1,369,354 bytes
@@ -20,9 +26,12 @@ Debug and signed release builds succeeded. Release certificate matches 1.3.1, th
 GitHub release tag: 1.3.2. Release asset: Remmium-1.3.2-release.apk (package com.remmium, versionName 1.3.2, versionCode 31).
 
 ## Next
+Manually verify the 1.4.0 profile checklist in docs/TESTING.md using an upgrade from 1.3.2 and a fresh installation.
+
 Install the signed 1.3.2 release and check repeated camera/notification denials, App info recovery, all shortcut sort modes and persistence, element controls top/bottom and Menu hold-to-refresh. Device testing belongs to the user.
 
 ## Known bugs
+Profile switch cancels transfer jobs and restarts processes; transfers recover when that profile next opens. WebView may defer deletion of temporary in-process incognito profiles until that profile is opened again. Public downloaded files are retained during profile deletion. PIN lock uses activity background time, including extended visits to other activities. Profile lifecycle and isolation require phone verification.
 User reported QR scanning silently closes after Android denies camera access repeatedly in 1.3.1. The 1.3.2 scanner shows permission recovery guidance whenever the request is denied, including suppressed prompts; retry the feature or grant the permission using App info. Site and download runtime denial paths also provide guidance. Device verification pending.
 Live Google suggestions depend on Google's unofficial autocomplete endpoint. Local suggestions remain available if it is unavailable.
 User reported resume incorrectly prompts for original link in 1.1.3. Read-only logs from the user's connected emulator showed native HTTP 403 followed by WebView HTTP 200 for the MP4; transfer completion remains unverified. No device feature tests or test scripts were run during development.

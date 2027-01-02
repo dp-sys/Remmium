@@ -12,6 +12,7 @@ class TransferJobService : JobService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var task: Job? = null
     override fun onStartJob(params: JobParameters): Boolean {
+        if (params.extras.getString("profile", "main") != ProfileStorage.id(this)) return false
         Downloads.init(this)
         if (android.os.Build.VERSION.SDK_INT >= 34) {
             setNotification(params, Downloads.NOTIFICATION_ID, Downloads.notification(), JOB_END_NOTIFICATION_POLICY_REMOVE)
@@ -23,6 +24,7 @@ class TransferJobService : JobService() {
         return true
     }
     override fun onStopJob(params: JobParameters): Boolean {
+        if (task == null) return false
         Downloads.interrupt(DownloadNetwork.offline(this) || android.os.Build.VERSION.SDK_INT >= 31 && params.stopReason == JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY)
         task?.cancel()
         return Downloads.db.queued().isNotEmpty()
@@ -34,6 +36,7 @@ class TransferService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var task: Job? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.getStringExtra("profile") != ProfileStorage.id(this)) { stopSelf(); return START_NOT_STICKY }
         Downloads.init(this)
         startForeground(Downloads.NOTIFICATION_ID, Downloads.notification())
         if (task?.isActive != true) task = scope.launch {
@@ -41,8 +44,8 @@ class TransferService : Service() {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
     override fun onBind(intent: Intent?): IBinder? = null
-    override fun onDestroy() { Downloads.interrupt(); scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { if (task != null) Downloads.interrupt(); scope.cancel(); super.onDestroy() }
 }

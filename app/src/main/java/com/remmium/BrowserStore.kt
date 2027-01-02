@@ -9,7 +9,7 @@ data class SavedTab(val id: String, val url: String, val title: String, val visi
 
 class BrowserStore(context: Context) {
     @Suppress("DEPRECATION")
-    val prefs = context.getSharedPreferences("browser", Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
+    val prefs = context.getSharedPreferences(ProfileStorage.name(context, "browser"), Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
     fun text(key: String, default: String = "") = prefs.getString(key, default) ?: default
     fun flag(key: String, default: Boolean = false) = prefs.getBoolean(key, default)
     fun put(key: String, value: String) = prefs.edit().putString(key, value).apply()
@@ -34,7 +34,7 @@ class BrowserStore(context: Context) {
 
     fun save(tabs: List<SavedTab>, selected: Int, closed: List<SavedTab>) {
         prefs.edit().putString("tabs", encodeTabs(tabs)).putInt("selected", selected)
-            .putString("closedTabs", encodeTabs(closed)).apply()
+            .putString("closedTabs", encodeTabs(closed)).commit()
     }
 
     val selected get() = prefs.getInt("selected", 0)

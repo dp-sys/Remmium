@@ -12,7 +12,7 @@ object RuleCache {
     private fun DataInputStream.constraint() = DomainConstraint(strings(), strings())
 
     fun write(file: File, rules: CompiledRules) {
-        val temp = File(file.parentFile, file.name + ".tmp")
+        val temp = File(file.parentFile, file.name + ".${android.os.Process.myPid()}.tmp")
         DataOutputStream(BufferedOutputStream(temp.outputStream())).use { output ->
             output.writeInt(VERSION); output.writeInt(rules.network.size)
             rules.network.forEach { rule ->

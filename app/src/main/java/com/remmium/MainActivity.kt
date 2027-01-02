@@ -56,6 +56,7 @@ open class MainActivity : Activity() {
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
+        LauncherIcons.captureLegacy(newBase)
         val night = when (BrowserStore(newBase).text("theme", "system")) {
             "dark" -> Configuration.UI_MODE_NIGHT_YES
             "light" -> Configuration.UI_MODE_NIGHT_NO
@@ -64,14 +65,47 @@ open class MainActivity : Activity() {
         applyOverrideConfiguration(Configuration().apply { uiMode = night })
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+    private var backgroundAt = 0L
+    private var profileLocked = false
+    private var profilePrompt = false
+    private var pendingProfileIntent: Intent? = null
+    internal fun profileProtected() = Profiles(this).get(ProfileStorage.id(this)).protected
+    internal fun profileNeedsUnlock() = profileLocked
+    internal fun switchProfiles(manage: Boolean = false) {
+        if (::current.isInitialized) {
+            tabStates.save(current); persist()
+            library.ordered { }
+            if (!privateWindow) android.webkit.CookieManager.getInstance().flush()
+        }
+        startActivity(Intent(this, ProfileActivity::class.java).putExtra("manage", manage).putExtra("switch", !manage))
+    }
+
+    override fun onCreate(state: Bundle?) {
+        val approved = intent.getBooleanExtra("profileApproved", false)
+        val staleProcess = ProfileStorage.id(this) != Profiles(this).active
+        val savedInstanceState = state?.takeIf { it.getString("profileId") == ProfileStorage.id(this) }
+        if (!privateWindow && (staleProcess || !approved && savedInstanceState == null && !intent.hasExtra("otherModeCount"))) {
+            super.onCreate(null)
+            startActivity(Intent(this, ProfileActivity::class.java).setData(intent.data)
+                .putExtra("originalAction", intent.action).putExtra(android.app.SearchManager.QUERY, intent.getStringExtra(android.app.SearchManager.QUERY))
+                .putExtra("downloads", intent.getBooleanExtra("downloads", false)).putExtra("forceRestart", staleProcess))
+            finish()
+            return
+        }
+        intent.removeExtra("profileApproved")
+        ProfileStorage.configure(this, privateWindow)
+        profileLocked = profileProtected() && !approved
+        if (profileProtected()) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!profileProtected())
+
         val retained = lastNonConfigurationInstance as? RetainedTask
         val privateTabs = retained?.privateTabs ?: TaskTabs.restore(this, savedInstanceState)
         if (privateTabs == null) TaskTabs.clear(this)
         otherModeCount = retained?.otherCount ?: savedInstanceState?.getInt("otherModeCount") ?: 0
         store = BrowserStore(this)
+        if (!privateWindow) LauncherIcons.restore(this)
         if (!privateWindow && !store.prefs.contains(HistoryRetention.CONFIRMED) &&
-            !getDatabasePath("library.db").exists() && !store.prefs.contains("tabs")) store.put(HistoryRetention.CONFIRMED, true)
+            !getDatabasePath(ProfileStorage.name(this, "library.db")).exists() && !store.prefs.contains("tabs")) store.put(HistoryRetention.CONFIRMED, true)
         // The previous off-by-default switch prevented dark content from following the theme.
         if (!store.flag("darkThemeMigrated")) {
             store.prefs.edit().putBoolean("darkContent", true).putBoolean("darkThemeMigrated", true).apply()
@@ -154,21 +188,36 @@ open class MainActivity : Activity() {
         val saved = if (privateWindow) emptyList() else store.restore()
         if (!privateWindow) closedTabs.addAll(store.restoreClosed().filter { entry -> saved.none { it.id == entry.id } })
         val selected = store.selected
-        val freshStart = !privateWindow && retained == null && savedInstanceState == null && !intent.hasExtra("otherModeCount")
-        if (freshStart) saved.filter { !it.visitedPage && it.url == "about:blank" }.forEach { tabStates.delete(it.id) }
+        val freshStart = !privateWindow && retained == null && savedInstanceState == null && !intent.hasExtra("otherModeCount") && !intent.getBooleanExtra("profileSwitch", false)
         fun restoreTabs(entries: List<SavedTab>, privateMode: Boolean, selectedIndex: Int): BrowserTab? {
             val restored = entries.map { entry -> BrowserTab(this, privateMode, entry.id).also { tabs.add(it); it.deferLoad(entry.url, entry.title); it.visitedPage = entry.visitedPage } }
             return restored.getOrNull(selectedIndex.coerceIn(0, (restored.size - 1).coerceAtLeast(0)))
         }
-        if (!privateWindow) lastNormal = restoreTabs(if (freshStart) saved.filter { it.visitedPage || it.url != "about:blank" } else saved, false, selected)
+        if (!privateWindow) lastNormal = restoreTabs(saved, false, selected)
         if (privateTabs != null) lastIncognito = restoreTabs(privateTabs.urls.map { SavedTab(java.util.UUID.randomUUID().toString(), it, if (it == "about:blank") "New tab" else it) }, true, privateTabs.selected)
         val initial = if (privateWindow || privateTabs?.active == true) lastIncognito ?: lastNormal else lastNormal
         if (freshStart || initial == null) newTab(privateTab = privateWindow) else select(initial)
         if (retained == null && savedInstanceState == null) handleIntent(intent, true)
-        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { backPage(exitOnEmpty = true) }
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { if (!profileLocked) backPage(exitOnEmpty = true) else finish() }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleIntent(intent) }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("profileApproved", false)) {
+            profileLocked = false; backgroundAt = 0
+        }
+        if (!::binding.isInitialized) return
+        if (!intent.getBooleanExtra("profileApproved", false) && (intent.data != null || intent.hasExtra(android.app.SearchManager.QUERY) && intent.getStringExtra(android.app.SearchManager.QUERY) != null)) {
+            tabStates.save(current); persist(); library.ordered { }
+            startActivity(Intent(this, ProfileActivity::class.java).setData(intent.data).putExtra("switch", true)
+                .putExtra("external", true).putExtra("originalAction", intent.action)
+                .putExtra(android.app.SearchManager.QUERY, intent.getStringExtra(android.app.SearchManager.QUERY)))
+            return
+        }
+        if (profileProtected() && (profileLocked || backgroundAt > 0 && android.os.SystemClock.elapsedRealtime() - backgroundAt >= 60_000)) {
+            pendingProfileIntent = intent
+        } else handleIntent(intent)
+    }
     private fun handleIntent(intent: Intent, initial: Boolean = false) {
         if (intent.action == AppUpdater.OPEN_UPDATE) {
             if (!privateWindow) updates.requestOpen()
@@ -222,7 +271,7 @@ open class MainActivity : Activity() {
         incognitoLock.selected(tab.privateTab)
         privacy.selected(tab)
         binding.webContainer.addView(tab.openWeb())
-        if (!tab.privateTab || !incognitoLock.locked) {
+        if (!profileLocked && (!tab.privateTab || !incognitoLock.locked)) {
             tab.web.onResume()
             if (foreground && loadDeferred) tab.loadDeferred()
         } else tab.web.onPause()
@@ -361,9 +410,12 @@ open class MainActivity : Activity() {
 
     override fun onPause() {
         foreground = false
+        if (!::binding.isInitialized) { super.onPause(); return }
+        backgroundAt = android.os.SystemClock.elapsedRealtime()
         if (::current.isInitialized) tabStates.save(current)
         cancelSuggestions(binding.address)
         cancelSuggestions(binding.startSearch)
+        if (profileProtected()) binding.root.visibility = View.INVISIBLE
         if (!privateWindow) updates.suspendChecks()
         incognitoLock.background(); persist(); super.onPause()
     }
@@ -373,8 +425,32 @@ open class MainActivity : Activity() {
     }
     override fun onResume() {
         super.onResume()
+        if (!::binding.isInitialized) return
+        if (ProfileStorage.id(this) != Profiles(this).active) { finish(); return }
         foreground = true
+        if (profileProtected() && (profileLocked || backgroundAt > 0 && android.os.SystemClock.elapsedRealtime() - backgroundAt >= 60_000)) {
+            profileLocked = true
+            binding.root.visibility = View.INVISIBLE
+            incognitoLock.dismissProfileDialogs()
+            if (!profilePrompt) {
+                profilePrompt = true
+                profilePin(ProfileStorage.id(this), {
+                    profilePrompt = false; profileLocked = false; backgroundAt = 0
+                    resumeBrowser()
+                    pendingProfileIntent?.let { pendingProfileIntent = null; handleIntent(it) }
+                }, { profilePrompt = false; finishAndRemoveTask() })
+            }
+            return
+        }
+        backgroundAt = 0
+        resumeBrowser()
+    }
+    private fun resumeBrowser() {
         retainingIncognito = false
+        val multiple = Profiles(this).all.size > 1
+        tabs.forEach {
+            it.liveWeb?.importantForAutofill = if (multiple || it.privateTab) View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS else View.IMPORTANT_FOR_AUTOFILL_AUTO
+        }
         if (::current.isInitialized) {
             incognitoLock.selected(current.privateTab)
             if (!current.privateTab || !incognitoLock.locked) { current.web.onResume(); current.loadDeferred() }
@@ -392,7 +468,12 @@ open class MainActivity : Activity() {
         if (privateTabs.isEmpty()) return null
         return TaskTabs.PrivateTabs(privateTabs.map { it.url }, privateTabs.indexOf(lastIncognito).coerceAtLeast(0), current.privateTab, privacy.retainedState())
     }
+    override fun onRestoreInstanceState(state: Bundle) {
+        if (state.getString("profileId") == ProfileStorage.id(this)) super.onRestoreInstanceState(state)
+    }
     override fun onSaveInstanceState(outState: Bundle) {
+        if (!::binding.isInitialized) { super.onSaveInstanceState(outState); return }
+        outState.putString("profileId", ProfileStorage.id(this))
         if (::current.isInitialized) tabStates.save(current)
         persist()
         outState.putInt("otherModeCount", otherModeCount)
@@ -400,11 +481,13 @@ open class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
     override fun onRetainNonConfigurationInstance(): Any {
+        if (!::binding.isInitialized) return RetainedTask(null, 0)
         val snapshot = privateSnapshot()
         retainingIncognito = snapshot != null
         return RetainedTask(snapshot, otherModeCount)
     }
     override fun onDestroy() {
+        if (!::binding.isInitialized) { super.onDestroy(); return }
         historyRetention.close()
         cancelSuggestions(binding.address)
         cancelSuggestions(binding.startSearch)
@@ -492,7 +575,7 @@ open class MainActivity : Activity() {
         else close(current)
     }
     @Deprecated("Use OnBackInvokedDispatcher on newer Android")
-    override fun onBackPressed() = backPage(exitOnEmpty = true)
+    override fun onBackPressed() { if (::current.isInitialized && !profileLocked) backPage(exitOnEmpty = true) else finish() }
 
     fun fullscreen(view: View, callback: WebChromeClient.CustomViewCallback) {
         if (hasPrivateSelection() && incognitoLock.locked) { callback.onCustomViewHidden(); return }

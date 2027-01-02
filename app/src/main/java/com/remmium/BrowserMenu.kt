@@ -15,7 +15,7 @@ fun MainActivity.menu() {
         "Copy link" to { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Link", current.url)); notice("Copied") },
         "Find" to { findPage() }, "Scan QR" to { startActivityForResult(Intent(this, QrActivity::class.java), 940) },
         "Incognito" to { toggleIncognito() }, "Site settings" to { siteOptions() }, "Block element" to { elementPicker.start() },
-        "Desktop" to { current.toggleDesktop() }, "Settings" to { SettingsUi(this).show() },
+        "Desktop" to { current.toggleDesktop() },
         "Clear data" to { PrivacyUi(this).show() }, "Blocked elements" to { elementPicker.manage() },
         "Filters" to { FilterUi(this).show() }, "Media" to { current.media.selectLast() }, "New tab" to { newTab() },
         "Reopen closed tab" to { reopenClosedTab() },
@@ -42,6 +42,12 @@ fun MainActivity.grid(title: String, actions: List<Pair<String, () -> Unit>>) {
     val ordered = MenuOrder.ordered(actions.filter { it.first != "Exit" }, store.text(MenuOrder.KEY, "[]"))
     val header = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
     header.addView(Ui.text(this, title, 14f).apply { setTypeface(null, android.graphics.Typeface.BOLD); setPadding(dips(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+    val profile = Profiles(this).get(ProfileStorage.id(this))
+    header.addView(profileIcon(profile, 32).apply { setOnClickListener { dialog.dismiss(); switchProfiles() } })
+    header.addView(Ui.text(this, profile.name, 14f).apply {
+        setPadding(dips(6), 0, dips(6), 0)
+        setOnClickListener { dialog.dismiss(); switchProfiles() }
+    })
     header.addView(Ui.iconButton(this, R.drawable.ic_edit, "Customize menu") {
         dialog.dismiss()
         MenuOrder.edit(this, ordered.map { it.first }) { menu() }
@@ -60,6 +66,7 @@ fun MainActivity.grid(title: String, actions: List<Pair<String, () -> Unit>>) {
     actions.firstOrNull { it.first == "Exit" }?.let { (_, exit) ->
         footer.addView(footerButton("Exit", R.drawable.ic_exit, exit), LinearLayout.LayoutParams(0, -2, 1f))
     }
+    footer.addView(footerButton("Settings", R.drawable.ic_settings) { SettingsUi(this).show() }, LinearLayout.LayoutParams(0, -2, 1f))
     footer.addView(footerButton("Close", R.drawable.ic_down) {}, LinearLayout.LayoutParams(0, -2, 1f))
     panel.addView(footer)
     Ui.showBottom(dialog)

@@ -41,7 +41,7 @@ internal enum class UpdateFrequency(val key: String, val label: String) {
 }
 
 internal class AppUpdater(private val activity: MainActivity) {
-    private val prefs = activity.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
+    private val prefs = activity.getSharedPreferences(ProfileStorage.name(activity, "app_updates"), Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var checkCall: Call? = null
     private var checkJob: Job? = null
