@@ -3,7 +3,7 @@
 All items remain untested until the user reports a result. Builds and APK inspection are not device-behaviour tests.
 
 ## Browser shell
-- Install and launch on Android 8+ — untested
+- Install and launch on Android 9+ — untested
 - Thin address bar, progress, secure status, reload/stop and back/forward — untested
 - URL entry, chosen search engine and custom search URL — untested
 - New/close/switch tabs and restoration across restart — untested
@@ -215,3 +215,5 @@ All items remain untested until the user reports a result. Builds and APK inspec
 
 - Open the chooser with one through nine profiles, including the Add tile. Verify centered four-column rows, centered partial rows and names, equal icon sizes, vertical centering, startup checkbox at the bottom, and scrolling in landscape or large font sizes — untested
 - Verify profile manager row spacing, default label, centered edit preview, Random slider position, equal-width image/color actions, centered and spaced PIN fields, and menu header profile alignment — untested
+
+- 1.3.3 switch repeatedly from menu, settings/normal/private windows and external links; verify no closure, selected tabs restored and no additional empty tabs. Close/reopen with an unused blank tab and confirm reuse; check first-time profiles have one tab. Verify Android 9 minimum and unsupported/failed WebView popup, plus recovery to Main without sharing data — untested

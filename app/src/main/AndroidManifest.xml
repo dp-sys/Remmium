@@ -24,7 +24,7 @@
         <activity android:name=".QrActivity" android:exported="false"/>
         <activity android:name=".IncognitoGateActivity" android:exported="false"/>
         <activity android:name=".MainActivity" android:exported="false" android:alwaysRetainTaskState="true" android:configChanges="orientation|screenSize|keyboardHidden" android:launchMode="singleTop"/>
-        <activity android:name=".ProfileActivity" android:process=":profiles" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
+        <activity android:name=".ProfileActivity" android:process=":profiles" android:taskAffinity="${applicationId}.profiles" android:excludeFromRecents="true" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>
         <activity android:name=".EntryActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

@@ -10,10 +10,10 @@
 - [x] 8. Release
 
 ## Now
-1.3.3 (versionCode 33) is the pending profile release. It includes isolated browser profiles, startup chooser, PIN protection, profile management, profile-aware tabs and transfers, and the centered four-column chooser and UI spacing improvements. Main retains existing storage. Debug and signed release builds passed; release has no lib/ entries. Device behavior remains untested.
+1.3.3 (versionCode 33) is the pending profile release. It includes isolated browser profiles, startup chooser, PIN protection, profile management, profile-aware tabs and transfers, and the centered four-column chooser and UI spacing improvements. Main retains existing storage. Debug and signed release builds passed; release has no lib/ entries. Profile switching now uses a separate chooser task and waits for browser startup acknowledgment; WebView isolation failures show recovery guidance, and fresh starts reuse an unused blank tab. Android 9 is the minimum. Debug and signed release rebuilds passed. Device retest remains pending.
 
-- dist/Remmium-1.3.3-release.apk: 1,385,910 bytes.
-- dist/Remmium-1.3.3-debug.apk: 4,184,542 bytes.
+- dist/Remmium-1.3.3-release.apk: 1,385,942 bytes.
+- dist/Remmium-1.3.3-debug.apk: 4,183,778 bytes.
 
 The pending release version stays fixed until the user authorizes merge and publication. VersionCode 33 preserves installation compatibility with earlier branch APKs.
 
@@ -33,6 +33,7 @@ Manually verify the 1.3.3 layout and profile checklists in docs/TESTING.md using
 Install the signed 1.3.2 release and check repeated camera/notification denials, App info recovery, all shortcut sort modes and persistence, element controls top/bottom and Menu hold-to-refresh. Device testing belongs to the user.
 
 ## Known bugs
+User reported app closure on profile switches and a new empty tab on each switch. Read-only logs on the connected Android 15 device showed browser process termination, same-task chooser clearing and successful new MainActivity launch; no Java fatal exception was recorded. Task separation, startup acknowledgment/failure handling and tab reuse are implemented; affected-device retest pending.
 Profile switch cancels transfer jobs and restarts processes; transfers recover when that profile next opens. WebView may defer deletion of temporary in-process incognito profiles until that profile is opened again. Public downloaded files are retained during profile deletion. PIN lock uses activity background time, including extended visits to other activities. Profile lifecycle and isolation require phone verification.
 User reported QR scanning silently closes after Android denies camera access repeatedly in 1.3.1. The 1.3.2 scanner shows permission recovery guidance whenever the request is denied, including suppressed prompts; retry the feature or grant the permission using App info. Site and download runtime denial paths also provide guidance. Device verification pending.
 Live Google suggestions depend on Google's unofficial autocomplete endpoint. Local suggestions remain available if it is unavailable.

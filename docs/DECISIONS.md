@@ -66,3 +66,6 @@
 - 1.3.3 centers the profile chooser in a fill-viewport scroll area with four equal column slots, centers partial rows and aligns the Add tile with profile icons. Management rows, icon editing, PIN fields and the menu profile control use consistent spacing.
 
 - Freeze the pending version at 1.3.3 until merge/publication authorization. Retain versionCode 33 to allow updates from the previous unreleased branch APKs.
+
+- 1.3.3 raises minSdk to 28 (Android 9), where WebView directory suffixes are platform-supported. Optional WebView MULTI_PROFILE support is not required for suffix isolation. Keep the chooser in a separate task until the new browser confirms startup; on failure show a recovery popup and disable added profiles when isolation setup is unsupported for the current provider. Reuse unvisited blank tabs on fresh startup; switching restores the selected tab.
+- Keep DEX compression enabled after the minSdk increase so the downloadable APK stays small. [Android DEX packaging](https://developer.android.com/reference/tools/gradle-api/9.4/com/android/build/api/dsl/DexPackaging)

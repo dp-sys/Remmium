@@ -6,6 +6,9 @@ import android.app.ActivityManager
 import android.app.NotificationManager
 import android.app.job.JobScheduler
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -58,21 +61,81 @@ internal fun Activity.profileIcon(profile: BrowserProfile, size: Int = 48) = Ima
     contentDescription = profile.name
 }
 
+internal const val PROFILE_OPEN_RESULT = "com.remmium.PROFILE_OPEN_RESULT"
+internal const val PROFILE_UNSUPPORTED = "Your device does not support multi-profile WebView browsing. Update Android System WebView and try again."
+
 class ProfileActivity : Activity() {
     private val profiles by lazy { Profiles(this) }
     private lateinit var panel: LinearLayout
     private var picked: ((Bitmap) -> Unit)? = null
     private var opening = false
+    private var openingToken: String? = null
+    private var autoOpen = false
+    private var handedOff = false
+    private var leftForBrowser = false
+    private val resultReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val token = intent.getStringExtra("token") ?: return
+            if (token != openingToken) return
+            if (intent.getBooleanExtra("unsupported", false)) profiles.markUnsupported()
+            if (!opening) return
+            if (intent.getBooleanExtra("success", false)) {
+                opening = false
+                finish()
+            } else {
+                failedOpen(intent.getStringExtra("message") ?: PROFILE_UNSUPPORTED)
+            }
+        }
+    }
     private val management get() = intent.getBooleanExtra("manage", false)
     private val switching get() = intent.getBooleanExtra("switch", false)
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        if (!management && (!switching || intent.getBooleanExtra("external", false)) && !profiles.showStartup) {
-            choose(profiles.default)
-        } else render()
+        if (Build.VERSION.SDK_INT >= 33) {
+            setRecentsScreenshotEnabled(false)
+            registerReceiver(resultReceiver, IntentFilter(PROFILE_OPEN_RESULT), Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(resultReceiver, IntentFilter(PROFILE_OPEN_RESULT))
+        }
+        autoOpen = !management && (!switching || intent.getBooleanExtra("external", false)) && !profiles.showStartup
+        render()
+    }
+
+    override fun onPause() {
+        if (opening && handedOff) leftForBrowser = true
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (opening && leftForBrowser) {
+            failedOpen("The selected profile could not open. Your device may not support multi-profile WebView browsing.")
+        } else if (autoOpen) {
+            autoOpen = false
+            panel.post { if (!isFinishing && !isDestroyed) choose(profiles.default) }
+        }
+    }
+
+    @Deprecated("Back navigation during profile transition")
+    override fun onBackPressed() {
+        if (!opening) super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(resultReceiver)
+        super.onDestroy()
+    }
+
+    private fun failedOpen(message: String) {
+        opening = false
+        handedOff = false
+        leftForBrowser = false
+        intent.putExtra("forceRestart", true)
+        render()
+        secureAlert().setTitle("Profile unavailable").setMessage(message).setPositiveButton("OK", null).show()
     }
 
     private fun secureAlert() = object : AlertDialog.Builder(this) {
@@ -172,7 +235,7 @@ class ProfileActivity : Activity() {
 
     private fun addProfile() {
         if (!profiles.canAdd()) {
-            secureAlert().setMessage("This Android WebView cannot isolate profile data. Adding profiles requires Android 9 or a WebView supporting separate data directories.")
+            secureAlert().setMessage("Your device does not support multi-profile WebView browsing. Update Android System WebView and try again.")
                 .setPositiveButton("OK", null).show(); return
         }
         edit(BrowserProfile(UUID.randomUUID().toString(), "", randomColor()), true)
@@ -322,7 +385,7 @@ class ProfileActivity : Activity() {
         if (opening) return
         if (id != "main" && !profiles.canAdd()) {
             render()
-            secureAlert().setMessage("This WebView cannot isolate this profile. Update Android System WebView to open it.")
+            secureAlert().setMessage("Your device does not support multi-profile WebView browsing. Update Android System WebView and try again.")
                 .setPositiveButton("OK", null).show()
             return
         }
@@ -335,28 +398,51 @@ class ProfileActivity : Activity() {
         val previousId = profiles.active
         val changed = previousId != id
         val restart = changed || intent.getBooleanExtra("forceRestart", false)
-        val oldProcesses = if (restart) getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
-            .filter { it.processName == packageName || it.processName == "$packageName:private" }.map { it.pid } else emptyList()
+        val manager = getSystemService(ActivityManager::class.java)
+        fun browserProcesses() = manager.runningAppProcesses.orEmpty()
+            .filter { it.processName == packageName || it.processName == "$packageName:private" }
+            .map { it.pid }
+        val sourcePid = intent.getIntExtra("sourcePid", -1)
+        val oldProcesses = if (restart) (browserProcesses() + listOf(sourcePid).filter { it > 0 && it != Process.myPid() }).distinct() else emptyList()
         if (restart) {
-            getSystemService(JobScheduler::class.java).cancelAll()
-            stopService(Intent(this, TransferService::class.java))
-            getSystemService(NotificationManager::class.java).cancelAll()
-            profiles.activate(id)
-            oldProcesses.forEach { Process.killProcess(it) }
+            val stopped = runCatching {
+                getSystemService(JobScheduler::class.java).cancelAll()
+                stopService(Intent(this, TransferService::class.java))
+                getSystemService(NotificationManager::class.java).cancelAll()
+                profiles.activate(id)
+                oldProcesses.forEach { Process.killProcess(it) }
+            }
+            if (stopped.isFailure) {
+                android.util.Log.w("RemmiumProfiles", "Browser restart failed", stopped.exceptionOrNull())
+                failedOpen("Could not restart the browser. Try again.")
+                return
+            }
         }
+
+        val token = UUID.randomUUID().toString()
+        openingToken = token
         val target = Intent(this, MainActivity::class.java).setAction(intent.getStringExtra("originalAction"))
             .setData(intent.data).putExtra(android.app.SearchManager.QUERY, intent.getStringExtra(android.app.SearchManager.QUERY))
-            .putExtra("profileApproved", true).putExtra("profileId", id).putExtra("profileSwitch", switching)
+            .putExtra("profileApproved", true).putExtra("profileId", id).putExtra("profileSwitch", switching || restart)
+            .putExtra("profileLaunchToken", token)
             .putExtra("downloads", intent.getBooleanExtra("downloads", false))
-            .addFlags(if (restart) Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK else Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
+                if (restart) Intent.FLAG_ACTIVITY_CLEAR_TASK else Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val handler = Handler(Looper.getMainLooper())
+        val deadline = android.os.SystemClock.elapsedRealtime() + 5_000
         fun launchWhenStopped() {
-            val running = getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty().map { it.pid }
-            if (oldProcesses.any { it in running }) {
-                handler.postDelayed({ launchWhenStopped() }, 100)
+            if (isDestroyed || !opening || openingToken != token) return
+            if (oldProcesses.any { it in browserProcesses() }) {
+                if (android.os.SystemClock.elapsedRealtime() >= deadline) failedOpen("Could not restart the browser. Try again.")
+                else handler.postDelayed({ launchWhenStopped() }, 100)
             } else {
                 if (changed) File(applicationInfo.dataDir, "app_webview_${ProfileStorage.privateSuffix(previousId)}").deleteRecursively()
-                startActivity(target); finish()
+                handedOff = true
+                runCatching { startActivity(target) }.onFailure { failedOpen("Could not open the profile. Try again.") }
+                handler.postDelayed({
+                    if (opening && openingToken == token && !leftForBrowser && !isDestroyed)
+                        failedOpen("Could not open the profile. Try again.")
+                }, 8_000)
             }
         }
         launchWhenStopped()

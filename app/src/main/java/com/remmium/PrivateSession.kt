@@ -120,10 +120,12 @@ class PrivateActivity : MainActivity() {
         if (!configured) {
             val suffix = ProfileStorage.privateSuffix(ProfileStorage.id(this))
             if (!restoring) File(applicationInfo.dataDir, "app_webview_$suffix").deleteRecursively()
-            ProfileStorage.configure(this, true)
-            configured = true
-        } else if (!restoring) clearPrivateData()
+            configured = runCatching { ProfileStorage.configure(this, true) }.isSuccess
+        } else if (!restoring && runCatching { clearPrivateData() }.isFailure) {
+            intent.putExtra("privateStartupFailed", true)
+        }
         super.onCreate(savedInstanceState)
+        configured = configured || browserReady
     }
 
     internal fun clearPrivateData() {
@@ -135,7 +137,7 @@ class PrivateActivity : MainActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing) {
+        if (isFinishing && browserReady) {
             tabs.forEach { it.liveWeb?.apply { clearCache(true); clearFormData() } }
             clearPrivateData()
         }

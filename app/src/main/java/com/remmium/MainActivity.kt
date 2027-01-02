@@ -68,32 +68,73 @@ open class MainActivity : Activity() {
     private var backgroundAt = 0L
     private var profileLocked = false
     private var profilePrompt = false
+    internal var browserReady = false
+        private set
     private var pendingProfileIntent: Intent? = null
     internal fun profileProtected() = Profiles(this).get(ProfileStorage.id(this)).protected
     internal fun profileNeedsUnlock() = profileLocked
+    private fun chooserIntent(switching: Boolean, manage: Boolean = false) =
+        Intent(this, ProfileActivity::class.java).putExtra("manage", manage).putExtra("switch", switching)
+            .putExtra("sourcePid", android.os.Process.myPid())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+    private fun reportProfileLaunch(request: Intent, success: Boolean, message: String = "", unsupported: Boolean = false) {
+        val token = request.getStringExtra("profileLaunchToken") ?: return
+        request.removeExtra("profileLaunchToken")
+        sendBroadcast(Intent(PROFILE_OPEN_RESULT).setPackage(packageName).putExtra("token", token)
+            .putExtra("success", success).putExtra("message", message).putExtra("unsupported", unsupported))
+    }
+
+    private fun profileStartupFailed(message: String, unsupported: Boolean = false) {
+        browserReady = false
+        if (intent.hasExtra("profileLaunchToken")) {
+            reportProfileLaunch(intent, false, message, unsupported)
+            finish()
+        } else {
+            if (unsupported) Profiles(this).markUnsupported()
+            val alert = AlertDialog.Builder(this).setTitle("WebView unavailable").setMessage(message)
+                .setPositiveButton("Close") { _, _ -> finish() }.setOnCancelListener { finish() }.create()
+            alert.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            alert.show()
+        }
+    }
+
     internal fun switchProfiles(manage: Boolean = false) {
         if (::current.isInitialized) {
             tabStates.save(current); persist()
             library.ordered { }
             if (!privateWindow) android.webkit.CookieManager.getInstance().flush()
         }
-        startActivity(Intent(this, ProfileActivity::class.java).putExtra("manage", manage).putExtra("switch", !manage))
+        startActivity(chooserIntent(!manage, manage))
     }
 
     override fun onCreate(state: Bundle?) {
         val approved = intent.getBooleanExtra("profileApproved", false)
         val staleProcess = ProfileStorage.id(this) != Profiles(this).active
         val savedInstanceState = state?.takeIf { it.getString("profileId") == ProfileStorage.id(this) }
+        if (approved && (staleProcess || intent.getStringExtra("profileId") != ProfileStorage.id(this))) {
+            super.onCreate(null)
+            profileStartupFailed("The browser process did not restart. Try switching again.")
+            return
+        }
+        if (staleProcess && privateWindow) { super.onCreate(null); finish(); return }
         if (!privateWindow && (staleProcess || !approved && savedInstanceState == null && !intent.hasExtra("otherModeCount"))) {
             super.onCreate(null)
-            startActivity(Intent(this, ProfileActivity::class.java).setData(intent.data)
+            startActivity(chooserIntent(staleProcess || intent.getBooleanExtra("profileSwitch", false)).setData(intent.data)
                 .putExtra("originalAction", intent.action).putExtra(android.app.SearchManager.QUERY, intent.getStringExtra(android.app.SearchManager.QUERY))
                 .putExtra("downloads", intent.getBooleanExtra("downloads", false)).putExtra("forceRestart", staleProcess))
             finish()
             return
         }
         intent.removeExtra("profileApproved")
-        ProfileStorage.configure(this, privateWindow)
+        val isolation = runCatching { ProfileStorage.configure(this, privateWindow) }
+        if (isolation.isFailure || intent.getBooleanExtra("privateStartupFailed", false)) {
+            isolation.exceptionOrNull()?.let { android.util.Log.w("RemmiumProfiles", "WebView isolation setup failed", it) }
+            super.onCreate(null)
+            profileStartupFailed(if (ProfileStorage.id(this) == "main" && !privateWindow) "Android System WebView is unavailable. Update WebView and try again." else PROFILE_UNSUPPORTED,
+                unsupported = ProfileStorage.id(this) != "main" && !privateWindow)
+            return
+        }
         profileLocked = profileProtected() && !approved
         if (profileProtected()) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!profileProtected())
@@ -121,6 +162,21 @@ open class MainActivity : Activity() {
         setTheme(if (dark) R.style.AppThemeDark else R.style.AppTheme)
         darkTheme = dark
         super.onCreate(savedInstanceState)
+        try {
+            initializeBrowser(savedInstanceState, retained, privateTabs)
+            browserReady = true
+        } catch (error: RuntimeException) {
+            if (!intent.hasExtra("profileLaunchToken") && !privateWindow && ProfileStorage.id(this) == "main") throw error
+            android.util.Log.w("RemmiumProfiles", "Browser startup failed", error)
+            profileStartupFailed(if (ProfileStorage.id(this) == "main" && !privateWindow) "Android System WebView could not start. Update WebView and try again." else PROFILE_UNSUPPORTED)
+        } catch (error: LinkageError) {
+            android.util.Log.w("RemmiumProfiles", "WebView provider startup failed", error)
+            profileStartupFailed(PROFILE_UNSUPPORTED, unsupported = ProfileStorage.id(this) != "main" && !privateWindow)
+        }
+    }
+
+    private fun initializeBrowser(savedInstanceState: Bundle?, retained: RetainedTask?, privateTabs: TaskTabs.PrivateTabs?) {
+        val dark = darkTheme
         binding = ActivityMainBinding.inflate(layoutInflater)
         // The address and search boxes can contain private URLs or queries.
         binding.address.isSaveEnabled = false
@@ -196,7 +252,8 @@ open class MainActivity : Activity() {
         if (!privateWindow) lastNormal = restoreTabs(saved, false, selected)
         if (privateTabs != null) lastIncognito = restoreTabs(privateTabs.urls.map { SavedTab(java.util.UUID.randomUUID().toString(), it, if (it == "about:blank") "New tab" else it) }, true, privateTabs.selected)
         val initial = if (privateWindow || privateTabs?.active == true) lastIncognito ?: lastNormal else lastNormal
-        if (freshStart || initial == null) newTab(privateTab = privateWindow) else select(initial)
+        val firstTab = if (freshStart) tabs.lastOrNull { !it.privateTab && !it.visitedPage && it.url == "about:blank" } else initial
+        if (firstTab == null) newTab(privateTab = privateWindow) else { select(firstTab); persist() }
         if (retained == null && savedInstanceState == null) handleIntent(intent, true)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { if (!profileLocked) backPage(exitOnEmpty = true) else finish() }
     }
@@ -204,12 +261,16 @@ open class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra("profileApproved", false)) {
+            if (ProfileStorage.id(this) != intent.getStringExtra("profileId") || ProfileStorage.id(this) != Profiles(this).active || !browserReady) {
+                reportProfileLaunch(intent, false, "The browser process did not restart. Try switching again.")
+                return
+            }
             profileLocked = false; backgroundAt = 0
         }
-        if (!::binding.isInitialized) return
+        if (!browserReady) return
         if (!intent.getBooleanExtra("profileApproved", false) && (intent.data != null || intent.hasExtra(android.app.SearchManager.QUERY) && intent.getStringExtra(android.app.SearchManager.QUERY) != null)) {
             tabStates.save(current); persist(); library.ordered { }
-            startActivity(Intent(this, ProfileActivity::class.java).setData(intent.data).putExtra("switch", true)
+            startActivity(chooserIntent(true).setData(intent.data)
                 .putExtra("external", true).putExtra("originalAction", intent.action)
                 .putExtra(android.app.SearchManager.QUERY, intent.getStringExtra(android.app.SearchManager.QUERY)))
             return
@@ -217,6 +278,7 @@ open class MainActivity : Activity() {
         if (profileProtected() && (profileLocked || backgroundAt > 0 && android.os.SystemClock.elapsedRealtime() - backgroundAt >= 60_000)) {
             pendingProfileIntent = intent
         } else handleIntent(intent)
+        reportProfileLaunch(intent, true)
     }
     private fun handleIntent(intent: Intent, initial: Boolean = false) {
         if (intent.action == AppUpdater.OPEN_UPDATE) {
@@ -410,7 +472,7 @@ open class MainActivity : Activity() {
 
     override fun onPause() {
         foreground = false
-        if (!::binding.isInitialized) { super.onPause(); return }
+        if (!browserReady) { super.onPause(); return }
         backgroundAt = android.os.SystemClock.elapsedRealtime()
         if (::current.isInitialized) tabStates.save(current)
         cancelSuggestions(binding.address)
@@ -425,7 +487,7 @@ open class MainActivity : Activity() {
     }
     override fun onResume() {
         super.onResume()
-        if (!::binding.isInitialized) return
+        if (!browserReady) return
         if (ProfileStorage.id(this) != Profiles(this).active) { finish(); return }
         foreground = true
         if (profileProtected() && (profileLocked || backgroundAt > 0 && android.os.SystemClock.elapsedRealtime() - backgroundAt >= 60_000)) {
@@ -443,7 +505,17 @@ open class MainActivity : Activity() {
             return
         }
         backgroundAt = 0
-        resumeBrowser()
+        try {
+            resumeBrowser()
+            reportProfileLaunch(intent, true)
+        } catch (error: RuntimeException) {
+            if (!intent.hasExtra("profileLaunchToken") && !privateWindow && ProfileStorage.id(this) == "main") throw error
+            android.util.Log.w("RemmiumProfiles", "Browser resume failed", error)
+            profileStartupFailed(PROFILE_UNSUPPORTED)
+        } catch (error: LinkageError) {
+            android.util.Log.w("RemmiumProfiles", "WebView provider resume failed", error)
+            profileStartupFailed(PROFILE_UNSUPPORTED, unsupported = ProfileStorage.id(this) != "main" && !privateWindow)
+        }
     }
     private fun resumeBrowser() {
         retainingIncognito = false
@@ -469,10 +541,10 @@ open class MainActivity : Activity() {
         return TaskTabs.PrivateTabs(privateTabs.map { it.url }, privateTabs.indexOf(lastIncognito).coerceAtLeast(0), current.privateTab, privacy.retainedState())
     }
     override fun onRestoreInstanceState(state: Bundle) {
-        if (state.getString("profileId") == ProfileStorage.id(this)) super.onRestoreInstanceState(state)
+        if (browserReady && state.getString("profileId") == ProfileStorage.id(this)) super.onRestoreInstanceState(state)
     }
     override fun onSaveInstanceState(outState: Bundle) {
-        if (!::binding.isInitialized) { super.onSaveInstanceState(outState); return }
+        if (!browserReady) { super.onSaveInstanceState(outState); return }
         outState.putString("profileId", ProfileStorage.id(this))
         if (::current.isInitialized) tabStates.save(current)
         persist()
@@ -481,13 +553,18 @@ open class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
     override fun onRetainNonConfigurationInstance(): Any {
-        if (!::binding.isInitialized) return RetainedTask(null, 0)
+        if (!browserReady) return RetainedTask(null, 0)
         val snapshot = privateSnapshot()
         retainingIncognito = snapshot != null
         return RetainedTask(snapshot, otherModeCount)
     }
     override fun onDestroy() {
-        if (!::binding.isInitialized) { super.onDestroy(); return }
+        if (!browserReady) {
+            tabs.forEach { runCatching { it.destroy() } }
+            if (::backup.isInitialized) backup.close()
+            super.onDestroy()
+            return
+        }
         historyRetention.close()
         cancelSuggestions(binding.address)
         cancelSuggestions(binding.startSearch)

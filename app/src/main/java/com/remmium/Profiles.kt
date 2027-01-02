@@ -1,7 +1,6 @@
 package com.remmium
 
 import android.content.Context
-import android.os.Build
 import android.webkit.WebView
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,7 +43,12 @@ internal class Profiles(private val context: Context) {
             } }
     }
     val all get() = access { entries(it) }
-    fun canAdd() = Build.VERSION.SDK_INT >= 28 || androidx.webkit.WebViewFeature.isStartupFeatureSupported(context, androidx.webkit.WebViewFeature.STARTUP_FEATURE_SET_DATA_DIRECTORY_SUFFIX)
+    private fun provider() = runCatching { WebView.getCurrentWebViewPackage()?.let { "${it.packageName}:${it.longVersionCode}" } }.getOrNull()
+    fun canAdd(): Boolean {
+        val provider = provider() ?: return false
+        return access { it.optString("unsupportedWebView") != provider }
+    }
+    fun markUnsupported() { provider()?.let { packageId -> access(true) { it.put("unsupportedWebView", packageId) } } }
     val active get() = access { it.optString("active", "main") }
     val default get() = access { it.optString("default", "main") }
     var showStartup: Boolean
@@ -124,12 +128,8 @@ internal object ProfileStorage {
         if (configured) return
         val id = id(context)
         val suffix = if (privateWindow) privateSuffix(id) else id.takeUnless { it == "main" }
-        if (suffix != null) {
-            if (Build.VERSION.SDK_INT >= 28) WebView.setDataDirectorySuffix(suffix)
-            else if (androidx.webkit.WebViewFeature.isStartupFeatureSupported(context, androidx.webkit.WebViewFeature.STARTUP_FEATURE_SET_DATA_DIRECTORY_SUFFIX))
-                androidx.webkit.ProcessGlobalConfig.apply(androidx.webkit.ProcessGlobalConfig().setDataDirectorySuffix(context, suffix))
-            else error("WebView profile isolation unavailable")
-        }
+        if (suffix != null) WebView.setDataDirectorySuffix(suffix)
+        checkNotNull(WebView.getCurrentWebViewPackage()) { "System WebView unavailable" }
         configured = true
     }
     fun privateSuffix(id: String) = if (id == "main") "remmium_private" else "remmium_private_$id"
