@@ -17,6 +17,8 @@
 
 GitHub release tag: 1.3.3. Release asset: Remmium-1.3.3-release.apk (package com.remmium, versionName 1.3.3, versionCode 33, minSdk 28). VersionCode 33 preserves installation compatibility with earlier branch APKs. Website: https://dp-sys.github.io/Remmium/.
 
+README and website galleries show the supplied profile chooser, dark home and profile-aware menu screenshots, alongside the existing video and quality screenshots.
+
 ### Previous release
 Remmium 1.3.2 (versionCode 31) adds Android permission denial guidance and App info access, home shortcut sorting (oldest first by default, newest first and custom drag order), movable element-blocking controls, long-press Menu refresh and a compact README inventory of menu, settings and browser features. The SQLite schema v3 migration preserves library records and adds a backed-up custom shortcut position.
 

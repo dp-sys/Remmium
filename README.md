@@ -27,14 +27,18 @@ Install the APK on your phone and allow installation if Android asks. Updates pr
 
 ## 📱 Screenshots
 
-<table>
+<table align="center">
   <tr>
-    <td><img src="screenshots/1.jpg" alt="Home screen"></td>
-    <td><img src="screenshots/2.jpg" alt="Customizable menu"></td>
+    <td align="center"><img src="screenshots/profiles.jpg" width="220" alt="Profile chooser"><br>Profile chooser</td>
+    <td align="center"><img src="screenshots/1.jpg" width="220" alt="Dark home screen and shortcuts"><br>Home</td>
+    <td align="center"><img src="screenshots/2.jpg" width="220" alt="Customizable menu with profile switcher"><br>Menu</td>
   </tr>
+</table>
+
+<table align="center">
   <tr>
-    <td><img src="screenshots/3.jpg" alt="Video download button"></td>
-    <td><img src="screenshots/4.jpg" alt="Media quality picker"></td>
+    <td align="center"><img src="screenshots/3.jpg" width="220" alt="Video download button"><br>Video downloads</td>
+    <td align="center"><img src="screenshots/4.jpg" width="220" alt="Media quality picker"><br>Quality selection</td>
   </tr>
 </table>
 
