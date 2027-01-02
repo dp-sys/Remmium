@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Remmium Browser – Lightweight Android Browser & Video Downloader</title>
-  <meta name="description" content="Download Remmium Browser, a lightweight Android browser with video and file downloads, ad blocking, private browsing, and a customizable interface. Supports Android 8+.">
+  <title>Remmium – Lightweight Android Browser with Profiles & Video Downloads</title>
+  <meta name="description" content="Download Remmium 1.3.3, a lightweight Android 9+ browser with separate profiles, PIN protection, supported video and file downloads, ad blocking, incognito tabs and a customizable interface.">
   <link rel="canonical" href="https://dp-sys.github.io/Remmium/">
   <link rel="icon" type="image/png" href="assets/icon.png">
   <meta name="color-scheme" content="light dark">
@@ -12,8 +12,8 @@
   <meta name="theme-color" content="#151822" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Remmium">
-  <meta property="og:title" content="Remmium Browser – Lightweight Android Browser & Video Downloader">
-  <meta property="og:description" content="Browse, customize, block ads and download supported videos and files on Android 8+.">
+  <meta property="og:title" content="Remmium – Lightweight Android Browser with Profiles & Video Downloads">
+  <meta property="og:description" content="Independent browser profiles, supported media downloads, private browsing, ad blocking and customization on Android 9+.">
   <meta property="og:url" content="https://dp-sys.github.io/Remmium/">
   <meta property="og:image" content="https://dp-sys.github.io/Remmium/assets/icon.png">
   <meta property="og:image:alt" content="Remmium app icon">
@@ -26,12 +26,13 @@
     "@type": "SoftwareApplication",
     "name": "Remmium Browser",
     "alternateName": "Remmium",
-    "operatingSystem": "Android 8.0 and above",
+    "operatingSystem": "Android 9.0 and above",
+    "softwareVersion": "1.3.3",
     "applicationCategory": "BrowserApplication",
     "url": "https://dp-sys.github.io/Remmium/",
-    "downloadUrl": "https://github.com/dp-sys/Remmium/releases/latest",
+    "downloadUrl": "https://github.com/dp-sys/Remmium/releases/download/1.3.3/Remmium-1.3.3-release.apk",
     "image": "https://dp-sys.github.io/Remmium/assets/icon.png",
-    "description": "Lightweight Android browser with video and file downloads, ad blocking, private browsing, and a customizable interface.",
+    "description": "Lightweight Android browser with independent profiles, video and file downloads, ad blocking, private browsing, and a customizable interface.",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -92,14 +93,39 @@
     .download:hover { filter: brightness(1.08); }
     .source { font-weight: 650; }
     .requirement { color: var(--muted); font-size: .88rem; margin-top: 15px; }
+    .release-kicker { display: inline-block; color: var(--accent); font-size: .85rem; font-weight: 750; margin-bottom: 12px; }
+    .release-kicker a { text-decoration: none; }
     .app-art { display: grid; place-items: center; aspect-ratio: 1; border-radius: 32px; border: 1px solid var(--line); background: radial-gradient(circle, var(--glow), var(--surface) 80%); }
     .app-art img { width: min(68%, 192px); height: auto; border-radius: 28%; box-shadow: var(--shadow); }
     section + section { margin-top: 52px; }
     .section-title { font-size: clamp(1.55rem, 3vw, 2.05rem); letter-spacing: -.035em; line-height: 1.25; margin-bottom: 18px; }
+    .section-intro { color: var(--muted); max-width: 760px; margin: -6px 0 24px; }
+    .release-feature { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; gap: clamp(24px, 5vw, 54px); padding: clamp(24px, 5vw, 46px); background: linear-gradient(120deg, var(--glow), var(--surface) 92%); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); }
+    .release-feature h2 { font-size: clamp(1.65rem, 3.6vw, 2.5rem); line-height: 1.15; letter-spacing: -.04em; margin-bottom: 13px; }
+    .release-feature p { color: var(--muted); }
+    .release-feature ul { margin-top: 16px; }
+    .release-feature a { display: inline-block; font-weight: 700; margin-top: 8px; }
+    .profile-preview { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 24px 16px 16px; box-shadow: var(--shadow); text-align: center; }
+    .profile-preview-title { color: var(--text) !important; font-size: 1.1rem; font-weight: 700; margin-bottom: 25px; }
+    .profile-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .profile-tile { display: grid; justify-items: center; gap: 8px; color: var(--muted); font-size: .78rem; font-weight: 650; }
+    .profile-avatar { display: grid; place-items: center; width: min(100%, 53px); aspect-ratio: 1; border-radius: 50%; background: var(--avatar, #426bc2); color: var(--accent); font-size: 1.3rem; font-weight: 500; }
+    .profile-add { --avatar: var(--glow); }
+    .profile-check { color: var(--text) !important; font-size: .8rem; margin-top: 28px; }
+    .preview-caption { font-size: .73rem; margin-top: 9px; }
     .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
     .feature { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 23px; }
     .feature h3 { font-size: 1.1rem; font-weight: 730; margin-bottom: 7px; }
     .feature p { color: var(--muted); font-size: .93rem; }
+    .feature .feature-tag { color: var(--accent); font-size: .76rem; font-weight: 750; letter-spacing: .045em; margin-bottom: 6px; }
+    .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .detail-card { border-top: 3px solid var(--accent); background: var(--surface); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: 15px; padding: clamp(20px, 3vw, 28px); }
+    .detail-card h3 { font-size: 1.18rem; line-height: 1.25; letter-spacing: -.02em; margin-bottom: 12px; }
+    .detail-card ul, .release-feature ul { padding-left: 1.15rem; }
+    .detail-card ul { margin: 0; color: var(--muted); font-size: .94rem; }
+    .detail-card li:last-child, .release-feature li:last-child { margin-bottom: 0; }
+    .detail-card strong, .release-feature strong { color: var(--text); }
+    .detail-note { color: var(--muted); font-size: .88rem; margin-top: 13px; }
     .screens { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
     figure { margin: 0; text-align: center; }
     figure a { display: block; border: 1px solid var(--line); border-radius: 17px; overflow: hidden; box-shadow: var(--shadow); }
@@ -115,6 +141,7 @@
     .details h3 { font-size: 1.05rem; margin-bottom: 8px; }
     .details p { color: var(--muted); font-size: .93rem; }
     .details p + p { margin-top: 12px; }
+    .install .actions { margin-top: 18px; }
     footer { margin-top: 64px; border-top: 1px solid var(--line); color: var(--muted); }
     .foot { min-height: 72px; font-size: .87rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-block: 16px; }
     @media (max-width: 780px) {
@@ -122,6 +149,8 @@
       .hero { grid-template-columns: minmax(0, 1fr) 180px; gap: 22px; padding-block: 52px 44px; }
       section + section { margin-top: 40px; }
       .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .release-feature { grid-template-columns: 1fr; }
+      .profile-preview { max-width: 420px; width: 100%; justify-self: center; }
       .screens { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
       .install-grid { grid-template-columns: 1fr; gap: 22px; }
       .details { border-left: 0; border-top: 1px solid var(--line); padding: 20px 0 0; }
@@ -134,6 +163,7 @@
       .app-art { grid-row: 1; width: 104px; border-radius: 24px; }
       .app-art img { width: 78%; }
       .features { grid-template-columns: 1fr; }
+      .detail-grid { grid-template-columns: 1fr; }
       .feature { padding: 19px; }
       figure a { border-radius: 12px; }
     }
@@ -145,6 +175,7 @@
     <div class="wrap topbar">
       <a class="brand" href="./"><img src="assets/icon.png" alt="" width="34" height="34"> Remmium</a>
       <nav aria-label="Main navigation">
+        <a href="#new">What's new</a>
         <a href="#features">Features</a>
         <a href="#screenshots">Screenshots</a>
         <a href="#install">Install</a>
@@ -155,50 +186,100 @@
   <main class="wrap">
     <section class="hero" aria-labelledby="app-name">
       <div>
+        <p class="release-kicker"><a href="https://github.com/dp-sys/Remmium/releases/tag/1.3.3">Version 1.3.3 is available</a></p>
         <h1 id="app-name">Remmium</h1>
-        <p class="tagline">Lightweight Android browser</p>
-        <p class="intro">Browse with a compact, customizable interface, download supported videos and files, block unwanted content, and keep your private tabs separate.</p>
+        <p class="tagline">Lightweight Android browser with profiles</p>
+        <p class="intro">Keep work, personal browsing and other sessions separate. Download supported media and files, block unwanted content, organize your tabs and make the browser yours.</p>
         <div class="actions">
-          <a class="download" href="https://github.com/dp-sys/Remmium/releases/latest">Download APK</a>
+          <a class="download" href="https://github.com/dp-sys/Remmium/releases/download/1.3.3/Remmium-1.3.3-release.apk">Download 1.3.3 APK</a>
           <a class="source" href="https://github.com/dp-sys/Remmium">View source</a>
         </div>
-        <p class="requirement">Android 8.0 or newer · Uses the system WebView</p>
+        <p class="requirement">Android 9.0+ · ~1.32 MiB signed APK · System WebView · No native libraries</p>
       </div>
       <div class="app-art"><img src="assets/icon.png" alt="Remmium app icon" width="192" height="192"></div>
     </section>
 
+    <section id="new" class="release-feature" aria-labelledby="new-title">
+      <div>
+        <p class="release-kicker">New in 1.3.3</p>
+        <h2 id="new-title">Separate profiles, one browser</h2>
+        <p>Keep your browsing sessions and preferences independent. Existing installations keep their data in <strong>Main</strong>.</p>
+        <ul>
+          <li><strong>Choose and customize.</strong> Centered four-column startup chooser, profile names, photo or color icons, an Add tile and a choice of default profile.</li>
+          <li><strong>Protect access.</strong> Optional four-digit PIN, increasing retry delays, relock after 60 seconds in the background and secure screenshots/Recent Apps previews.</li>
+          <li><strong>Switch without losing your place.</strong> Tap the menu profile icon to restore the selected normal tab. Switches close private tabs and avoid adding extra empty tabs.</li>
+          <li><strong>Keep data separate.</strong> Each profile has its own web sessions, tabs, history, library, settings, permissions, filters and download list; downloaded filter files are shared.</li>
+        </ul>
+        <a href="https://github.com/dp-sys/Remmium/releases/tag/1.3.3">Read the release notes →</a>
+      </div>
+      <div class="profile-preview" role="img" aria-label="Illustration of the profile chooser with Main, Work, Study and Add tiles and a Show at startup checkbox">
+        <p class="profile-preview-title">Choose profile</p>
+        <div class="profile-tiles" aria-hidden="true">
+          <div class="profile-tile"><span class="profile-avatar" style="--avatar:#426bc2"></span><span>Main</span></div>
+          <div class="profile-tile"><span class="profile-avatar" style="--avatar:#238b72"></span><span>Work</span></div>
+          <div class="profile-tile"><span class="profile-avatar" style="--avatar:#c47c35"></span><span>Study</span></div>
+          <div class="profile-tile"><span class="profile-avatar profile-add">+</span><span>Add</span></div>
+        </div>
+        <p class="profile-check" aria-hidden="true">☑ &nbsp; Show at startup</p>
+        <p class="preview-caption">Profile chooser illustration</p>
+      </div>
+    </section>
+
     <section id="features" aria-labelledby="feature-title">
-      <h2 class="section-title" id="feature-title">Features</h2>
+      <h2 class="section-title" id="feature-title">Packed with everyday features</h2>
+      <p class="section-intro">A compact interface with the controls, privacy options and download tools you use regularly.</p>
       <div class="features">
         <article class="feature">
-          <h3>Video and file downloads</h3>
-          <p><strong>Automatic video detection with a floating download button over playing video, similar to Internet Download Manager (IDM).</strong> Download supported progressive, HLS and DASH media with available quality and track choices. Pause, resume and manage background transfers.</p>
+          <p class="feature-tag">PROFILES</p>
+          <h3>Independent browsing</h3>
+          <p>Keep logins, downloads, site storage, history and settings separate. Add a PIN, select your default and switch from the menu.</p>
         </article>
         <article class="feature">
+          <p class="feature-tag">MEDIA</p>
+          <h3>Video and file downloads</h3>
+          <p><strong>Automatic video detection with a floating download button, similar to Internet Download Manager (IDM).</strong> Select available qualities and tracks for supported media.</p>
+        </article>
+        <article class="feature">
+          <p class="feature-tag">TRANSFERS</p>
+          <h3>Download manager</h3>
+          <p>Parallel transfers, progress and speed, pause/resume, retries, live-stream recording and background downloads within the active profile.</p>
+        </article>
+        <article class="feature">
+          <p class="feature-tag">PRIVACY</p>
           <h3>Incognito browsing</h3>
           <p>Separate normal and private tabs, optional fingerprint or device screen-lock protection, and no saved private browsing history.</p>
         </article>
         <article class="feature">
+          <p class="feature-tag">FILTERS</p>
           <h3>Ad and element blocking</h3>
           <p>Built-in and custom filter lists, popup blocking, per-site settings and a manual element picker.</p>
         </article>
         <article class="feature">
+          <p class="feature-tag">LIBRARY</p>
           <h3>Tabs and bookmarks</h3>
           <p>Switch tabs with gestures, restore saved tabs, reopen recently closed normal tabs, and organize bookmarks and home shortcuts.</p>
         </article>
         <article class="feature">
+          <p class="feature-tag">APPEARANCE</p>
           <h3>Make it yours</h3>
           <p>Change your launcher icon in <strong>Settings → App icon</strong> with 13 choices. Customize your theme, page zoom, menu and search engine.</p>
         </article>
         <article class="feature">
+          <p class="feature-tag">TOOLS</p>
           <h3>Everyday tools</h3>
           <p>QR scanning and URL sharing, find in page, desktop mode, history retention, selective JSON backups and in-app update checks.</p>
+        </article>
+        <article class="feature">
+          <p class="feature-tag">RECOVERY</p>
+          <h3>Backup and updates</h3>
+          <p>Selective JSON export/restore, saved normal tabs and in-app signed APK update checks with configurable frequency.</p>
         </article>
       </div>
     </section>
 
     <section id="screenshots" aria-labelledby="screenshot-title">
       <h2 class="section-title" id="screenshot-title">Screenshots</h2>
+      <p class="section-intro">Browser controls and media tools from earlier builds. Version 1.3.3 adds the profile chooser and switcher.</p>
       <div class="screens">
         <figure><a href="assets/home.webp"><img src="assets/home.webp" alt="Browser home screen" width="540" height="1200" loading="lazy"></a><figcaption>Home</figcaption></figure>
         <figure><a href="assets/menu.webp"><img src="assets/menu.webp" alt="Customizable browser menu" width="540" height="1200" loading="lazy"></a><figcaption>Menu</figcaption></figure>
@@ -207,25 +288,99 @@
       </div>
     </section>
 
+    <section id="browser-tools" aria-labelledby="tools-title">
+      <h2 class="section-title" id="tools-title">Explore the browser</h2>
+      <p class="section-intro">The main controls, Settings options and download capabilities in detail.</p>
+      <div class="detail-grid">
+        <article class="detail-card">
+          <h3>Navigation and tabs</h3>
+          <ul>
+            <li>Use the <strong>address bar</strong> to enter URLs or search, edit the address, view the page title and HTTPS indicator, reload or stop loading, scan QR on Home and see blocked-request counts.</li>
+            <li><strong>Tap, hold or swipe the tab count</strong> to view Normal and Incognito, add a tab or switch adjacent tabs. Reopen up to ten recently closed normal tabs.</li>
+            <li>Return to the start page, hold Home to focus the address bar, navigate Back/Forward and select adjacent tabs when Back history is exhausted.</li>
+            <li>Open background or private tabs, save images, share or copy links, find text, use desktop mode and enjoy fullscreen video.</li>
+            <li><strong>Saved sessions</strong> reuse a blank tab on fresh starts, load earlier normal tabs when selected, restore Back history when available and recover the current task after Android reclaims it.</li>
+          </ul>
+        </article>
+        <article class="detail-card">
+          <h3>Profiles, library and search</h3>
+          <ul>
+            <li>Create, edit or remove eligible <strong>profiles</strong>, assign a photo or selected/random color, choose a default and toggle Show at startup.</li>
+            <li>Use the previous PIN to change or remove it. Main, active and default profiles cannot be removed. External links use the chosen/default profile after PIN authentication.</li>
+            <li>Organize <strong>bookmarks</strong> in folders, edit and remove entries, save pages with optional home shortcuts and open them from the menu.</li>
+            <li>Sort <strong>four-column shortcuts</strong> oldest first, newest first or custom. Hold and drag in Custom mode, then choose Done to save the order.</li>
+            <li>Search history, bookmarks and shortcuts locally, and optionally enable live Google suggestions separately for Normal and Incognito. Select Google, DuckDuckGo, Bing, Brave or a custom search engine.</li>
+          </ul>
+        </article>
+        <article class="detail-card">
+          <h3>Media capture and downloads</h3>
+          <ul>
+            <li>The <strong>floating download icon</strong> follows the latest played video, including paused and fullscreen playback where supported. Drag horizontally to uncover controls or tap to open the media picker.</li>
+            <li>Choose a filename, available resolution, codec, audio track and subtitles in the <strong>quality picker</strong>. File size is exact, approximate or unknown depending on available data.</li>
+            <li>Transfer ordinary files, supported MP4/WebM, HLS, DASH, audio and blob media. Record or stop supported live streams, and merge compatible tracks without re-encoding.</li>
+            <li><strong>Multi-threaded Range downloads</strong> have durable checkpoints, regular single-connection fallback, original-link refresh and supported WebView fallback for certain HTTP errors.</li>
+            <li>Pause, resume, retry, stop recording, cancel, open, share, rename and delete in the manager. View live speed and size, pause/resume all, and recover from storage or network errors.</li>
+            <li>Configure 1–16 threads, 0–10 simultaneous transfers (0 unlimited), a speed limit and Downloads or a system-selected folder.</li>
+          </ul>
+          <p class="detail-note">Website, media format and WebView compatibility vary. DRM-protected streams and YouTube downloads are unsupported.</p>
+        </article>
+        <article class="detail-card">
+          <h3>Ads, elements and page appearance</h3>
+          <ul>
+            <li><strong>Built-in filters</strong> include EasyList, AdGuard filters 2 and 11, and uBlock Origin filters. Supported ABP rules block network and service-worker requests and hide unwanted elements.</li>
+            <li>Add custom URLs, toggle/remove lists, update manually or enable automatic launch updates. Last good rules remain if updates fail.</li>
+            <li>Use <strong>Block element</strong> to highlight, widen/narrow, preview and confirm a selection, move the control bar between top and bottom, and undo saved rules per site.</li>
+            <li>Disable ad blocking or dark content per site, toggle desktop mode, and block unwanted popups and redirects.</li>
+            <li>Choose system/light/dark themes, theme-aware web darkening that preserves media colors, 50–150% default zoom and optional English-language requests.</li>
+          </ul>
+        </article>
+        <article class="detail-card">
+          <h3>Privacy, permissions and safety</h3>
+          <ul>
+            <li><strong>Private tabs</strong> have separate counts and session storage, no saved private history or searches, private keyboard-learning suppression, and encrypted private task recovery.</li>
+            <li>The optional <strong>Incognito lock</strong> requires Android biometrics or screen lock when returning to private pages. Close a private session while locked.</li>
+            <li>A <strong>profile PIN</strong> uses a salted hash, escalating delays after failed attempts, secure windows and background relock. Autofill on web pages is disabled when multiple profiles exist.</li>
+            <li>Clear browsing data by type, select a history time range, and set retention to 30 days, 90 days (default), 1 year or Forever.</li>
+            <li>Manage site camera, microphone and location prompts, file uploads, HTTPS-first fallback notices and a link-opening preference that is off by default.</li>
+            <li>Files explicitly saved in private mode remain available. Completed private transfers leave no private download history.</li>
+          </ul>
+        </article>
+        <article class="detail-card">
+          <h3>Customization, tools and updates</h3>
+          <ul>
+            <li>Configure the <strong>menu</strong> with 1–3 rows and 3–5 columns, reorder with the pencil, swipe pages and hold Menu to refresh. The profile switcher is in the header. Exit, Settings and Close are in the footer.</li>
+            <li>Choose among <strong>13 app icons</strong>, customize your theme and web content, and set Remmium as the default browser.</li>
+            <li>Find in page, scan QR codes and preview results, generate offline URL QR codes, copy/share URLs and open link/image context menus.</li>
+            <li>Export and import selected settings, bookmarks, shortcuts, filter URLs, blocked elements or history as <strong>JSON backups</strong>. Cookies and private data are excluded.</li>
+            <li>Retry denied permissions or open Android App info. Downloads can continue without notification permission.</li>
+            <li>Check for updates daily, weekly or monthly while opening the app, ignore alerts for today, manually check, or download the signed APK and open the Android installer.</li>
+          </ul>
+        </article>
+      </div>
+      <p class="detail-note">For the complete menu and Settings inventory, see the <a href="https://github.com/dp-sys/Remmium/blob/main/README.md">project README</a>.</p>
+    </section>
+
     <section class="install" id="install" aria-labelledby="install-title">
       <h2 class="section-title" id="install-title">Install Remmium</h2>
       <div class="install-grid">
         <div>
           <ol>
-            <li>Open the <a href="https://github.com/dp-sys/Remmium/releases/latest">latest GitHub release</a> and download the APK from its assets.</li>
+            <li>Download the signed APK below or open the <a href="https://github.com/dp-sys/Remmium/releases/latest">latest GitHub release</a>.</li>
             <li>Open the downloaded APK. Allow installation from that source if Android prompts you.</li>
             <li>Complete installation and open Remmium. You can set it as your default browser in Settings.</li>
           </ol>
-          <p class="install-note">For future releases, install the updated signed APK over your current installation or use Settings → About → Update.</p>
+          <p class="install-note">Install the updated signed APK over your current installation to retain existing data in Main, or use Settings → About → Update.</p>
+          <div class="actions"><a class="download" href="https://github.com/dp-sys/Remmium/releases/download/1.3.3/Remmium-1.3.3-release.apk">Download signed APK</a><a class="source" href="https://github.com/dp-sys/Remmium/releases">All releases</a></div>
         </div>
         <div class="details">
           <h3>Requirements</h3>
-          <p>Android 8.0 (API 26) or newer, with Android System WebView.</p>
+          <p><strong>Android 9.0 (API 28) or newer</strong>, with a working system WebView. If profile isolation is unavailable, the app displays a compatibility message.</p>
+          <p>Android 8 users can install the earlier <a href="https://github.com/dp-sys/Remmium/releases/tag/1.3.2">1.3.2 release</a>.</p>
           <p>Media support depends on the website and device. DRM-protected streams and YouTube downloads are unsupported.</p>
         </div>
       </div>
     </section>
   </main>
-  <footer><div class="wrap foot"><span>Remmium for Android</span><a href="https://github.com/dp-sys/Remmium">GitHub repository</a></div></footer>
+  <footer><div class="wrap foot"><span>Remmium for Android · Developed by Mariappan</span><a href="https://github.com/dp-sys/Remmium">GitHub repository</a><a href="https://github.com/dp-sys/Remmium/releases">Release history</a></div></footer>
 </body>
 </html>
