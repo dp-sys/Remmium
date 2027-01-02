@@ -112,14 +112,14 @@ On/off setting. When on:
 - Pause, resume, retry with backoff for transient stream failures, cancel. State survives app restart. Verify the file hasn't changed before resuming. After the progressive single-thread fallback fails, show its actual HTTP status/error with Retry and Refresh link from page. Label expiry only when the server explicitly indicates it. Pause instead of retrying if offline or out of storage.
 - Resume and Retry attempt the retained URL even for old temporary-only records. Original-link recovery or reselection is triggered by the explicit Refresh link from page action. Retain validated range checkpoints and verify every range before publishing; restart single-stream partials when they cannot be validated.
 - Background downloading with progress notifications. Use user-initiated data transfer jobs on Android 14+ and a foreground service below that. Request notification permission on 13+.
-- Default download folder is Downloads; user can change it via the system folder picker. MediaStore on Android 10+, legacy storage permission on 8–9, and SAF for a custom destination. Sanitize file names, preflight free space once and show required/available if insufficient; pause with a notice on storage-full errors.
+- Default download folder is Downloads; user can change it via the system folder picker. MediaStore on Android 10+, legacy storage permission on Android 9, and SAF for a custom destination. Sanitize file names, preflight free space once and show required/available if insufficient; pause with a notice on storage-full errors.
 - Also handles normal file downloads with cookies and headers.
 - Downloads screen: live speed, downloaded/total size, progress bar, inline pause/resume/record-stop, pause all/resume all and existing open, share, rename, retry, refresh and delete actions. Retain the selected media size as an approximate total when the transfer lacks an exact length; completed transfers show the actual output size. Private completed downloads retain the actual file without a download history record; incomplete private tasks are visible only to the originating session. Closing the session hides its records and removes terminal records; active explicit transfers may finish in the background without leaving history.
 
 ## 8. Build and APK delivery
 
 - Build locally with the Gradle wrapper. After every milestone, copy the installable APK to `dist/Remmium-<version>-<debug|release>.apk` (ignored by git) and tell me its path.
-- Sign the release APK with a local keystore kept out of git; tell me to back it up.
+- Sign the release APK with a local keystore kept out of git; tell me to back it up. Once the user authorizes merge and publication, merge the completed branch without force pushing, create the matching GitHub release tag and attach the signed APK with release notes. Update the project website on gh-pages when requested.
 - Upgrades retain the existing applicationId and signing key, increase versionCode, and preserve databases, settings and data.
 - A successful build is not proof a feature works. Keep device behaviour `untested` in `docs/TESTING.md` until I report it. When I report a bug, log it, fix it and give me a new APK.
 

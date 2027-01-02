@@ -10,12 +10,12 @@
 - [x] 8. Release
 
 ## Now
-1.3.3 (versionCode 33) is the pending profile release. It includes isolated browser profiles, startup chooser, PIN protection, profile management, profile-aware tabs and transfers, and the centered four-column chooser and UI spacing improvements. Main retains existing storage. Debug and signed release builds passed; release has no lib/ entries. Profile switching now uses a separate chooser task and waits for browser startup acknowledgment; WebView isolation failures show recovery guidance, and fresh starts reuse an unused blank tab. Android 9 is the minimum. Debug and signed release rebuilds passed. Device retest remains pending.
+1.3.3 (versionCode 33) is the profile release approved by the user for merge and publication. It includes isolated browser profiles, startup chooser, PIN protection, profile management, profile-aware tabs and transfers, and the centered four-column chooser and UI spacing improvements. Main retains existing storage. Profile switching uses a separate chooser task and waits for browser startup acknowledgment; WebView isolation failures show recovery guidance, and fresh starts reuse an unused blank tab. Android 9 is the minimum. Debug and signed release builds passed; the release has no lib/ entries. Detailed device checks remain listed in TESTING.md.
 
-- dist/Remmium-1.3.3-release.apk: 1,385,942 bytes.
+- dist/Remmium-1.3.3-release.apk: 1,385,942 bytes (+16,588 vs 1.3.2). Signing certificate matches 1.3.2.
 - dist/Remmium-1.3.3-debug.apk: 4,183,778 bytes.
 
-The pending release version stays fixed until the user authorizes merge and publication. VersionCode 33 preserves installation compatibility with earlier branch APKs.
+GitHub release tag: 1.3.3. Release asset: Remmium-1.3.3-release.apk (package com.remmium, versionName 1.3.3, versionCode 33, minSdk 28). VersionCode 33 preserves installation compatibility with earlier branch APKs. Website: https://dp-sys.github.io/Remmium/.
 
 ### Previous release
 Remmium 1.3.2 (versionCode 31) adds Android permission denial guidance and App info access, home shortcut sorting (oldest first by default, newest first and custom drag order), movable element-blocking controls, long-press Menu refresh and a compact README inventory of menu, settings and browser features. The SQLite schema v3 migration preserves library records and adds a backed-up custom shortcut position.
@@ -30,7 +30,7 @@ GitHub release tag: 1.3.2. Release asset: Remmium-1.3.2-release.apk (package com
 ## Next
 Manually verify the 1.3.3 layout and profile checklists in docs/TESTING.md using an upgrade from 1.3.2 and a fresh installation.
 
-Install the signed 1.3.2 release and check repeated camera/notification denials, App info recovery, all shortcut sort modes and persistence, element controls top/bottom and Menu hold-to-refresh. Device testing belongs to the user.
+Continue the remaining manual checks from earlier releases as needed. Device testing belongs to the user.
 
 ## Known bugs
 User reported app closure on profile switches and a new empty tab on each switch. Read-only logs on the connected Android 15 device showed browser process termination, same-task chooser clearing and successful new MainActivity launch; no Java fatal exception was recorded. Task separation, startup acknowledgment/failure handling and tab reuse are implemented; affected-device retest pending.

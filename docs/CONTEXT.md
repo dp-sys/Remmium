@@ -1,6 +1,6 @@
 # Context
 
-Single Kotlin Android application (com.remmium), system WebView, platform Views and ViewBinding.
+Single Kotlin Android application (com.remmium), minimum Android 9 (API 28), system WebView, platform Views and ViewBinding.
 
 - app/build.gradle: SDK, dependencies and signing.
 - Profiles.kt, ProfileActivity.kt and EntryActivity.kt: atomic cross-process profile registry, salted PIN and backoff, centered four-column chooser and management, isolated storage names/directories and WebView suffixes, external intent routing, separate chooser task with token-based browser startup acknowledgment, browser/private process restart, and WebView compatibility recovery. Main uses original storage; filters remain shared.
@@ -36,4 +36,4 @@ Single Kotlin Android application (com.remmium), system WebView, platform Views 
 - app/src/main/assets: web page scripts.
 
 Build on Windows with JDK 21; SDK location in ignored local.properties. Device testing is manual only.
-Local release signing uses ignored signing.properties and release/remmium-release.jks. Back up both. Release uses R8 and resource shrinking; no native dependencies.
+Local release signing uses ignored signing.properties and release/remmium-release.jks. Back up both. Release uses R8, resource shrinking and compressed DEX; no native dependencies. GitHub releases are tagged with the app version and use Remmium-<version>-release.apk as the signed asset. The separate gh-pages worktree hosts the public Remmium site.

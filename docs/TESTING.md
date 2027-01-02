@@ -217,3 +217,5 @@ All items remain untested until the user reports a result. Builds and APK inspec
 - Verify profile manager row spacing, default label, centered edit preview, Random slider position, equal-width image/color actions, centered and spaced PIN fields, and menu header profile alignment — untested
 
 - 1.3.3 switch repeatedly from menu, settings/normal/private windows and external links; verify no closure, selected tabs restored and no additional empty tabs. Close/reopen with an unused blank tab and confirm reuse; check first-time profiles have one tab. Verify Android 9 minimum and unsupported/failed WebView popup, plus recovery to Main without sharing data — untested
+
+Release approval: The user accepted 1.3.3 for publication after the profile fixes. Individual checklist items remain untested unless the user explicitly reports their results.

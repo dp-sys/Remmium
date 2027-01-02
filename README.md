@@ -4,13 +4,26 @@ Lightweight Android browser powered by the system WebView. Compact controls, bui
 
 Android 9.0+ · Small universal APK · No native libraries
 
+[Official website](https://dp-sys.github.io/Remmium/) · [Release notes and downloads](https://github.com/dp-sys/Remmium/releases)
+
 ## 📥 Download
 
 <a href="https://github.com/dp-sys/Remmium/releases/latest">
   <img src="screenshots/download.webp" alt="Download Remmium APK from GitHub Releases" width="420">
 </a>
 
-[Latest signed APK](https://github.com/dp-sys/Remmium/releases/latest). Install the APK on your phone and allow installation if Android asks. Updates preserve existing browser data and settings.
+[Download Remmium 1.3.3 (signed APK)](https://github.com/dp-sys/Remmium/releases/download/1.3.3/Remmium-1.3.3-release.apk) · [Latest release](https://github.com/dp-sys/Remmium/releases/latest)
+
+Install the APK on your phone and allow installation if Android asks. Updates preserve existing browser data and settings. Android 9 (API 28) or newer and a working system WebView are required from 1.3.3. Android 8 users can still download [1.3.2](https://github.com/dp-sys/Remmium/releases/tag/1.3.2).
+
+## What's new in 1.3.3
+
+- Independent browser profiles with their own sessions, saved tabs, history, bookmarks, settings and downloads. Existing data stays in Main.
+- Centered four-column profile chooser, custom color or photo icons, a default profile and optional startup selection.
+- Optional four-digit PIN protection with retry delays, a 60-second background relock, and screenshot/Recent Apps protection.
+- Profile switching restores the selected normal tab, closes private tabs and avoids accumulating empty tabs. The chooser reports WebView isolation or startup failures.
+- Profile settings and a profile switcher in the menu header, with Exit, Settings and Close in the footer.
+- Shared filter-list cache and no additional dependencies. Android 9+ is the minimum.
 
 ## 📱 Screenshots
 
@@ -36,15 +49,16 @@ Android 9.0+ · Small universal APK · No native libraries
 | ☰ Menu | Tap to open the customizable paged menu; **long-press to refresh the current tab**. Swipe the menu for more actions; tap the pencil to drag or move items and save their order. |
 | 🔗 Link / image | Long-press for new, background or incognito tabs, copy link/text/image address, share, download link or save image (as applicable). |
 
-- Fresh launches open a blank tab while retaining earlier normal tabs. Saved tabs load on selection and recover Back history when available. Rotation and Recent Apps restore the ongoing task, including private tabs.
+- Fresh launches reuse an unused blank tab or open one when needed, retaining earlier normal tabs. Saved tabs load on selection and recover Back history when available. Rotation and Recent Apps restore the ongoing task, including private tabs.
 - Both search fields offer matching normal history, recent searches, bookmarks, shortcuts and optional live Google suggestions. The selected search engine handles submitted searches.
 - Fullscreen video, file uploads, per-site camera/microphone/location prompts, HTTPS-first fallback confirmation and default-browser support.
 
 ## Profiles
 
 - The startup chooser centers profiles in rows of up to four icons, with centered names and an Add tile. Existing installations retain browser data in Main. Create profiles from the startup chooser or Settings > Profiles, with a name of up to eight characters, color or 128 px image, and optional four-digit PIN.
-- Each profile has its own web sessions, tabs, history, library, settings, permissions, filters and download list. Filter files are shared. Choose a default profile and whether to show the chooser at startup.
-- Tap the profile icon/name in the menu to switch. Switching restarts the browser processes and restores the chosen profile's selected normal tab. PIN-protected profiles relock after 60 seconds in the background and block screenshots and Recent Apps previews.
+- Each profile has its own cookies, logins, site data/cache, open and closed tabs, history, searches and suggestions, bookmarks/folders, shortcuts/favicons, settings, site permissions, blocked elements, filter preferences and download list. Downloaded filter-list files are shared by URL. Choose a default profile and whether to show the chooser at startup.
+- Tap the profile icon/name in the menu to switch. Switching restarts the browser processes, closes the old private session and restores the chosen profile's selected normal tab. Transfers recover when you return to the profile. PIN-protected profiles relock after 60 seconds in the background and block screenshots and Recent Apps previews; five failed attempts start an exponentially increasing delay.
+- Manage profiles in Settings. Changing or removing a PIN requires the old PIN. Removing a profile requires confirmation and a configured profile/default PIN, where applicable. Main, the active profile and the default cannot be removed. Public downloaded files remain available.
 - Adding profiles requires a WebView that supports separate data directories. If the device cannot isolate or open a profile, Remmium displays a compatibility message. Web page autofill is disabled when multiple profiles exist.
 
 ## 🏠 Home shortcuts
